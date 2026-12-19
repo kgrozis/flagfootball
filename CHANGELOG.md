@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- 160 fictional named athletes with position, jersey and meaningful attributes; roster views on setup, match and season dashboard.
+- Six custom offensive plays and three defensive formations per team, with unique route geometry and alignments.
+- Pregame and halftime offensive/defensive strategy selection, with actual movement, passing, flag and coverage effects; CPU coaching.
+- Declared punts award the receiving team possession at its own five with no kick animation.
+- Weekly Flag Football Gazette with grounded headlines, game reports, scores and archived issues.
+- Fictional weekly game dates and simulated weather (movement, catch, passing effects and precipitation visuals).
+- Rare NFL FLAG-inspired penalties with enforcement, yellow flag feedback, and live/simulated possession support.
+- Existing season save format, schedule, rivalry and playoff behavior retained.
+
 ## 0.4.0
 
 - Sixteen original selectable teams with uniforms, endzones and five gameplay ratings.

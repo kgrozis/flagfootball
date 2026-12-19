@@ -1,8 +1,10 @@
+import { PENALTIES, enforcePenalty, presnapPenalty, passPenalty, runPenalty } from './penalties';
 /** Fast, rules-aware computer possessions between the player's drives. */
 export interface FieldRules { length: number; midfield: number; start: number }
 export type OpponentPlay = {
   down: number; spot: number; kind: 'pass' | 'run' | 'punt';
-  yards: number; result: 'complete' | 'incomplete' | 'interception' | 'run' | 'punt' | 'touchdown' | 'flag' | 'defended' | 'out' | 'timeout';
+  yards: number; result: 'complete' | 'incomplete' | 'interception' | 'run' | 'punt' | 'touchdown' | 'flag' | 'defended' | 'out' | 'timeout' | 'penalty';
+  penalty?:string;
 };
 export interface OpponentDrive {
   start: number; end: number; points: number;
@@ -16,7 +18,7 @@ export function isNoRunZone(spot:number,field:FieldRules) {
 export function fieldPosition(spot:number,field:FieldRules) {
   return spot===field.midfield?'midfield':spot<field.midfield?'own '+spot:'opponent '+(field.length-spot);
 }
-export interface PossessionProfile { pass:number; run:number; runPreference:number }
+export interface PossessionProfile { pass:number; run:number; runPreference:number; penalties?:boolean }
 export function opponentPossession(start:number,field:FieldRules,random:()=>number,profile:PossessionProfile={pass:1,run:1,runPreference:.35}):OpponentDrive {
   let spot=Math.min(field.length-1,Math.max(1,Math.round(start)));
   const initial=spot, plays:OpponentPlay[]=[];
@@ -26,11 +28,18 @@ export function opponentPossession(start:number,field:FieldRules,random:()=>numb
     const inSecondSeries=target===field.length;
     // The opponent has the same down, no-run and optional/mandatory punt rules.
     if(down===4&&(inSecondSeries||(target-spot>12&&random()<.55))){
-      const gain=Math.min(35,field.length+2-spot);
-      plays.push({down,spot,kind:'punt',yards:gain,result:'punt'});spot+=gain;
+      plays.push({down,spot,kind:'punt',yards:0,result:'punt'});
       return finish('punt');
     }
     const kind=isNoRunZone(spot,field)||random()<1-profile.runPreference?'pass':'run';
+    if(profile.penalties){
+      const foul=presnapPenalty(random())??(kind==='pass'?passPenalty(random()):runPenalty(random()));
+      if(foul){
+        const p=PENALTIES[foul],enforced=enforcePenalty(foul,spot,down,target,field.length,field.midfield,spot+3);
+        plays.push({down,spot,kind,yards:enforced.yards,result:'penalty',penalty:p.label+' · '+p.side});
+        spot=enforced.spot;down=enforced.down;target=enforced.target;if(enforced.driveEnded)return finish('turnover');continue;
+      }
+    }
     const roll=random();
     let yards=0, result:OpponentPlay['result'];
     if(kind==='pass'){

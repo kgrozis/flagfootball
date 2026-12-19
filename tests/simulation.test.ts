@@ -45,14 +45,14 @@ describe('Retro Flag v0.2 game rules',()=>{
     expect(g.maxOffensiveDowns).toBe(3);g.nextPlay();
     for(let down=1;down<=3;down++){g.snap();g.offense[g.carrier]!.y=-.1;g.step(1/120);g.nextPlay();}
     expect(g.down).toBe(4);expect(g.mustPunt).toBe(true);expect(g.snap()).toBe(false);expect(g.selectPlay(0)).toBe(false);
-    g.action();expect(g.phase).toBe('punt');step(g,2);expect(g.result?.outcome).toBe('punt');expect(g.result?.driveEnded).toBe(true);
+    g.action();expect(g.phase).toBe('result');step(g,2);expect(g.result?.outcome).toBe('punt');expect(g.result?.driveEnded).toBe(true);
     expect(g.punts).toBe(1);g.nextPlay();expect(g.phase).toBe('opponent');g.nextDrive();expect(g.drive).toBe(2);expect(g.target).toBe(g.spot>=FIELD.midfield?FIELD.length:FIELD.midfield);
   });
   it('offers but does not require a punt on fourth down before midfield',()=>{
     const g=newGame();expect(g.punt()).toBe(false);
     for(let down=1;down<=3;down++){g.snap();g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();}
     expect(g.canPunt).toBe(true);expect(g.mustPunt).toBe(false);expect(g.selectPlay(3)).toBe(true);expect(g.punt()).toBe(true);
-    step(g,2);expect(g.result?.outcome).toBe('punt');expect(g.puntYards).toBeGreaterThan(0);
+    step(g,2);expect(g.result?.outcome).toBe('punt');expect(g.puntYards).toBe(0);expect(g.flight).toBeNull();
     g.nextPlay();expect(g.phase).toBe('opponent');g.nextDrive();expect(g.drive).toBe(2);
   });
   it.each([25,26,29,55,58,59])('requires passing at yard %i',spot=>{
@@ -133,18 +133,18 @@ describe('simulated opponent possessions',()=>{
     expect(g.opponentScore).toBe(g.lastOpponentDrive?.points);
     g.nextPlay();expect(g.opponentDrives).toBe(1);g.nextDrive();expect(g.drive).toBe(2);
   });
-  it('flips the field position after a punt',()=>{
-    const g=newGame();g.down=4;expect(g.punt()).toBe(true);step(g,2);const landing=g.deadBall!.x;
-    g.nextPlay();expect(g.lastOpponentDrive?.start).toBe(FIELD.length-landing);
+  it('uses the receiving team own five after a declared punt',()=>{
+    const g=newGame();g.down=4;expect(g.punt()).toBe(true);expect(g.flight).toBeNull();expect(g.result?.yards).toBe(0);
+    g.nextPlay();expect(g.lastOpponentDrive?.start).toBe(FIELD.start);
   });
-  it('uses the own five for a punt touchback',()=>{
+  it('uses the own five for a punt from the second half',()=>{
     const g=newGame();g.spot=46;g.target=FIELD.length;g.down=4;g.lineUp();g.punt();step(g,2);g.nextPlay();
     expect(g.lastOpponentDrive?.start).toBe(FIELD.start);
   });
   it('honors pass-only zones and mandatory punts during simulated drives',()=>{
     const d=opponentPossession(56,FIELD,()=>.2);
     expect(d.plays).toHaveLength(4);expect(d.plays.slice(0,3).every(p=>p.kind==='pass')).toBe(true);
-    expect(d.plays[3]?.kind).toBe('punt');expect(d.points).toBe(0);
+    expect(d.plays[3]?.kind).toBe('punt');expect(d.plays[3]?.yards).toBe(0);expect(d.end).toBe(56);expect(d.points).toBe(0);
   });
   it('can score six on a simulated opponent touchdown',()=>{
     const d=opponentPossession(55,FIELD,()=>.99);
@@ -186,9 +186,9 @@ describe('v0.3 conversion attempts',()=>{
   });
 });
 describe('v0.3 playable defense',()=>{
-  it('starts live opposing offense at the mirrored punt location, and flips the teams',()=>{
+  it('starts live opposing offense at the own five after a punt, and flips the teams',()=>{
     const g=startLiveDefense();expect(g.offense.every(p=>p.team==='away')).toBe(true);expect(g.defense.every(p=>p.team==='home')).toBe(true);
-    expect(g.spot).toBe(20);expect(g.selectDefense(1)).toBe(true);expect(g.defensivePlay.name).toBe('Cover Two');expect(g.selectPlay(0)).toBe(false);
+    expect(g.spot).toBe(FIELD.start);expect(g.selectDefense(1)).toBe(true);expect(g.defensivePlay.name).toBe('Cover Two');expect(g.selectPlay(0)).toBe(false);
   });
   it('switches and controls a single defender while the opponent runs automatically',()=>{
     const g=startLiveDefense();expect(g.switchDefender(2)).toBe(true);expect(g.controlledPlayer).toBe(g.defense[2]);expect(g.snap()).toBe(true);
@@ -226,7 +226,7 @@ describe('v0.3 playable defense',()=>{
   });
   it('uses the same mandatory punt rule, records opponent punt and flips the next field position',()=>{
     const g=startLiveDefense();g.spot=32;g.target=FIELD.length;g.down=3;g.lineUp();g.snap();g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();
-    expect(g.mustPunt).toBe(true);expect(g.opponentWillPunt).toBe(true);g.action();expect(g.phase).toBe('punt');
+    expect(g.mustPunt).toBe(true);expect(g.opponentWillPunt).toBe(true);g.action();expect(g.phase).toBe('result');
     step(g,2);g.nextPlay();expect(g.phase).toBe('opponent');expect(g.lastOpponentDrive?.result).toBe('punt');g.nextDrive();expect(g.spot).toBe(FIELD.start);
   });
 });

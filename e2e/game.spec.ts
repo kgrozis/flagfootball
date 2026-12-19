@@ -1,8 +1,11 @@
 import { test, expect } from '@playwright/test';
+// Browser flows exercise ordinary gameplay. Rare foul outcomes are tested with injected model RNG.
+test.beforeEach(async({page})=>{await page.addInitScript(()=>{let state=12345;Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return .02+.979*state/4294967296;};});});
 test('load the game, choose a play, snap, pass, restart', async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');await expect(page.getByRole('heading',{name:'RETROFLAG'})).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
   await expect(page.locator('.play-card')).toHaveCount(6);
   await page.getByRole('button',{name:/Jet Stream/}).click();
   await expect(page.getByRole('button',{name:/Jet Stream/})).toHaveAttribute('aria-pressed','true');
@@ -12,11 +15,12 @@ test('load the game, choose a play, snap, pass, restart', async({page})=>{
   await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
   await expect(page.locator('#phase')).not.toHaveText('PASS IN AIR',{timeout:3000});
   await page.getByRole('button',{name:'New game'}).click();
-  await expect(page.locator('#phase')).toHaveText('PRE-SNAP');await expect(page.locator('#passing-stat')).toHaveText('0 / 0');
+  await expect(page.locator('#phase')).toHaveText('COACHING');await expect(page.locator('#passing-stat')).toHaveText('0 / 0');
   expect(errors).toEqual([]);
 });
 test('select a run, control the runner, finish a play, and switch to a pass', async({page})=>{
   await page.goto('/');
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.getByRole('button',{name:/Left Sweep/}).click();
   await expect(page.getByRole('button',{name:/Left Sweep/})).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:'Snap ball'}).click();
@@ -32,6 +36,7 @@ test('select a run, control the runner, finish a play, and switch to a pass', as
 });
 test('the first-half fourth down offers a punt and advances to a simulated drive',async({page})=>{
   await page.goto('/');
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.locator('#defense-mode').selectOption('simulate');
   for(let n=0;n<3;n++){
     await page.getByRole('button',{name:'Snap ball'}).click();
@@ -41,8 +46,8 @@ test('the first-half fourth down offers a punt and advances to a simulated drive
   await expect(page.locator('#down')).toHaveText(/^4TH/);
   await expect(page.locator('#punt')).toBeVisible();
   await page.locator('#punt').click();
-  await expect(page.locator('#phase')).toHaveText('PUNT IN AIR');
-  await expect(page.locator('#result-title')).toHaveText('Punt away!',{timeout:4000});
+  await expect(page.locator('#phase')).toHaveText('PLAY COMPLETE');
+  await expect(page.locator('#result-title')).toHaveText('Punt declared!',{timeout:4000});
   await expect(page.locator('#punts')).toHaveText('1');
   await page.locator('#result-next').click();
   await expect(page.locator('#phase')).toHaveText('OPPONENT DRIVE');
@@ -62,13 +67,14 @@ test('touch layout fits narrow viewports and has controls',async({page})=>{
 test('play live defense, pick coverage, switch defenders, and finish a defensive play',async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
   for(let n=0;n<3;n++){
     await page.getByRole('button',{name:'Snap ball'}).click();
     await page.keyboard.down('w');await expect(page.locator('#result')).toBeVisible({timeout:5000});await page.keyboard.up('w');
     await page.locator('#result-next').click();
   }
   await page.locator('#punt').click();
-  await expect(page.locator('#result-title')).toHaveText('Punt away!',{timeout:4000});
+  await expect(page.locator('#result-title')).toHaveText('Punt declared!',{timeout:4000});
   await page.locator('#result-next').click();
   await expect(page.locator('#possession-label')).toHaveText('LAKE CITY · DEFENSE');
   await expect(page.locator('#defense-playbook')).toBeVisible();
@@ -100,6 +106,12 @@ test('select an exhibition matchup and difficulty; render the chosen teams',asyn
   await expect(page.locator('#home-name')).toHaveText('CHICAGO GRIZZLIES');
   await expect(page.locator('#away-name')).toHaveText('IOWA TWISTERS');
   await expect(page.locator('#game-difficulty')).toHaveText('LEGEND');
+  await expect(page.locator('#game-date')).not.toBeEmpty();await expect(page.locator('#game-weather')).toHaveText(/CLEAR|OVERCAST|WINDY|RAIN|SNOW/);
+  await expect(page.locator('#home-roster .roster-player')).toHaveCount(10);
+  await page.getByRole('button',{name:/Air Attack/}).click();
+  await expect(page.getByRole('button',{name:/Air Attack/})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
+  await expect(page.locator('.play-card').first()).toContainText('Bear Claw');
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button',{name:'Snap ball'}).click();
   await expect(page.locator('#phase')).toHaveText('BALL LIVE');
@@ -148,11 +160,13 @@ test('finish a season match through gameplay, save its result, and advance the w
   await page.getByRole('button',{name:'Season',exact:true}).click();
   await page.getByRole('button',{name:'Start season'}).click();
   await page.getByRole('button',{name:'Play next game'}).click();
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.locator('#defense-mode').selectOption('simulate');
   // Play five complete drives using real keyboard/input and accelerated browser time.
   for(let i=0;i<60;i++){
     const phase=await page.locator('#phase').textContent();
     if(phase==='FINAL')break;
+    if(phase==='COACHING'){await expect(page.locator('#panel-label')).toHaveText('HALFTIME');await page.getByRole('button',{name:/Contain/}).click();await page.locator('#action').click();continue;}
     if(phase==='OPPONENT DRIVE'){await page.locator('#action').click();continue;}
     if(phase==='PLAY COMPLETE'){await page.locator('#result-next').click();continue;}
     if(phase==='PRE-SNAP'){
@@ -166,7 +180,25 @@ test('finish a season match through gameplay, save its result, and advance the w
   await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 10');
   await expect(page.locator('.schedule-row').first().locator('.schedule-score')).toHaveText(/^[WLT] [0-9]+–[0-9]+$/);
   const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('retro-flag-season-v1')!));
+  await expect(page.locator('#weekly-news')).toBeVisible();await expect(page.locator('#news-headline')).not.toBeEmpty();await expect(page.locator('.news-score')).toHaveCount(8);
   expect(save.stats.games).toBe(1);expect(save.fixtures.filter((f:{score:unknown})=>f.score)).toHaveLength(8);
   await page.reload();await page.getByRole('button',{name:'Season',exact:true}).click();
   await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 10');
+});
+
+test('rare declared foul displays a yellow flag, yardage and loss of down',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Exhibition',exact:true}).click();
+  // Control the new match's injected RNG to force one false start.
+  await page.evaluate(()=>{Math.random=()=>.001;});
+  await page.getByRole('button',{name:'Start exhibition'}).click();
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
+  await page.getByRole('button',{name:'Snap ball'}).click();
+  await expect(page.locator('#result-label')).toHaveText('PENALTY FLAG');
+  await expect(page.locator('#result-title')).toHaveText('FLAG · False start');
+  await expect(page.locator('#result-detail')).toContainText('Loss of down');
+  await expect(page.locator('#penalties')).toHaveText('1 / 0');
+  await page.locator('#result-next').click();
+  await expect(page.locator('#down')).toHaveText(/^2ND/);
+  await expect(page.locator('#spot')).toHaveText('OWN 3 YD');
 });
