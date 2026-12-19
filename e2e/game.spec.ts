@@ -30,8 +30,9 @@ test('select a run, control the runner, finish a play, and switch to a pass', as
   await page.getByRole('button',{name:/Crossfire/}).click();
   await expect(page.getByRole('button',{name:/Crossfire/})).toHaveAttribute('aria-pressed','true');
 });
-test('the first-half fourth down offers a punt and advances to a new drive',async({page})=>{
+test('the first-half fourth down offers a punt and advances to a simulated drive',async({page})=>{
   await page.goto('/');
+  await page.locator('#defense-mode').selectOption('simulate');
   for(let n=0;n<3;n++){
     await page.getByRole('button',{name:'Snap ball'}).click();
     await page.keyboard.down('w'); await expect(page.locator('#result')).toBeVisible({timeout:5000}); await page.keyboard.up('w');
@@ -47,7 +48,7 @@ test('the first-half fourth down offers a punt and advances to a new drive',asyn
   await expect(page.locator('#phase')).toHaveText('OPPONENT DRIVE');
   await expect(page.locator('#opponent-summary')).toBeVisible();
   await expect(page.locator('#opponent-plays li').first()).toBeVisible();
-  await expect(page.locator('#opponent-score')).toHaveText(/^(00|06)$/);
+  await expect(page.locator('#opponent-score')).toHaveText(/^(00|06|07|08)$/);
   await page.getByRole('button',{name:'Next drive'}).click();
   await expect(page.locator('#drive')).toHaveText('DRIVE 2 / 5');
 });
@@ -56,4 +57,31 @@ test('touch layout fits narrow viewports and has controls',async({page})=>{
   await expect(page.getByRole('button',{name:'Move up'})).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.locator('.play-card')).toHaveCount(6);
+});
+
+test('play live defense, pick coverage, switch defenders, and finish a defensive play',async({page})=>{
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/');
+  for(let n=0;n<3;n++){
+    await page.getByRole('button',{name:'Snap ball'}).click();
+    await page.keyboard.down('w');await expect(page.locator('#result')).toBeVisible({timeout:5000});await page.keyboard.up('w');
+    await page.locator('#result-next').click();
+  }
+  await page.locator('#punt').click();
+  await expect(page.locator('#result-title')).toHaveText('Punt away!',{timeout:4000});
+  await page.locator('#result-next').click();
+  await expect(page.locator('#possession-label')).toHaveText('LAKE CITY · DEFENSE');
+  await expect(page.locator('#defense-playbook')).toBeVisible();
+  await page.getByRole('button',{name:/Cover Two/}).click();
+  await expect(page.getByRole('button',{name:/Cover Two/})).toHaveAttribute('aria-pressed','true');
+  await page.keyboard.press('Tab');await expect(page.locator('.defender-btn').nth(1)).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Start defense'}).click();
+  await expect(page.locator('#phase')).toHaveText('BALL LIVE');
+  await expect(page.locator('#passing')).toBeHidden();
+  await expect(page.locator('#defender-controls')).toBeVisible();
+  await page.keyboard.press('3');await expect(page.locator('.defender-btn').nth(2)).toHaveAttribute('aria-pressed','true');
+  await page.keyboard.down('a');await page.keyboard.press('Shift');await page.waitForTimeout(500);await page.keyboard.up('a');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#result')).toBeVisible({timeout:18000});
+  expect(errors).toEqual([]);
 });

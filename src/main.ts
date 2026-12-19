@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { Simulation, PLAYS, FIELD, MAX_DRIVES, distance, type Player, type Point } from './simulation';
+import { Simulation, PLAYS, FIELD, MAX_DRIVES, DEFENSIVE_PLAYS, distance, type Player, type Point, type DefenseMode } from './simulation';
 import { fieldPosition, type OpponentDrive } from './opponent';
 import { project } from './projection';
 import './style.css';
@@ -10,28 +10,44 @@ const keys = new Set<string>();
 const touch = new Set<string>();
 const skin = [0xe2ad76, 0xa97149, 0xf1c797, 0x8f563d, 0xd8996d];
 const order = ['1ST', '2ND', '3RD', '4TH'];
+const screenX=(x:number)=>sim.onDefense?FIELD.length-x:x;
+const projectLive=(p:Point)=>project({x:screenX(p.x),y:p.y});
 const movement = () => ({
-  x: Number(keys.has('d') || keys.has('arrowright') || touch.has('right')) - Number(keys.has('a') || keys.has('arrowleft') || touch.has('left')),
+  x: (sim.onDefense?-1:1)*(Number(keys.has('d') || keys.has('arrowright') || touch.has('right')) - Number(keys.has('a') || keys.has('arrowleft') || touch.has('left'))),
   y: Number(keys.has('s') || keys.has('arrowdown') || touch.has('down')) - Number(keys.has('w') || keys.has('arrowup') || touch.has('up')),
 });
 function act() { sim = sim.action(); keys.delete(' '); sync(); }
-function restart() { sim = new Simulation(); keys.clear(); touch.clear(); sync(); }
-function punt() { sim.punt(); sync(); }
-function pass(n: number) { sim.pass(n); sync(); }
+function restart() { sim = new Simulation(Math.random,sim.defenseMode); keys.clear(); touch.clear(); sync(); }
+function punt() { if(!sim.onDefense)sim.punt(); sync(); }
+function pass(n:number){if(sim.phase==='conversion'&&(n===1||n===2))sim.chooseConversion(n);else if(sim.onDefense)sim.switchDefender(n-1);else sim.pass(n);sync();}
+function selectDefense(n:number){sim.selectDefense(n);sync();}
+function switchDefender(n?:number){sim.switchDefender(n);sync();}
+function contest(){sim.contest();sync();}
+function boost(){sim.juke();sync();}
+function conversion(n:1|2){sim.chooseConversion(n);sync();}
 function choose(n: number) { sim.selectPlay(n); sync(); }
 get('action').addEventListener('click', act);
-get('punt').addEventListener('click', punt);
+get('punt').addEventListener('click',punt);
+get('switch-defender').addEventListener('click',()=>switchDefender());
+get('contest-pass').addEventListener('click',contest);
+get('sprint').addEventListener('click',boost);
+get('try-one').addEventListener('click',()=>conversion(1));
+get('try-two').addEventListener('click',()=>conversion(2));
+get<HTMLSelectElement>('defense-mode').addEventListener('change',e=>{sim.setDefenseMode((e.target as HTMLSelectElement).value as DefenseMode);sync();});
 get('restart').addEventListener('click', restart);
 get('result-next').addEventListener('click', act);
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
-  if (!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','1','2','3','4','shift','p'].includes(k)) return;
+  if(k==='tab'){if(sim.defenseCanAct){e.preventDefault();if(!e.repeat)switchDefender();}return;}
+  if(e.target instanceof HTMLSelectElement)return;
+  if (!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','1','2','3','4','5','shift','p','e'].includes(k)) return;
   e.preventDefault(); keys.add(k);
   if (e.repeat) return;
   if (k === ' ') act();
-  if (k === 'p') punt();
+  if (k === 'p'&&!sim.onDefense) punt();
+  if(k==='e')contest();
   if (k === 'shift') { sim.juke(); sync(); }
-  if (/^[1-4]$/.test(k)) pass(Number(k));
+  if (/^[1-5]$/.test(k)) pass(Number(k));
 });
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 window.addEventListener('blur', () => { keys.clear(); touch.clear(); });
@@ -61,6 +77,17 @@ const passButtons = [1,2,3,4].map(n => {
   btn.innerHTML = '<b><kbd>'+n+'</kbd> Receiver '+n+'</b><small></small>';
   btn.addEventListener('click', () => pass(n)); passing.append(btn); return btn;
 });
+const defenseBook=get('defense-playbook');
+DEFENSIVE_PLAYS.forEach((p,i)=>{
+  const btn=document.createElement('button');btn.type='button';btn.className='coverage-card';
+  const art=p.lanes.map((y,n)=>'<circle cx="'+(10+p.offsets[n]!*3.5)+'" cy="'+(5+y*1.5)+'" r="3" fill="'+(n===0?'#b7f4a3':'#87b8ff')+'"/>').join('');
+  btn.innerHTML='<svg viewBox="0 0 76 52" aria-hidden="true"><path d="M10 0V52 M35 0V52 M60 0V52" stroke="#60826a" stroke-dasharray="3 3"/>'+art+'</svg><span><b>'+p.name+'</b><small>'+p.description+'</small></span>';
+  btn.addEventListener('click',()=>selectDefense(i));defenseBook.append(btn);
+});
+const defenderButtons=Array.from({length:5},(_,i)=>{
+  const btn=document.createElement('button');btn.type='button';btn.className='defender-btn';btn.textContent=String(i+1)+' · DB';
+  btn.addEventListener('click',()=>switchDefender(i));get('defender-buttons').append(btn);return btn;
+});
 function setText(id: string, text: string) { const el = get(id); if (el.textContent !== text) el.textContent = text; }
 function setButton(id: string, label: string) { const el = get(id); if (el.dataset.label !== label) { el.dataset.label = label; el.innerHTML = label; } }
 let previousOpponent: OpponentDrive | null = null;
@@ -73,51 +100,65 @@ function syncOpponent() {
   const outcome={touchdown:'Touchdown',interception:'Interception',punt:'Punt',turnover:'Turnover on downs'}[recap.result];
   setText('opponent-result','RED HAWKS · POSSESSION '+sim.opponentDrives);
   setText('opponent-title',outcome+'!');
-  setText('opponent-detail','Started at '+fieldPosition(recap.start,FIELD)+' · '+recap.plays.length+' plays');
+  setText('opponent-detail','Started at '+fieldPosition(recap.start,FIELD)+' · '+recap.plays.length+' plays'+(recap.conversion?' · '+recap.conversion.attempt+'-point try '+(recap.conversion.success?'good':'failed'):''));
   setText('opponent-points','+'+recap.points);
   const list=get('opponent-plays');list.replaceChildren();
   for(const play of recap.plays){
     const el=document.createElement('li'),down=document.createElement('span'),text=document.createElement('span');
     down.textContent=order[play.down-1]+' · '+fieldPosition(play.spot,FIELD);
-    text.textContent=play.result==='incomplete'?'Incomplete pass':play.result==='interception'?'Pass intercepted':play.result==='punt'?play.yards+'-yard punt':(play.yards>=0?'+':'')+play.yards+' yd '+(play.kind==='pass'?'pass':'run')+(play.result==='touchdown'?' · TOUCHDOWN':'');
+    text.textContent=play.result==='incomplete'?'Incomplete pass':play.result==='defended'?'Pass knocked down':play.result==='interception'?'Pass intercepted':play.result==='punt'?play.yards+'-yard punt':(play.yards>=0?'+':'')+play.yards+' yd '+(play.kind==='pass'?'pass':'run')+(play.result==='touchdown'?' · TOUCHDOWN':'');
     el.append(down,text);list.append(el);
   }
 }
-function sync() {
-  const ready = sim.phase === 'ready', finished = sim.phase === 'finished', result = sim.phase === 'result', opponent = sim.phase === 'opponent';
-  const throwReady = sim.canPass;
-  setText('score',String(sim.score).padStart(2,'0'));setText('opponent-score',String(sim.opponentScore).padStart(2,'0')); setText('drive','DRIVE '+sim.drive+' / '+MAX_DRIVES);
-  setText('down', opponent ? 'CPU DRIVE' : result || finished ? (sim.result?.driveEnded ? 'DRIVE END' : 'PLAY END') : sim.mustPunt ? '4TH · PUNT' : order[sim.down-1]+' & '+(sim.target === FIELD.length ? 'GOAL' : Math.max(1,sim.target-sim.spot)));
-  setText('spot',sim.spot === FIELD.midfield ? 'MIDFIELD' : sim.spot < FIELD.midfield ? 'OWN '+sim.spot+' YD' : 'OPP '+(FIELD.length-sim.spot)+' YD');
-  setText('tds',String(sim.touchdowns)); setText('passing-stat',sim.completions+' / '+sim.attempts); setText('plays',String(sim.plays));
-  setText('rush-yards',String(sim.rushingYards)); setText('defense-stat',sim.deflections+' / '+sim.interceptions);
-  setText('punts',String(sim.punts));
-  const rules = get('rules');
-  rules.hidden = !(ready && (sim.noRunZone || sim.canPunt));
-  rules.textContent = sim.mustPunt ? 'MANDATORY PUNT · Three offensive downs used in the second half.' : [sim.noRunZone?'PASS ONLY · Five-yard no-run zone.':'',sim.canPunt?'FOURTH DOWN · Go for it or punt with P.':''].filter(Boolean).join('  ');
-  get('punt').hidden = !(sim.canPunt && !sim.mustPunt);
-  setText('phase',({ready:'PRE-SNAP',live:'BALL LIVE',flight:'PASS IN AIR',punt:'PUNT IN AIR',result:'PLAY COMPLETE',opponent:'OPPONENT DRIVE',finished:'FINAL'})[sim.phase]);
-  get('playbook').hidden = !ready || sim.mustPunt; passing.hidden = !(sim.play.kind==='pass' && (throwReady || sim.phase==='flight'));
-  setText('panel-label', ready ? 'PLAYBOOK' : opponent ? 'POSSESSION REPORT' : 'ON THE FIELD');
-  setText('panel-title', ready ? (sim.mustPunt?'Punt required':'Choose your play') : finished ? 'Game complete' : opponent ? 'Opponent drive summary' : result ? 'Review the play' : sim.phase === 'punt' ? 'Punt in the air' : sim.carrier === 0 ? 'Find an open receiver' : 'Run for the end zone!');
-  Array.from(playbook.children).forEach((e,i)=>{e.classList.toggle('selected',i===sim.playIndex); e.setAttribute('aria-pressed',String(i===sim.playIndex)); (e as HTMLButtonElement).disabled = !sim.canSelectPlay(i);});
+function sync(){
+  const ready=sim.phase==='ready',finished=sim.phase==='finished',result=sim.phase==='result',opponent=sim.phase==='opponent',conversion=sim.phase==='conversion';
+  const defense=sim.onDefense, live=sim.phase==='live', flight=sim.phase==='flight', puntFlight=sim.phase==='punt';
+  const tryPoints=sim.conversionPoints;
+  setText('score',String(sim.score).padStart(2,'0'));setText('opponent-score',String(sim.opponentScore).padStart(2,'0'));
+  setText('drive','DRIVE '+sim.drive+' / '+MAX_DRIVES);
+  setText('down',conversion?'EXTRA POINT':opponent?'DRIVE RECAP':finished?'FINAL':tryPoints!==null?tryPoints+'-POINT TRY':result?(sim.result?.driveEnded?'DRIVE END':'PLAY END'):sim.mustPunt||sim.opponentWillPunt?'4TH · PUNT':order[sim.down-1]+' & '+(sim.target===FIELD.length?'GOAL':Math.max(1,sim.target-sim.spot)));
+  setText('spot',fieldPosition(sim.spot,FIELD).toUpperCase()+(sim.spot===FIELD.midfield?'':' YD'));
+  setText('possession-label',defense?'LAKE CITY · DEFENSE':'LAKE CITY · OFFENSE');
+  setText('tds',String(sim.touchdowns));setText('passing-stat',sim.completions+' / '+sim.attempts);setText('plays',String(sim.plays));
+  setText('rush-yards',String(sim.rushingYards));setText('defense-stat',sim.deflections+' / '+sim.interceptions);setText('punts',String(sim.punts));
+  setText('conversion-stat',sim.conversionsMade+' / '+sim.conversionAttempts);
+  setText('our-defense',sim.defensiveFlags+' / '+sim.defensiveBreakups+' / '+sim.defensivePicks);
+  get('offense-keys').hidden=defense;get('defense-keys').hidden=!defense;
+  const mode=get<HTMLSelectElement>('defense-mode');mode.value=sim.defenseMode;mode.disabled=defense||!ready;
+  get('mode-label').hidden=defense||!ready||tryPoints!==null;
+  const rules=get('rules');
+  rules.hidden=!(ready&&(tryPoints!==null||sim.noRunZone||sim.canPunt));
+  rules.textContent=tryPoints!==null?(tryPoints===1?'ONE-POINT TRY · 5 yards · Pass only.':'TWO-POINT TRY · 10 yards · Run or pass.'):sim.mustPunt||sim.opponentWillPunt?'PUNT · Possession ends after the kick.':[sim.noRunZone?'PASS ONLY · Five-yard no-run zone.':'',sim.canManualPunt?'FOURTH DOWN · Go for it or punt with P.':''].filter(Boolean).join(' ');
+  get('punt').hidden=!(sim.canManualPunt&&!sim.mustPunt);
+  setText('phase',({ready:'PRE-SNAP',live:'BALL LIVE',flight:'PASS IN AIR',punt:'PUNT IN AIR',result:'PLAY COMPLETE',conversion:'CONVERSION CHOICE',opponent:'OPPONENT DRIVE',finished:'FINAL'})[sim.phase]);
+  playbook.hidden=!(ready&&!defense&&!sim.mustPunt);passing.hidden=defense||!(sim.play.kind==='pass'&&(sim.canPass||flight));
+  defenseBook.hidden=!(ready&&defense&&!sim.opponentWillPunt);get('defender-controls').hidden=!(defense&&(ready||live||flight)&&!sim.opponentWillPunt);
+  get('conversion-choices').hidden=!conversion;
+  setText('panel-label',conversion?'AFTER TOUCHDOWN':ready?(defense?'DEFENSIVE PLAYBOOK':'PLAYBOOK'):opponent?'POSSESSION REPORT':'ON THE FIELD');
+  setText('panel-title',conversion?'Choose your extra point':ready?(sim.mustPunt||sim.opponentWillPunt?'Punt required':defense?'Choose your coverage':'Choose your play'):finished?'Game complete':opponent?'Opponent drive summary':result?'Review the play':puntFlight?'Punt in the air':defense?'Stop the Red Hawks!':sim.carrier===0?'Find an open receiver':'Run for the end zone!');
+  Array.from(playbook.children).forEach((e,i)=>{e.classList.toggle('selected',i===sim.playIndex);e.setAttribute('aria-pressed',String(i===sim.playIndex));(e as HTMLButtonElement).disabled=!sim.canSelectPlay(i);});
+  Array.from(defenseBook.children).forEach((e,i)=>{e.classList.toggle('selected',i===sim.defensivePlayIndex);e.setAttribute('aria-pressed',String(i===sim.defensivePlayIndex));});
+  defenderButtons.forEach((b,i)=>{b.classList.toggle('selected',i===sim.selectedDefender);b.setAttribute('aria-pressed',String(i===sim.selectedDefender));});
+  get<HTMLButtonElement>('contest-pass').disabled=!flight;
+  get<HTMLButtonElement>('sprint').disabled=ready||sim.boostUsed;
   passButtons.forEach((b,i)=>{
-    const receiver = sim.offense[i+1]!;
-    const open = Math.min(...sim.defense.map(d=>distance(d,receiver))) > 2.6;
-    b.disabled = !throwReady; b.classList.toggle('open',open && throwReady);
-    const text = !throwReady ? 'Unavailable' : open ? 'OPEN' : 'COVERED';
-    if (b.lastElementChild!.textContent !== text) b.lastElementChild!.textContent = text;
+    const receiver=sim.offense[i+1]!;
+    const open=Math.min(...sim.defense.map(d=>distance(d,receiver)))>2.6;
+    b.disabled=!sim.canPass;b.classList.toggle('open',open&&sim.canPass);
+    const text=!sim.canPass?'Unavailable':open?'OPEN':'COVERED';
+    if(b.lastElementChild!.textContent!==text)b.lastElementChild!.textContent=text;
   });
-  setButton('action',ready ? (sim.mustPunt?'Punt ball <kbd>SPACE</kbd>':'Snap ball <kbd>SPACE</kbd>') : finished ? 'Play again' : opponent ? (sim.drive===MAX_DRIVES?'Final score <kbd>SPACE</kbd>':'Next drive <kbd>SPACE</kbd>') : result ? 'Continue <kbd>SPACE</kbd>' : sim.boostUsed ? 'Juke used' : 'Juke <kbd>SHIFT</kbd>');
-  get<HTMLButtonElement>('action').disabled = (sim.phase === 'flight' || sim.phase === 'punt') || (sim.phase === 'live' && sim.boostUsed);
-  setText('hint',ready ? (sim.mustPunt ? 'Press Space to punt. This ends your offensive drive.' : sim.play.kind==='run' ? 'Snap to hand off to the green route runner. Follow the lane or make your own cuts.' : 'Pick a pass or run play, then snap. Read the defense before throwing.'):finished?'Five drives each are in the books. Play again to improve your score.':opponent?'Review their possession, then press Space to return to your offense.':result?'Press Space or continue to the next play.':sim.phase==='punt'?'Punt traveling downfield. The next drive begins after the kick.':sim.phase==='flight'?'The ball is in the air. Get ready to run after the catch.':throwReady?'Pass with 1–4, click a receiver, or use the receiver buttons. The QB cannot cross the blue line; throw before the rush arrives.':'Move with WASD or arrows. Race downfield and use your one juke to escape!');
-  syncOpponent();
-  get('result').hidden = !(result || finished);
-  if (result || finished) {
-    setText('result-label',finished ? 'FINAL SCORE' : sim.result?.outcome === 'touchdown' ? 'SIX POINTS!' : 'PLAY COMPLETE');
-    setText('result-title',finished ? (sim.score>sim.opponentScore?'YOU WIN!':sim.score<sim.opponentScore?'RED HAWKS WIN':'TIE GAME')+' '+sim.score+'–'+sim.opponentScore : sim.result?.title ?? '');
-    setText('result-detail',finished ? sim.touchdowns+' touchdowns · '+sim.completions+'/'+sim.attempts+' passing · '+sim.rushingYards+' rush yards · '+sim.punts+' punts' : sim.result?.detail ?? '');
-    setButton('result-next',finished?'Play again <kbd>SPACE</kbd>':sim.result?.driveEnded?'Opponent drive <kbd>SPACE</kbd>':'Next play <kbd>SPACE</kbd>');
+  setButton('action',ready?(sim.mustPunt||sim.opponentWillPunt?'Punt ball <kbd>SPACE</kbd>':defense?'Start defense <kbd>SPACE</kbd>':'Snap ball <kbd>SPACE</kbd>'):finished?'Play again':opponent?(sim.drive===MAX_DRIVES?'Final score <kbd>SPACE</kbd>':'Next drive <kbd>SPACE</kbd>'):result?'Continue <kbd>SPACE</kbd>':defense?(flight?'Defend pass <kbd>SPACE</kbd>':'Pull flag <kbd>SPACE</kbd>'):sim.boostUsed?'Juke used':'Juke <kbd>SHIFT</kbd>');
+  get('action').hidden=conversion;
+  get<HTMLButtonElement>('action').disabled=puntFlight||(!defense&&(flight||(live&&sim.boostUsed)));
+  setText('hint',conversion?'Choose one attempt. A successful try adds 1 or 2 points.':ready?(sim.mustPunt||sim.opponentWillPunt?'Press Space to see the punt.':defense?'Pick coverage, select a blue defender, then start the play. Switch anytime with Tab or 1–5.':sim.play.kind==='run'?'Snap to hand off to the green route runner. Follow the lane or cut upfield.':'Pick a pass or run play, then snap. Read the defense before throwing.'):finished?'Five drives each are in the books. Play again to improve your score.':opponent?'Review their possession, then press Space to return to offense.':result?'Press Space or continue.':puntFlight?'Punt traveling downfield.':defense?(flight?'Move into the passing lane and tap E or Space near the descending ball.':'Close on the ball carrier and press Space to pull the flag. Shift sprints once per play.') :flight?'The ball is in the air. Get ready to run after the catch.':sim.canPass?'Pass with 1–4 or click a receiver. The QB cannot cross the blue line.':'Move with WASD or arrows. Race downfield and juke to escape!');
+  syncOpponent();get('result').hidden=!(result||finished);
+  if(result||finished){
+    const td=sim.result?.outcome==='touchdown'&&tryPoints===null&&!finished;
+    setText('result-label',finished?'FINAL SCORE':tryPoints!==null?'CONVERSION':td?'SIX POINTS!':'PLAY COMPLETE');
+    setText('result-title',finished?(sim.score>sim.opponentScore?'YOU WIN!':sim.score<sim.opponentScore?'RED HAWKS WIN':'TIE GAME')+' '+sim.score+'–'+sim.opponentScore:sim.result?.title??'');
+    setText('result-detail',finished?sim.touchdowns+' touchdowns · '+sim.conversionsMade+' conversions · '+sim.defensiveFlags+' flags · '+sim.defensivePicks+' interceptions':sim.result?.detail??'');
+    setButton('result-next',finished?'Play again <kbd>SPACE</kbd>':td?'Extra point <kbd>SPACE</kbd>':sim.result?.driveEnded?(defense?'Drive recap <kbd>SPACE</kbd>':'Defense <kbd>SPACE</kbd>'):'Next play <kbd>SPACE</kbd>');
   }
 }
 
@@ -132,9 +173,10 @@ class FieldScene extends Phaser.Scene {
     this.markers = this.add.graphics(); this.actors = this.add.graphics();
     for (let i=0;i<5;i++) this.labels.push(this.add.text(0,0,i ? String(i) : 'QB',{fontFamily:'monospace',fontSize:'12px',fontStyle:'bold',color:'#172631',backgroundColor:'#f2df96',padding:{x:4,y:2}}).setOrigin(.5,1).setDepth(4));
     this.input.on('pointerdown',(pointer: Phaser.Input.Pointer) => {
-      if (sim.phase !== 'live') return;
-      const targets = sim.offense.slice(1).map(p=>({p, d:Math.hypot(pointer.x-project(p).x,pointer.y-(project(p).y-15))})).sort((a,b)=>a.d-b.d);
-      if (targets[0] && targets[0].d < 30) pass(targets[0].p.id);
+      if(!sim.defenseCanAct&&!sim.canPass)return;
+      const candidates=sim.onDefense?sim.defense:sim.offense.slice(1);
+      const targets=candidates.map(p=>({p,d:Math.hypot(pointer.x-projectLive(p).x,pointer.y-(projectLive(p).y-15))})).sort((a,b)=>a.d-b.d);
+      if(targets[0]&&targets[0].d<30){if(sim.onDefense)switchDefender(targets[0].p.id);else pass(targets[0].p.id);}
     });
     sync();
   }
@@ -192,12 +234,12 @@ class FieldScene extends Phaser.Scene {
     const g=this.markers;
     g.clear();
     for(const x of [FIELD.midfield-5,FIELD.length-5]){
-      this.quad(g,x,0,x+5,FIELD.width,0xf2a65a,sim.noRunZone && sim.spot>=x && sim.spot<x+5 ? .38 : .20);
-      this.line(g,{x,y:0},{x,y:FIELD.width},0xf2a65a,1,.65);
+      this.quad(g,Math.min(screenX(x),screenX(x+5)),0,Math.max(screenX(x),screenX(x+5)),FIELD.width,0xf2a65a,sim.noRunZone && sim.spot>=x && sim.spot<x+5 ? .38 : .20);
+      this.line(g,{x:screenX(x),y:0},{x:screenX(x),y:FIELD.width},0xf2a65a,1,.65);
     }
-    this.line(g,{x:sim.spot,y:0},{x:sim.spot,y:28},0x65d4ff,3,.95);
-    this.line(g,{x:sim.target,y:0},{x:sim.target,y:28},0xffdc6c,3,.95);
-    if(sim.phase!=='ready'||sim.mustPunt)return;
+    this.line(g,{x:screenX(sim.spot),y:0},{x:screenX(sim.spot),y:28},0x65d4ff,3,.95);
+    this.line(g,{x:screenX(sim.target),y:0},{x:screenX(sim.target),y:28},0xffdc6c,3,.95);
+    if(sim.phase!=='ready'||sim.mustPunt||sim.onDefense)return;
     for(const player of sim.offense.slice(1)){
       let previous:Point=player;
       for(const end of player.route){
@@ -212,10 +254,11 @@ class FieldScene extends Phaser.Scene {
     }
   }
   private drawPlayer(player:Player,time:number){
-    const g=this.actors,p=project(player),x=Math.round(p.x),y=Math.round(p.y);
+    const g=this.actors,p=projectLive(player),x=Math.round(p.x),y=Math.round(p.y);
     const home=player.team==='home';
     const c=home?0x4a86e8:0xe76853, shade=home?0x263e86:0x923a35;
-    const active=home&&player.id===sim.carrier&&(sim.phase==='live'||sim.phase==='ready');
+    const active=player===sim.controlledPlayer&&(sim.phase==='live'||sim.phase==='ready'||(sim.onDefense&&sim.phase==='flight'));
+    const holdsBall=player===sim.offense[sim.carrier]&&(sim.phase==='live'||sim.phase==='ready');
     const stride=player.running?Math.floor(time/90)%2:0;
     g.fillStyle(0x142c23,.5);g.fillEllipse(x,y+2,23,8);
     if(active){
@@ -231,23 +274,23 @@ class FieldScene extends Phaser.Scene {
     rect(-9,-8,3,7,0xffe383);rect(6,-8,3,7,0xffe383);
     rect(-5,-4,4,4+stride*2,0xe6e9cb);rect(2,-4,4,6-stride*2,0xe6e9cb);
     rect(-6,stride*2,6,2,0x19252a);rect(2,2-stride*2,6,2,0x19252a);
-    if(active) {
+    if(holdsBall) {
       rect(8,-16,7,4,0x613d26);rect(9,-17,5,6,0xa56339);rect(11,-16,1,4,0xe8ddbb);
     }
   }
   update(time:number,delta:number){
     sim.step(delta/1000,movement()); this.drawRoutes(); this.actors.clear();
-    const players=[...sim.offense,...sim.defense].sort((a,b)=>project(a).y-project(b).y);
+    const players=[...sim.offense,...sim.defense].sort((a,b)=>projectLive(a).y-projectLive(b).y);
     for(const p of players)this.drawPlayer(p,time);
-    for(const p of sim.offense){
-      const label=this.labels[p.id]!;const point=project(p);
+    for(const p of sim.onDefense?sim.defense:sim.offense){
+      const label=this.labels[p.id]!;const point=projectLive(p);
       label.setPosition(point.x,point.y-31);
-      label.setText(p.id===0?'QB':sim.play.runner===p.id?'RB':String(p.id));
-      label.setVisible((sim.phase==='ready'&&!sim.mustPunt)||(sim.phase==='live'&&sim.carrier===0));
-      label.setBackgroundColor(p.id===0||sim.play.runner===p.id?'#b7f4a3':'#f2df96');
+      label.setText(sim.onDefense?String(p.id+1):p.id===0?'QB':sim.play.runner===p.id?'RB':String(p.id));
+      label.setVisible(sim.onDefense?sim.defenseCanAct&&!sim.opponentWillPunt:(sim.phase==='ready'&&!sim.mustPunt)||(sim.phase==='live'&&sim.carrier===0));
+      label.setBackgroundColor(sim.onDefense?(p.id===sim.selectedDefender?'#b7f4a3':'#a2c8f5'):p.id===0||sim.play.runner===p.id?'#b7f4a3':'#f2df96');
     }
     if(sim.flight || sim.deadBall){
-      const p=project(sim.ball),h=sim.flight?sim.ballHeight:3;
+      const p=projectLive(sim.ball),h=sim.flight?sim.ballHeight:3;
       this.actors.fillStyle(0x19352c,.4);this.actors.fillEllipse(p.x,p.y,9,4);
       this.actors.fillStyle(0x3d281b);this.actors.fillEllipse(p.x,p.y-h,12,8);
       this.actors.fillStyle(0xc58852);this.actors.fillEllipse(p.x,p.y-h,9,5);

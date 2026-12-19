@@ -2,12 +2,13 @@
 export interface FieldRules { length: number; midfield: number; start: number }
 export type OpponentPlay = {
   down: number; spot: number; kind: 'pass' | 'run' | 'punt';
-  yards: number; result: 'complete' | 'incomplete' | 'interception' | 'run' | 'punt' | 'touchdown';
+  yards: number; result: 'complete' | 'incomplete' | 'interception' | 'run' | 'punt' | 'touchdown' | 'flag' | 'defended' | 'out' | 'timeout';
 };
 export interface OpponentDrive {
   start: number; end: number; points: number;
   result: 'touchdown' | 'interception' | 'punt' | 'turnover';
   plays: OpponentPlay[];
+  conversion?: {attempt:1|2; success:boolean};
 }
 export function isNoRunZone(spot:number,field:FieldRules) {
   return (spot>=field.midfield-5 && spot<field.midfield) || spot>=field.length-5;

@@ -3,7 +3,7 @@ import { Simulation, FIELD, MAX_DRIVES, PLAYS, distance } from '../src/simulatio
 import { project, unprojectVector } from '../src/projection';
 import { opponentPossession } from '../src/opponent';
 import { coverageChance, resolveCoverage } from '../src/coverage';
-const newGame = () => new Simulation(() => .999);
+const newGame = () => new Simulation(() => .999,'simulate');
 const step = (g: Simulation, seconds: number, move = {x:0,y:0}) => {
   for(let i=0;i<Math.round(seconds*120);i++)g.step(1/120,move);
 };
@@ -46,7 +46,7 @@ describe('Retro Flag v0.2 game rules',()=>{
     for(let down=1;down<=3;down++){g.snap();g.offense[g.carrier]!.y=-.1;g.step(1/120);g.nextPlay();}
     expect(g.down).toBe(4);expect(g.mustPunt).toBe(true);expect(g.snap()).toBe(false);expect(g.selectPlay(0)).toBe(false);
     g.action();expect(g.phase).toBe('punt');step(g,2);expect(g.result?.outcome).toBe('punt');expect(g.result?.driveEnded).toBe(true);
-    expect(g.punts).toBe(1);g.nextPlay();expect(g.phase).toBe('opponent');g.nextDrive();expect(g.drive).toBe(2);expect(g.target).toBe(FIELD.midfield);
+    expect(g.punts).toBe(1);g.nextPlay();expect(g.phase).toBe('opponent');g.nextDrive();expect(g.drive).toBe(2);expect(g.target).toBe(g.spot>=FIELD.midfield?FIELD.length:FIELD.midfield);
   });
   it('offers but does not require a punt on fourth down before midfield',()=>{
     const g=newGame();expect(g.punt()).toBe(false);
@@ -68,13 +68,13 @@ describe('Retro Flag v0.2 game rules',()=>{
     const g=newGame();rushTo(g,26);expect(g.play.kind).toBe('run');g.nextPlay();expect(g.noRunZone).toBe(true);expect(g.play.kind).toBe('pass');
   });
   it('scores six for a legal runner crossing the goal line, and starts a new drive',()=>{
-    const g=newGame();rushTo(g,60);expect(g.result?.outcome).toBe('touchdown');expect(g.score).toBe(6);g.nextPlay();expect(g.phase).toBe('opponent');g.nextDrive();expect(g.drive).toBe(2);expect(g.spot).toBe(FIELD.start);
+    const g=newGame();rushTo(g,60);expect(g.result?.outcome).toBe('touchdown');expect(g.score).toBe(6);g.nextPlay();expect(g.phase).toBe('conversion');g.chooseConversion(2);g.snap();g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();expect(g.phase).toBe('opponent');g.nextDrive();expect(g.drive).toBe(2);expect(g.spot).toBeGreaterThanOrEqual(1);
   });
   it('ends a drive after four unsuccessful first-half plays and ends the challenge after five drives',()=>{
     const g=newGame();
-    for(let drive=1;drive<=MAX_DRIVES;drive++)for(let down=1;down<=4;down++){
+    for(let drive=1;drive<=MAX_DRIVES;drive++){g.spot=FIELD.start;g.target=FIELD.midfield;g.lineUp();for(let down=1;down<=4;down++){
       g.snap();g.offense[0]!.y=-.1;g.step(1/120);expect(g.result?.outcome).toBe('out');expect(g.result?.driveEnded).toBe(down===4);g.nextPlay();if(g.phase==='opponent')g.nextDrive();
-    }
+    }}
     expect(g.phase).toBe('finished');expect(g.opponentDrives).toBe(5);expect(g.action().phase).toBe('ready');
   });
   it('juke is limited to one activation per play',()=>{
@@ -128,7 +128,7 @@ describe('pass defense geometry',()=>{
 
 describe('simulated opponent possessions',()=>{
   it('simulates the opponent after a touchdown and resets field position to own five',()=>{
-    const g=newGame();rushTo(g,60);g.nextPlay();expect(g.phase).toBe('opponent');
+    const g=newGame();rushTo(g,60);g.nextPlay();g.chooseConversion(1);g.snap();g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();expect(g.phase).toBe('opponent');
     expect(g.lastOpponentDrive?.start).toBe(FIELD.start);expect(g.opponentDrives).toBe(1);
     expect(g.opponentScore).toBe(g.lastOpponentDrive?.points);
     g.nextPlay();expect(g.opponentDrives).toBe(1);g.nextDrive();expect(g.drive).toBe(2);
@@ -152,5 +152,81 @@ describe('simulated opponent possessions',()=>{
   });
   it('can lose possession on an opponent interception',()=>{
     const d=opponentPossession(27,FIELD,()=>0);expect(d.result).toBe('interception');expect(d.points).toBe(0);
+  });
+});
+
+function startLiveDefense(random:()=>number=()=>.999){
+  const g=new Simulation(random);
+  g.down=4;g.punt();step(g,2);g.nextPlay();
+  expect(g.onDefense).toBe(true);expect(g.phase).toBe('ready');return g;
+}
+function scoreHome(){
+  const g=new Simulation(()=>.999);rushTo(g,60);g.nextPlay();expect(g.phase).toBe('conversion');return g;
+}
+describe('v0.3 conversion attempts',()=>{
+  it('allows one pass-only attempt from the five, prevents punt and another normal down',()=>{
+    const g=scoreHome();expect(g.score).toBe(6);expect(g.chooseConversion(1)).toBe(true);expect(g.spot).toBe(55);expect(g.noRunZone).toBe(true);
+    expect(g.selectPlay(3)).toBe(false);expect(g.punt()).toBe(false);expect(g.selectPlay(0)).toBe(true);g.snap();expect(g.pass(2)).toBe(true);
+    const f=g.flight!;f.to={x:60.5,y:10};f.elapsed=f.duration-1/120;
+    Object.assign(g.offense[2]!,f.to,{waypoint:99});g.step(1/120);
+    expect(g.score).toBe(7);expect(g.touchdowns).toBe(1);expect(g.conversionsMade).toBe(1);expect(g.conversionAttempts).toBe(1);
+    g.nextPlay();expect(g.onDefense).toBe(true);expect(g.spot).toBe(FIELD.start);expect(g.conversionPoints).toBeNull();
+  });
+  it('allows a two-point run from the ten and awards exactly two',()=>{
+    const g=scoreHome();g.chooseConversion(2);expect(g.spot).toBe(50);expect(g.noRunZone).toBe(false);
+    rushTo(g,60);expect(g.score).toBe(8);expect(g.touchdowns).toBe(1);expect(g.result?.driveEnded).toBe(true);
+  });
+  it('allows a two-point pass from the ten',()=>{
+    const g=scoreHome();g.chooseConversion(2);expect(g.selectPlay(1)).toBe(true);g.snap();expect(g.pass(3)).toBe(true);
+  });
+  it('ends a failed try without awarding points or retrying',()=>{
+    const g=scoreHome();g.chooseConversion(1);g.snap();g.offense[0]!.y=-.1;g.step(1/120);
+    expect(g.result?.title).toContain('stopped');expect(g.score).toBe(6);expect(g.conversionAttempts).toBe(1);expect(g.conversionsMade).toBe(0);
+    g.nextPlay();expect(g.onDefense).toBe(true);expect(g.chooseConversion(1)).toBe(false);
+  });
+});
+describe('v0.3 playable defense',()=>{
+  it('starts live opposing offense at the mirrored punt location, and flips the teams',()=>{
+    const g=startLiveDefense();expect(g.offense.every(p=>p.team==='away')).toBe(true);expect(g.defense.every(p=>p.team==='home')).toBe(true);
+    expect(g.spot).toBe(20);expect(g.selectDefense(1)).toBe(true);expect(g.defensivePlay.name).toBe('Cover Two');expect(g.selectPlay(0)).toBe(false);
+  });
+  it('switches and controls a single defender while the opponent runs automatically',()=>{
+    const g=startLiveDefense();expect(g.switchDefender(2)).toBe(true);expect(g.controlledPlayer).toBe(g.defense[2]);expect(g.snap()).toBe(true);
+    const x=g.controlledPlayer.x,y=g.controlledPlayer.y;step(g,.25,{x:-1,y:0});expect(g.controlledPlayer.x).toBeLessThan(x);expect(g.controlledPlayer.y).toBeCloseTo(y);
+    expect(g.switchDefender()).toBe(true);expect(g.selectedDefender).toBe(3);expect(g.pass(1)).toBe(false);
+    g.juke();expect(g.boostUsed).toBe(true);expect(g.boost).toBeGreaterThan(0);
+  });
+  it('requires a nearby defender to pull a flag, records stop and increments the down',()=>{
+    const g=startLiveDefense();g.snap();expect(g.pullFlag()).toBe(true);
+    g.step(1/120);expect(g.phase).toBe('live');
+    Object.assign(g.controlledPlayer,g.offense[g.carrier]!,{id:g.selectedDefender,team:'home'});
+    g.catchGrace=0;g.pullFlag();g.step(1/120);expect(g.result?.outcome).toBe('flag');expect(g.defensiveFlags).toBe(1);expect(g.down).toBe(2);
+  });
+  it('rewards a timed user contest in the passing lane with an interception',()=>{
+    let roll=.999;
+    const g=startLiveDefense(()=>roll);g.snap();
+    for(let i=0;i<240&&g.phase==='live';i++)g.step(1/120);
+    expect(g.phase).toBe('flight');
+    const f=g.flight!;f.elapsed=f.duration*.9;
+    g.switchDefender(0);Object.assign(g.controlledPlayer,g.ball);
+    Object.assign(g.offense[f.receiver]!,f.to,{waypoint:99});
+    for(const d of g.defense.slice(1))Object.assign(d,{x:0,y:0});
+    roll=0;expect(g.contest()).toBe(true);step(g,.4);
+    expect(g.result?.outcome).toBe('interception');expect(g.defensivePicks).toBe(1);
+    g.nextPlay();expect(g.phase).toBe('opponent');expect(g.lastOpponentDrive?.result).toBe('interception');
+  });
+  it('CPU chooses and launches a legal pass without player passing input',()=>{
+    const g=startLiveDefense();g.snap();step(g,1.6);expect(g.hasThrown||g.phase==='result').toBe(true);
+  });
+  it('has a playable conversion following an opponent touchdown and records recap only after the try',()=>{
+    const g=startLiveDefense();g.snap();g.carrier=1;Object.assign(g.offense[1]!,{x:60,y:14});g.step(1/120);expect(g.opponentScore).toBe(6);
+    expect(g.result?.outcome).toBe('touchdown');g.nextPlay();expect(g.phase).toBe('ready');expect(g.conversionPoints).toBe(1);expect(g.spot).toBe(55);expect(g.noRunZone).toBe(true);
+    g.snap();g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();expect(g.phase).toBe('opponent');expect(g.lastOpponentDrive?.conversion).toEqual({attempt:1,success:false});expect(g.lastOpponentDrive?.points).toBe(6);
+    g.nextDrive();expect(g.possession).toBe('home');expect(g.drive).toBe(2);expect(g.spot).toBe(FIELD.start);
+  });
+  it('uses the same mandatory punt rule, records opponent punt and flips the next field position',()=>{
+    const g=startLiveDefense();g.spot=32;g.target=FIELD.length;g.down=3;g.lineUp();g.snap();g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();
+    expect(g.mustPunt).toBe(true);expect(g.opponentWillPunt).toBe(true);g.action();expect(g.phase).toBe('punt');
+    step(g,2);g.nextPlay();expect(g.phase).toBe('opponent');expect(g.lastOpponentDrive?.result).toBe('punt');g.nextDrive();expect(g.spot).toBe(FIELD.start);
   });
 });

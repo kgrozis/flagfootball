@@ -1,8 +1,8 @@
 # Retro Flag 🏈
 
-**v0.2.0 — Playbook & Pass Defense**
+**v0.3.0 — Playable Defense & Extra Points**
 
-An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable running/passing plays and quick games. Built as a father-son project.
+An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations. Built as a father-son project.
 
 ## Play locally
 
@@ -11,29 +11,53 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# To play the v0.2 feature branch before it merges:
-git switch feature/retro-flag-v0.2
+# To play the v0.3 feature branch before it merges:
+git switch --track origin/feature/retro-flag-v0.3
 npm ci
 npm run dev
 ```
 
 Open the URL printed by Vite (usually http://localhost:5173). Leave the server running while playing.
 
-## How to play
+## Offense
 
-1. Choose one of six plays between downs: three pass plays (Crossfire, Sideline Flood, Jet Stream) or three runs (Inside Handoff, Left Sweep, Right Sweep).
-2. Press **Space** or **Snap ball** to start. Run plays hand off automatically to the running back; control transfers on the snap.
-3. Move with **WASD / arrow keys**; right moves downfield along the diagonal. On a pass play, press **1–4**, click a receiver, or use the receiver buttons to throw. The QB cannot cross the line of scrimmage.
-4. After a catch, control transfers to that receiver. Press **Shift** or **Juke** for a single short speed boost per play. Avoid defenders and stay in bounds.
-5. On the first half of the field, you have four downs to cross midfield and may punt on the fourth down. After reaching midfield, you receive three downs to score and must punt on fourth down. Press **P**/**Punt ball** to kick.
-6. The two orange five-yard strips are pass-only zones: the ball must be passed from scrimmage on offensive plays starting at yards 25–29 or 55–59. Handoffs are disabled there; a receiver can still run after a legal catch. Fourth-down punts are permitted.
-7. Each touchdown is six points. After every completed Lake City drive, the Red Hawks get a simulated possession at the appropriate field position. Review their play-by-play recap and score, then continue. Each team gets five drives; outscore the Red Hawks to win.
+1. Choose a play between downs: three passes (Crossfire, Sideline Flood, Jet Stream) or three runs (Inside Handoff, Left Sweep, Right Sweep).
+2. Press **Space** or **Snap ball**. A run hands off immediately to the running back.
+3. Move with **WASD / arrow keys**; right advances downfield along the diagonal. On pass plays, press **1–4**, click a receiver, or use the receiver buttons to throw. The QB cannot cross the line of scrimmage.
+4. Move the receiver after a catch. Press **Shift** or **Juke** for one short boost per play. Avoid defenders and stay in bounds.
+5. You have four downs to cross midfield, with an optional fourth-down punt. After reaching midfield, you have three downs to score, and must punt on fourth down. Press **P** or the punt button.
+6. The orange five-yard strips (yards 25–29 and 55–59) are pass-only zones. Handoffs are disabled; yards after a legal catch are allowed. Legal punts are still permitted.
 
-A touch D-pad and receiver buttons appear on narrow/touch screens.
+## Defense
 
-## Defensive passing mechanics
+After your drive, the Red Hawks take possession and attack toward the left. Choose **Man Coverage**, **Cover Two**, or **Blitz** before each snap, then press **Space** or **Start defense**. The computer picks and executes its own offensive plays, following the same rules as Lake City.
 
-Defensive players react to a throw after a short delay. A defender close enough to reach a low part of the airborne ball can knock it down. A defender who is on the quarterback-facing side of the receiver, aligned with the pass trajectory and closer to the ball has a greater chance of intercepting. A pass breakup is an incompletion (one down used, no yards), and an interception ends the drive. Open throws are less likely to be contested. These chances are tunable arcade parameters, not real-life statistics.
+| Input | Action |
+| --- | --- |
+| WASD / arrows | Move your selected blue defender (screen-relative field directions). |
+| Tab / 1–5 | Cycle or select a defender; you can also click a blue player or a defender button. |
+| Space | Pull the flag when near the runner, or contest a pass when the ball is airborne. |
+| E | Contest an airborne pass. Get into the passing lane near the descending ball. |
+| Shift | Sprint once per play. |
+
+A green ring identifies your selected defender. Your four teammates move and defend automatically. Flag pulling and pass contests by your selected defender require a timed input. Good positioning in front of the receiver increases interception odds; nearby defenders can knock down passes. A breakup consumes a down with no gain; an interception ends the possession.
+
+If you'd rather only play offense, select **Defense: Simulate** before a snap on offense. The opponent's drive then resolves automatically with a recap. The default is **Play**.
+
+## Touchdowns and conversions
+
+Touchdowns are worth six points, followed by one conversion attempt:
+
+| Choose | Ball spot | Legal plays |
+| --- | --- | --- |
+| 1 point (press 1) | Opponent's 5-yard line | Pass only |
+| 2 points (press 2) | Opponent's 10-yard line | Run or pass |
+
+Choose the attempt, choose a legal play, and snap. A successful try adds the chosen points; a failed try earns none. No retries or punts. Red Hawks also attempt conversions: the computer chooses the value and you defend the attempt (or it is simulated in Simulate mode).
+
+## Game flow
+
+Each team gets five drives. Field position carries over after punts, turnovers and interceptions; following a score or punt touchback, the next team starts at its own five. Review the opponent's possession recap before returning to offense. Win by outscoring the Red Hawks. Touch controls are available on narrow/touch screens.
 
 ## Development
 
@@ -49,7 +73,7 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 
 | Path | Purpose |
 | --- | --- |
-| `src/simulation.ts` | Game rules, possession, receiver routes, defensive AI |
+| `src/simulation.ts` | Game rules, live possessions, conversions, player movement and CPU AI |
 | `src/opponent.ts` | Rules-aware simulated opponent possessions |
 | `src/coverage.ts` | Pass breakup and interception probability |
 | `src/projection.ts` | World-to-screen diagonal camera transform |
@@ -59,8 +83,8 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 | `e2e/` | Browser tests |
 | `docs/GAME_DESIGN.md` | Design and playtesting roadmap |
 
-## v0.2 scope
+## v0.3 scope
 
-Offense-only challenge against computer-controlled defenders. Simplified arcade rules on a 60-yard field. Punts are animated and recorded; the opponent takes over at the resulting field position or at its own five after a touchback. Red Hawks possessions are simulated play by play and summarized, rather than directly controlled on defense. No live punt returns yet. No multiplayer, franchise mode, controller mapping, real player/team licensing, sound, or saved progress yet. All graphics are drawn procedurally; all teams and plays are original.
+Simplified arcade rules on a 60-yard field. Punts are animated; punts and interceptions end the possession immediately without a return. Coverage and CPU play-calling are tunable arcade mechanics, not real-world statistics. No multiplayer, franchise mode, controller mapping, real player/team licensing, sound, or saved progress yet. All graphics are drawn procedurally; all teams and plays are original.
 
 Contributions should be made on feature branches and reviewed in pull requests. See [AGENTS.md](AGENTS.md).
