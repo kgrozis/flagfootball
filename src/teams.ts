@@ -24,6 +24,22 @@ export const TEAMS:readonly Team[]=[
 ];
 export function getTeam(id:string):Team { return TEAMS.find(t=>t.id===id)??TEAMS[0]!; }
 export function validTeam(id:unknown):id is string { return typeof id==='string'&&TEAMS.some(t=>t.id===id); }
+/** Eight permanent, reciprocal rivalries spanning the sixteen original teams. */
+export const RIVALRY_PAIRS:readonly (readonly [string,string])[]=[
+  ['lake','hawks'],
+  ['grizzlies','twisters'],
+  ['peaks','bolts'],
+  ['sharks','comets'],
+  ['wolves','pioneers'],
+  ['knights','foxes'],
+  ['outlaws','tide'],
+  ['guardians','voyagers']
+];
+export function rivalId(id:string):string|undefined{
+  const pair=RIVALRY_PAIRS.find(([a,b])=>a===id||b===id);
+  return pair?(pair[0]===id?pair[1]:pair[0]):undefined;
+}
+export function isRivalry(a:string,b:string):boolean{return rivalId(a)===b;}
 export type DifficultyId='rookie'|'pro'|'all-star'|'legend';
 export interface Difficulty {
   id:DifficultyId; label:string; description:string;

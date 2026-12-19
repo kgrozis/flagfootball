@@ -116,6 +116,10 @@ test('create a season, show 16 teams and 10 games, and resume the saved season a
   await expect(page.locator('#season-title')).toHaveText('Miami Sharks season');
   await expect(page.locator('#standings-body tr')).toHaveCount(16);
   await expect(page.locator('#season-schedule .schedule-row')).toHaveCount(10);
+  await expect(page.locator('#season-schedule .rivalry-game')).toHaveCount(2);
+  await expect(page.locator('#season-schedule .schedule-row').first()).toContainText('Orlando Comets');
+  await expect(page.locator('#season-schedule .schedule-row').last()).toContainText('Orlando Comets');
+  await expect(page.locator('#rivalry-summary')).toContainText('Rival: Orlando Comets');
   await expect(page.locator('#season-stage')).toHaveText('WEEK 1 / 10');
   const matchup=await page.locator('#season-matchup').textContent();
   await page.reload();await page.getByRole('button',{name:'Season',exact:true}).click();
@@ -123,7 +127,7 @@ test('create a season, show 16 teams and 10 games, and resume the saved season a
   await expect(page.locator('#season-subtitle')).toContainText('Rookie');
   await page.getByRole('button',{name:'Play next game'}).click();
   await expect(page.locator('#home-name')).toHaveText('MIAMI SHARKS');
-  await expect(page.locator('#game-format')).toHaveText('WEEK 1');
+  await expect(page.locator('#game-format')).toHaveText('WEEK 1 · RIVALRY');
   await expect(page.locator('#game-difficulty')).toHaveText('ROOKIE');
   await expect(page.locator('canvas')).toBeVisible();
 });

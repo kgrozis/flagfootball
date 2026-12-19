@@ -1,4 +1,4 @@
-import { TEAMS, getTeam, validTeam, validDifficulty, ratingFactor, type DifficultyId, type Team } from './teams';
+import { TEAMS, getTeam, validTeam, validDifficulty, ratingFactor, rivalId, type DifficultyId, type Team } from './teams';
 import { opponentPossession, type PossessionProfile } from './opponent';
 
 export const SEASON_WEEKS=10;
@@ -29,16 +29,28 @@ export interface Season {
 export type Standing={team:string; wins:number; losses:number; ties:number; pf:number; pa:number; seed:number};
 const newStats=():PlayerStats=>({games:0,touchdowns:0,completions:0,attempts:0,rushingYards:0,flags:0,interceptions:0,conversions:0});
 export function makeSchedule(ids:readonly string[]=TEAMS.map(t=>t.id)):Fixture[]{
-  if(ids.length!==16||new Set(ids).size!==16)throw new Error('The league requires 16 distinct teams.');
-  // Round robin circle method; the first ten rounds guarantee no repeat opponent and one match per week.
-  const wheel=[...ids];const fixtures:Fixture[]=[];
-  for(let w=1;w<=SEASON_WEEKS;w++){
+  if(ids.length!==16||new Set(ids).size!==16||!ids.every(validTeam))throw new Error('The league requires 16 distinct teams.');
+  // Mirror the permanent rival pairs on the initial round-robin wheel.
+  // The shuffled input changes the eight non-rival matchups, not the rival pairings.
+  const pairs:[string,string][]=[],seen=new Set<string>();
+  for(const id of ids){
+    if(seen.has(id))continue;
+    const rival=rivalId(id)!;pairs.push([id,rival]);seen.add(id);seen.add(rival);
+  }
+  const wheel=[...pairs.map(p=>p[0]),...pairs.map(p=>p[1]).reverse()];
+  const fixtures:Fixture[]=[];
+  // Week 1 is the rivalry round; weeks 2–9 are distinct non-rival rounds.
+  for(let w=1;w<SEASON_WEEKS;w++){
     for(let i=0;i<wheel.length/2;i++){
       const a=wheel[i]!,b=wheel[wheel.length-1-i]!;
       const flip=(w+i)%2===0;
       fixtures.push({id:'w'+w+'-'+i,week:w,home:flip?b:a,away:flip?a:b,score:null});
     }
     wheel.splice(1,0,wheel.pop()!);
+  }
+  // The finale is the second rivalry matchup, reversing designated home/away.
+  for(const [i,f] of fixtures.filter(f=>f.week===1).entries()){
+    fixtures.push({id:'w'+SEASON_WEEKS+'-'+i,week:SEASON_WEEKS,home:f.away,away:f.home,score:null});
   }
   return fixtures;
 }

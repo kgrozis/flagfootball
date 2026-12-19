@@ -4,7 +4,7 @@
 
 - Sixteen original selectable teams with uniforms, endzones and five gameplay ratings.
 - Rookie, Pro, All-Star and Legend difficulty profiles; higher levels read formations and coverage more effectively.
-- Standalone exhibition matchup selection and 10-game league season (80 distinct scheduled games).
+- Standalone exhibition matchup selection and 10-game league season (80 scheduled games); eight permanent rivalries, with home/away rematches in Weeks 1 and 10 and eight other distinct opponents.
 - Live standings, auto-simulated league fixtures, player schedule, season statistics and automatic browser save/resume.
 - Twelve-team seeded playoff bracket with four first-round byes, reseeding and championship; paired overtime in tied live playoff games. Ten original bowl names for the preliminary playoff games.
 - Preserve all v0.3 gameplay, defensive playbook, legal down/punt rules, no-run zones and conversions.

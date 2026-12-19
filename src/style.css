@@ -86,3 +86,9 @@
 .bowl-title{font-size:10px;font-weight:bold;color:var(--yellow);letter-spacing:.15px;padding:8px;border-bottom:1px solid #41565f;line-height:1.35}
 .bracket-game.pending{padding:0}.bowl-pending{padding:9px 8px;color:var(--muted);font-size:10px}
 .match-bar>div{min-width:0;overflow-wrap:anywhere;line-height:1.5}.match-bar .outline{flex-shrink:0}
+
+/* Permanent rivalries. The schedule highlights the two regular-season rival games. */
+.rival-team-label{color:#f3ca83!important}
+.rivalry-summary{color:#f2cf8a;font-size:11px;line-height:1.5;margin:0 0 10px}
+.schedule-row.rivalry-game{border-left:3px solid #e7ae5c}
+.rival-tag{display:block;color:#f3c979;font-weight:bold;font-size:9px;letter-spacing:.6px;margin-top:3px}

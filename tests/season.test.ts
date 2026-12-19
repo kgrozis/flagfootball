@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { TEAMS,DIFFICULTIES,difficultyFor,getTeam,matchupColors } from '../src/teams';
+import { TEAMS,DIFFICULTIES,difficultyFor,getTeam,matchupColors,RIVALRY_PAIRS,rivalId,isRivalry } from '../src/teams';
 import { Simulation,FIELD,MAX_DRIVES } from '../src/simulation';
 import { createSeason,makeSchedule,currentFixture,nextOpponent,recordGame,standings,simulateMatch,simulateRound,playoffSeed,readSeason,playerAlive,rosterSchedule,ROUND_NAMES,SEASON_WEEKS,PLAYOFF_TEAMS,PLAYOFF_GAME_NAMES,playoffGameName,type Season,type PlayerStats } from '../src/season';
 const stats:Omit<PlayerStats,'games'>={touchdowns:2,completions:3,attempts:5,rushingYards:12,flags:2,interceptions:1,conversions:2};
@@ -16,13 +16,43 @@ describe('16-team league',()=>{
     for(const t of TEAMS){expect(t.name.length).toBeGreaterThan(3);expect(Object.values(t.ratings).every(r=>r>=65&&r<=100)).toBe(true);}
     expect(matchupColors(getTeam('lake'),getTeam('tide')).away).not.toBe(getTeam('lake').color);
   });
-  it('schedules exactly 80 games over 10 weeks with one game per team per week and no repeats',()=>{
-    const schedule=makeSchedule();expect(schedule).toHaveLength(80);
-    const pairs=new Set(schedule.map(f=>[f.home,f.away].sort().join('/')));expect(pairs.size).toBe(80);
-    for(let w=1;w<=SEASON_WEEKS;w++){
-      const games=schedule.filter(f=>f.week===w);expect(games).toHaveLength(8);expect(new Set(games.flatMap(g=>[g.home,g.away])).size).toBe(16);
+  it('assigns one reciprocal rival to every team, with eight distinct pairs',()=>{
+    expect(RIVALRY_PAIRS).toHaveLength(8);
+    expect(new Set(RIVALRY_PAIRS.flat()).size).toBe(16);
+    for(const t of TEAMS){
+      const rival=rivalId(t.id)!;
+      expect(rival).not.toBe(t.id);expect(TEAMS.some(x=>x.id===rival)).toBe(true);
+      expect(rivalId(rival)).toBe(t.id);
+      expect(isRivalry(t.id,rival)).toBe(true);
     }
-    for(const t of TEAMS)expect(schedule.filter(f=>f.home===t.id||f.away===t.id)).toHaveLength(10);
+  });
+  it('schedules 80 games, one per week, two rivalry games and eight distinct non-rival opponents',()=>{
+    for(const seed of [0,9,15,67,123,895]){
+      const schedule=createSeason('lake','pro',seeded(seed)).fixtures;expect(schedule).toHaveLength(80);
+      expect(new Set(schedule.map(f=>f.id)).size).toBe(80);
+      const pairs=new Set(schedule.map(f=>[f.home,f.away].sort().join('/')));expect(pairs.size).toBe(72);
+      for(let w=1;w<=SEASON_WEEKS;w++){
+        const games=schedule.filter(f=>f.week===w);expect(games).toHaveLength(8);expect(new Set(games.flatMap(g=>[g.home,g.away])).size).toBe(16);
+        expect(games.filter(f=>isRivalry(f.home,f.away))).toHaveLength(w===1||w===10?8:0);
+      }
+      for(const t of TEAMS){
+        const games=schedule.filter(f=>f.home===t.id||f.away===t.id);
+        expect(games).toHaveLength(10);
+        const rivals=games.filter(f=>isRivalry(f.home,f.away));
+        expect(rivals.map(f=>f.week)).toEqual([1,10]);expect(rivals[0]!.home).toBe(rivals[1]!.away);expect(rivals[0]!.away).toBe(rivals[1]!.home);
+        expect(new Set(games.map(f=>f.home===t.id?f.away:f.home)).size).toBe(9);
+      }
+    }
+    expect(makeSchedule()).toHaveLength(80);
+  });
+  it('loads an existing pre-rivalry schedule without rewriting it',()=>{
+    const s=createSeason('lake','pro',seeded());
+    const wheel=TEAMS.map(t=>t.id),legacy=[];
+    for(let w=1;w<=10;w++){
+      for(let i=0;i<8;i++)legacy.push({id:'w'+w+'-'+i,week:w,home:wheel[i]!,away:wheel[15-i]!,score:null});
+      wheel.splice(1,0,wheel.pop()!);
+    }
+    s.fixtures=legacy;expect(readSeason(JSON.stringify(s))!.fixtures).toEqual(legacy);
   });
   it('records the player score in the correct home/away columns and simulates the other seven games',()=>{
     const s=createSeason('foxes','rookie',seeded());const game=currentFixture(s)!;const next=play(s,18,7);

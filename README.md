@@ -32,10 +32,25 @@ The game opens in a familiar Lake City vs. Red Hawks exhibition on Pro. Select *
 
 Ratings and difficulty affect live play and simulated opponent possessions. Changes to CPU movement speed are modest; timing, positioning and decisions matter.
 
+## Rivalries
+
+| Team | Permanent rival |
+| --- | --- |
+| Lake City | Red Hawks |
+| Chicago Grizzlies | Iowa Twisters |
+| Denver Peaks | Phoenix Bolts |
+| Miami Sharks | Orlando Comets |
+| Seattle Wolves | Portland Pioneers |
+| Atlanta Knights | Nashville Foxes |
+| Texas Outlaws | Bay City Tide |
+| Boston Guardians | Minneapolis Voyagers |
+
+Each pairing is reciprocal. Rival games count as ordinary regular-season games (no extra scoring or boosts), with a rivalry rematch possible in the playoffs.
+
 ## Season mode
 
 1. Click **Season**, select your team and difficulty, then **Start season**. Difficulty is fixed for that season.
-2. Play ten distinct regular-season opponents. Every week has eight games, and the other seven are simulated automatically when your result is recorded.
+2. Play ten regular-season games: your permanent rival in Weeks 1 and 10, plus eight distinct non-rival opponents. The two rivalry games reverse designated home and away, and are highlighted on your schedule. Existing saved seasons retain their original schedules; start a new one to use this format. Every week has eight games, and the other seven are simulated automatically when your result is recorded.
 3. Follow the standings, schedule, cumulative statistics and scores. Regular-season games may tie. Teams are ranked by wins plus half a win per tie, then point differential, points scored and stable team ID.
 4. The top twelve teams qualify for the playoffs. Seeds 1–4 get a **first-round bye**. Wild Card: #5 vs. #12, #6 vs. #11, #7 vs. #10, #8 vs. #9. Surviving teams are reseeded each round (highest vs lowest remaining seed). Four quarterfinals, two semifinals and a championship follow. Each pre-championship game has a unique fictional bowl name, shown in the bracket and match header; the final remains the Retro Flag Championship.
 5. A tied playoff game continues with extra pairs of possessions, each team starting at its own five, until there is a winner. CPU-only ties use a simulated conversion shootout. If you fail to qualify or are eliminated, you can still simulate through the championship.
