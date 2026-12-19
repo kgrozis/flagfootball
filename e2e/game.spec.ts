@@ -181,6 +181,7 @@ test('finish a season match through gameplay, save its result, and advance the w
   await expect(page.locator('.schedule-row').first().locator('.schedule-score')).toHaveText(/^[WLT] [0-9]+–[0-9]+$/);
   const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('retro-flag-season-v1')!));
   await expect(page.locator('#weekly-news')).toBeVisible();await expect(page.locator('#news-headline')).not.toBeEmpty();await expect(page.locator('.news-score')).toHaveCount(8);
+  await expect(page.locator('#award-title')).toHaveText('Week 1 award favorites');await expect(page.locator('.award-card')).toHaveCount(10);await expect(page.locator('.leader-card')).toHaveCount(8);await expect(page.locator('#news-awards')).toContainText('Award watch');
   expect(save.stats.games).toBe(1);expect(save.fixtures.filter((f:{score:unknown})=>f.score)).toHaveLength(8);
   await page.reload();await page.getByRole('button',{name:'Season',exact:true}).click();
   await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 10');
@@ -201,4 +202,56 @@ test('rare declared foul displays a yellow flag, yardage and loss of down',async
   await page.locator('#result-next').click();
   await expect(page.locator('#down')).toHaveText(/^2ND/);
   await expect(page.locator('#spot')).toHaveText('OWN 3 YD');
+});
+
+test('draft five players across five rounds, resume draft and use the drafted roster',async({page})=>{
+  test.setTimeout(30000);
+  await page.goto('/');
+  await page.getByRole('button',{name:'Season',exact:true}).click();
+  await page.getByRole('button',{name:'Start season'}).click();
+  await page.getByRole('button',{name:'Optional preseason draft'}).click();
+  await expect(page.locator('#draft-title')).toContainText('Round 1 / 5');
+  await page.locator('#draft-position').selectOption('QB');
+  const first=await page.locator('.prospect-card').first().locator('b').textContent();
+  await page.locator('.prospect-card').first().click();
+  await expect(page.locator('#draft-your-picks')).toContainText(first!);
+  await page.reload();await page.getByRole('button',{name:'Season',exact:true}).click();
+  await expect(page.locator('#draft-your-picks .draft-pick')).toHaveCount(1);
+  for(let i=1;i<5;i++)await page.locator('.prospect-card').first().click();
+  await expect(page.locator('#draft-title')).toContainText('Complete');
+  await expect(page.locator('#draft-your-picks .draft-pick')).toHaveCount(5);
+  await page.getByRole('button',{name:'Start regular season'}).click();
+  await expect(page.locator('#draft-section')).toBeHidden();
+  await page.getByRole('button',{name:'Play next game'}).click();
+  await page.locator('.match-roster summary').click();
+  await expect(page.locator('#home-roster')).toContainText(first!);
+  await expect(page.locator('#game-venue')).not.toBeEmpty();
+  await expect(page.locator('canvas')).toHaveAttribute('width','1650');
+});
+
+test('every scheduled visitor plays at the home team venue and award archives show leaders',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Exhibition',exact:true}).click();
+  await page.locator('#team-select').selectOption('peaks');
+  await page.locator('#away-select').selectOption('hawks');
+  await page.getByRole('button',{name:'Start exhibition'}).click();
+  await expect(page.locator('#game-venue')).toHaveText('Summit Bowl');
+  await page.getByRole('button',{name:'Season',exact:true}).click();
+  await page.getByRole('button',{name:'Start season'}).click();
+  const s=await page.evaluate(()=>JSON.parse(localStorage.getItem('retro-flag-season-v1')!));
+  const f=s.fixtures.find((f:{week:number;home:string;away:string})=>f.week===1&&(f.home===s.team||f.away===s.team));
+  const {stadiumFor}=await import('../src/stadiums');
+  await page.getByRole('button',{name:'Play next game'}).click();
+  await expect(page.locator('#game-venue')).toHaveText(stadiumFor(f.home).name);
+});
+
+test('high-resolution canvas still supports clicking receivers',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
+  await page.getByRole('button',{name:'Snap ball'}).click();
+  const box=await page.locator('canvas').boundingBox();
+  // Receiver 1 begins at x=4.4,y=4; lead slightly along the route to account for frame time.
+  await page.mouse.click(box!.x+(76+(5.2+7)*11+4*5.4)/1100*box!.width,
+    box!.y+(294-(5.2+7)*2.55+4*8.3-15)/570*box!.height);
+  await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
 });

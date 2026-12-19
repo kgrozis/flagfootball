@@ -1,3 +1,6 @@
+import { rosterFor, rosterTeam, initialRosters, type RosterBook } from './rosters';
+import { attributeDrive, STAT_KEYS, type BoxScore } from './player-stats';
+import type { DraftState, FranchiseYear } from './draft';
 import { WEATHER, fixtureWeather } from './match-day';
 import { TEAMS, getTeam, validTeam, validDifficulty, ratingFactor, rivalId, type DifficultyId, type Team } from './teams';
 import { opponentPossession, type PossessionProfile } from './opponent';
@@ -20,12 +23,13 @@ export function playoffGameName(fixture:Pick<Fixture,'id'|'round'>):string|null{
   return PLAYOFF_GAME_NAMES[fixture.round][slot]??fixture.round;
 }
 export interface Score { home:number; away:number }
-export interface Fixture { id:string; week:number; round?:Round; home:string; away:string; score:Score|null }
+export interface Fixture { id:string; week:number; round?:Round; home:string; away:string; score:Score|null; box?:BoxScore }
 export interface PlayerStats { games:number; touchdowns:number; completions:number; attempts:number; rushingYards:number; flags:number; interceptions:number; conversions:number }
 export interface Season {
   version:1; team:string; difficulty:DifficultyId; week:number; fixtures:Fixture[];
   seeds:string[]; round:Round|null; playoffs:Fixture[]; champion:string|null; finished:boolean;
   stats:PlayerStats;
+  year?:number; rosters?:RosterBook; draft?:DraftState; history?:FranchiseYear[]; draftedYear?:number;
 }
 export type Standing={team:string; wins:number; losses:number; ties:number; pf:number; pa:number; seed:number};
 const newStats=():PlayerStats=>({games:0,touchdowns:0,completions:0,attempts:0,rushingYards:0,flags:0,interceptions:0,conversions:0});
@@ -59,7 +63,7 @@ export function createSeason(team:string,difficulty:DifficultyId,random:()=>numb
   if(!validTeam(team)||!validDifficulty(difficulty))throw new Error('Invalid season settings');
   const ids=TEAMS.map(t=>t.id);
   for(let i=ids.length-1;i>0;i--){const j=Math.min(i,Math.floor(random()*(i+1)));[ids[i],ids[j]]=[ids[j]!,ids[i]!];}
-  return {version:1,team,difficulty,week:1,fixtures:makeSchedule(ids),seeds:[],round:null,playoffs:[],champion:null,finished:false,stats:newStats()};
+  return {version:1,team,difficulty,week:1,fixtures:makeSchedule(ids),seeds:[],round:null,playoffs:[],champion:null,finished:false,stats:newStats(),year:2027,rosters:initialRosters(),history:[]};
 }
 export function standings(s:Season):Standing[]{
   const rows=TEAMS.map(t=>({team:t.id,wins:0,losses:0,ties:0,pf:0,pa:0,seed:0}));
@@ -79,13 +83,14 @@ export function possessionProfile(attack:Team,defense:Team,difficulty=1):Possess
   return {pass,run,runPreference:Math.max(.19,Math.min(.58,.35+(attack.ratings.rushing-attack.ratings.passing)*.009))};
 }
 /** Rules-aware simulated match: five possessions each, including conversions. No fabricated fixed scores. */
-export function simulateMatch(home:string,away:string,random:()=>number=Math.random,playoff=false,weather:{speed:number;catching:number}=WEATHER.clear):Score{
-  const a=getTeam(home),b=getTeam(away),field={length:60,midfield:30,start:5};
+export function simulateMatch(home:string,away:string,random:()=>number=Math.random,playoff=false,weather:{speed:number;catching:number}=WEATHER.clear,box?:BoxScore,rosters?:RosterBook,seed=1):Score{
+  const a=rosterTeam(home,rosters),b=rosterTeam(away,rosters),field={length:60,midfield:30,start:5};
   const result={home:0,away:0};let start=5;
   for(let d=0;d<10;d++){
     const isHome=d%2===0,profile=possessionProfile(isHome?a:b,isHome?b:a);
     profile.pass*=weather.catching;profile.run*=weather.speed;profile.penalties=true;
     const drive=opponentPossession(start,field,random,profile);
+    if(box)attributeDrive(box,drive,rosterFor(isHome?home:away,rosters),rosterFor(isHome?away:home,rosters),isHome?home:away,isHome?away:home,seed*31+d);
     let points=drive.points;
     if(drive.result==='touchdown'){
       const two=random()<.23,success=random()<Math.min(.9,(two?.38:.55)*(two?Math.max(profile.pass,profile.run):profile.pass));
@@ -129,7 +134,7 @@ function clone(s:Season):Season{return JSON.parse(JSON.stringify(s)) as Season;}
 /** Advance exactly one week/round, only after user game is resolved or when the user has a bye/is eliminated. */
 function advance(s:Season,random:()=>number){
   const matches=s.round?s.playoffs.filter(f=>f.round===s.round):s.fixtures.filter(f=>f.week===s.week);
-  for(const f of matches)if(!f.score)f.score=simulateMatch(f.home,f.away,random,!!f.round,WEATHER[fixtureWeather(f.id,f.week)]);
+  for(const f of matches)if(!f.score){f.box={};f.score=simulateMatch(f.home,f.away,random,!!f.round,WEATHER[fixtureWeather(f.id,f.week,s.year)],f.box,s.rosters,f.week*10+Number(f.id.split('-')[1]));}
   if(!s.round){
     if(s.week<SEASON_WEEKS){s.week++;return;}
     s.seeds=standings(s).slice(0,PLAYOFF_TEAMS).map(r=>r.team);
@@ -142,17 +147,18 @@ function advance(s:Season,random:()=>number){
   s.round=next;s.playoffs.push(...pairRound(s,next,remaining));
 }
 /** Scores are from the player's perspective, even when scheduled as visitor. Idempotent fixture check. */
-export function recordGame(s:Season,fixtureId:string,points:number,opponentPoints:number,stats:Omit<PlayerStats,'games'>,random:()=>number=Math.random):Season{
+export function recordGame(s:Season,fixtureId:string,points:number,opponentPoints:number,stats:Omit<PlayerStats,'games'>,random:()=>number=Math.random,box?:BoxScore):Season{
   const current=currentFixture(s);
-  if(!current||current.id!==fixtureId||!Number.isInteger(points)||!Number.isInteger(opponentPoints)||points<0||opponentPoints<0||(current.round&&points===opponentPoints))return s;
+  if(s.draft||!current||current.id!==fixtureId||!Number.isInteger(points)||!Number.isInteger(opponentPoints)||points<0||opponentPoints<0||(current.round&&points===opponentPoints))return s;
   const next=clone(s),f=currentFixture(next)!;
+  if(box)f.box=JSON.parse(JSON.stringify(box));
   f.score=f.home===next.team?{home:points,away:opponentPoints}:{home:opponentPoints,away:points};
   next.stats.games++;
   for(const key of Object.keys(stats) as (keyof typeof stats)[])next.stats[key]+=stats[key];
   advance(next,random);return next;
 }
 export function simulateRound(s:Season,random:()=>number=Math.random):Season{
-  if(s.finished||currentFixture(s))return s;
+  if(s.finished||s.draft||currentFixture(s))return s;
   const next=clone(s);advance(next,random);return next;
 }
 export function rosterSchedule(s:Season):Fixture[]{return s.fixtures.filter(f=>f.home===s.team||f.away===s.team);}
@@ -172,6 +178,15 @@ export function readSeason(raw:string|null):Season|null{
     if(s.finished?(!validTeam(s.champion)||!s.seeds.includes(s.champion)):s.champion!==null)return null;
     if(!s.stats||Object.keys(newStats()).some(k=>!Number.isFinite(s.stats[k as keyof PlayerStats])))return null;
     for(let w=1;w<=10;w++){const fs=s.fixtures.filter(f=>f.week===w);if(fs.length!==8||new Set(fs.flatMap(f=>[f.home,f.away])).size!==16)return null;}
+    const goodRoster=(book:RosterBook)=>TEAMS.every(t=>{
+      const r=book[t.id];if(!r||!Array.isArray(r.offense)||!Array.isArray(r.defense)||r.offense.length!==5||r.defense.length!==5)return false;
+      return [...r.offense,...r.defense].every(a=>a&&typeof a.id==='string'&&typeof a.name==='string'&&Number.isInteger(a.number)&&['QB','WR','RB','FLEX','RUSH','CB','S'].includes(a.position)&&['passing','rushing','speed','coverage','flags','catching'].every(k=>Number.isFinite(a[k as keyof typeof a])));
+    });
+    if(s.year!==undefined&&(!Number.isInteger(s.year)||s.year<2027))return null;
+    if(s.rosters&&!goodRoster(s.rosters))return null;
+    if(s.draft&&(!goodRoster(s.draft.rosters)||!Array.isArray(s.draft.order)||s.draft.order.length!==16||new Set(s.draft.order).size!==16||!s.draft.order.every(validTeam)||!Array.isArray(s.draft.pool)||!Array.isArray(s.draft.picks)||s.draft.picks.length>80))return null;
+    for(const f of [...s.fixtures,...s.playoffs])if(f.box&&Object.values(f.box).some(p=>!p||typeof p.id!=='string'||typeof p.name!=='string'||!validTeam(p.team)||STAT_KEYS.some(k=>!Number.isFinite(p[k]))))return null;
+    s.year??=2027;s.rosters??=initialRosters();s.history??=[];
     return s;
   }catch{return null;}
 }

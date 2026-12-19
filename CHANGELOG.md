@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0
+
+- Individual live and simulated box scores; regular-season leaders, weekly players of the week and award favorites, season winners and championship MVP.
+- Award coverage in the Gazette, including historic weeks; player stats in the season roster.
+- Five-round rookie draft (optional preseason or after each championship), 168 prospects and 80 selections, actual roster replacement and persistent draft progress.
+- Continue the franchise into successive calendar years with revised rosters and an archive of championships/record/awards.
+- Sixteen named original stadiums with unique architectural motifs, colors, turf, tiers and marquees; scheduled home team hosts.
+- 1650 × 855 canvas, sharper labels, improved stadium and sprite detail, broadcast scoreboard refresh. Original hand-authored 16-bit-style player sprites, jersey digits, field numerals, colored end-zone bands and team crests.
+- v0.5 saves supported; no fabricated historical box scores.
+
 ## 0.5.0
 
 - 160 fictional named athletes with position, jersey and meaningful attributes; roster views on setup, match and season dashboard.

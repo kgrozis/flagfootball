@@ -1,8 +1,9 @@
-import { TEAMS, getTeam } from './teams';
+import { TEAMS, getTeam, type Team } from './teams';
 
 export type Position='QB'|'WR'|'RB'|'FLEX'|'RUSH'|'CB'|'S';
 export interface Athlete {
   id:string; name:string; number:number; position:Position;
+  rookieYear?:number;
   speed:number; passing:number; rushing:number; catching:number; coverage:number; flags:number;
 }
 export interface Roster { offense:readonly Athlete[]; defense:readonly Athlete[] }
@@ -26,7 +27,26 @@ const rosters=new Map<string,Roster>(TEAMS.map((team,t)=>{
   // Preserve the neutral Lake City / Red Hawks baseline while still distinguishing athletes.
   return [team.id,{offense:players.slice(0,5),defense:players.slice(5)}];
 }));
-export function rosterFor(teamId:string):Roster{return rosters.get(getTeam(teamId).id)!;}
+export type RosterBook=Record<string,Roster>;
+export function rosterFor(teamId:string,book?:RosterBook):Roster{return book?.[teamId]??rosters.get(getTeam(teamId).id)!;}
+export function initialRosters():RosterBook{return Object.fromEntries(TEAMS.map(t=>[t.id,JSON.parse(JSON.stringify(rosterFor(t.id)))]));}
+export function overall(a:Athlete){
+  const values=a.position==='QB'?[a.passing,a.speed]:a.position==='RB'||a.position==='FLEX'?[a.rushing,a.speed,a.catching]:a.position==='WR'?[a.catching,a.speed]:[a.coverage,a.flags,a.speed];
+  return Math.round(values.reduce((n,v)=>n+v,0)/values.length);
+}
+/** Team simulation ratings shift with roster changes, relative to the original roster. */
+export function rosterTeam(id:string,book?:RosterBook):Team {
+  const team=getTeam(id);if(!book)return team;
+  const original=rosterFor(id),current=rosterFor(id,book);
+  const avg=(rs:readonly Athlete[],k:keyof Pick<Athlete,'passing'|'rushing'|'speed'|'coverage'|'flags'|'catching'>)=>rs.reduce((n,a)=>n+a[k],0)/rs.length;
+  const value=(base:number,old:readonly Athlete[],now:readonly Athlete[],key:Parameters<typeof avg>[1])=>clamp(Math.round(base+avg(now,key)-avg(old,key)));
+  return {...team,ratings:{passing:clamp(Math.round(team.ratings.passing + .70*(current.offense[0]!.passing-original.offense[0]!.passing)+.30*(avg(current.offense.slice(1),'catching')-avg(original.offense.slice(1),'catching')))),
+    rushing:value(team.ratings.rushing,original.offense.slice(2,4),current.offense.slice(2,4),'rushing'),
+    speed:value(team.ratings.speed,[...original.offense,...original.defense],[...current.offense,...current.defense],'speed'),
+    coverage:value(team.ratings.coverage,original.defense,current.defense,'coverage'),
+    flags:value(team.ratings.flags,original.defense,current.defense,'flags')}};
+}
+
 export function athleteRatings(a:Athlete,offense:boolean):string {
   return offense?(a.position==='QB'?'PASS '+a.passing+' · SPD '+a.speed:'SPD '+a.speed+' · CTH '+a.catching+' · RUN '+a.rushing):
     'SPD '+a.speed+' · COV '+a.coverage+' · FLG '+a.flags;

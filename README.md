@@ -1,6 +1,6 @@
 # Retro Flag 🏈
 
-**v0.5.0 — Team Identity & Coaching**
+**v0.6.0 — Dynasty & Stadiums**
 
 An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 16 original teams, a full league season, and four difficulty levels. Built as a father-son project.
 
@@ -11,8 +11,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# To play the v0.5 feature branch before it merges:
-git switch --track origin/feature/retro-flag-v0.5
+# To play the v0.6 feature branch before it merges:
+git switch --track origin/feature/retro-flag-v0.6
 npm ci
 npm run dev
 ```
@@ -55,6 +55,13 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 4. The top twelve teams qualify for the playoffs. Seeds 1–4 get a **first-round bye**. Wild Card: #5 vs. #12, #6 vs. #11, #7 vs. #10, #8 vs. #9. Surviving teams are reseeded each round (highest vs lowest remaining seed). Four quarterfinals, two semifinals and a championship follow. Each pre-championship game has a unique fictional bowl name, shown in the bracket and match header; the final remains the Retro Flag Championship.
 5. A tied playoff game continues with extra pairs of possessions, each team starting at its own five, until there is a winner. CPU-only ties use a simulated conversion shootout. If you fail to qualify or are eliminated, you can still simulate through the championship.
 6. Completed games and the league schedule are saved automatically in your browser. Click Season after returning to the game to resume. Unfinished games restart at their opening snap; saves are not synced across browsers/computers. New Season replaces the current season after confirmation.
+
+## New in v0.6
+
+- **Player stats and awards:** real pass attempts/completions, passing/rushing/receiving yards and touchdowns, catches, flags, breakups and interceptions from live plays and rules-aware CPU possession logs. Conversion attempts do not count toward individual regular-play stats. The Gazette now highlights weekly offensive/defensive standouts and award favorites. The season dashboard shows cumulative statistical leaders and the top three candidates for MVP, offensive/defensive player, QB, receiver, runner and rookie awards. Coach, best offense and best defense use team standings/scoring; championship MVP is chosen from the winning team's final-game box score. Regular-season awards are final after Week 10. Historical weeks never include later results. Ratings/award points are custom arcade formulas, not NFL voting.
+- **Five-round draft:** an optional inaugural preseason draft before Week 1, and an offseason draft after the championship. The 16 teams draft 80 distinct players from a shared pool of 168 fictional prospects. Pick one player per round; CPU teams choose based on positional rating improvement. Offseason order is reverse regular-season standings. A rookie replaces the lowest-rated undrafted veteran at the same position, inherits the jersey number, and becomes an actual starter with individual ratings. Draft progress autosaves. Once all rounds are complete, begin the next season with your updated roster, advancing the calendar year and archiving the previous champion/record/awards. No trades, contracts, reserve players or player aging yet.
+- **Sixteen stadiums:** every team has a named custom venue with its own architectural silhouette, crowd/seating colors, turf, track and scoreboard. The scheduled home team hosts each season match (including bowls); in exhibitions your team hosts. A 1650 × 855 canvas replaces the old 1100 × 570 canvas while maintaining the same original diagonal geometry, responsive scaling, keyboard and click controls. Sharper antialiased text alongside original hand-authored 16-bit-style sprites with jersey digits and running frames, chunky painted yard numerals, club crests, colorful end-zone bands and a classic broadcast-inspired score display.
+- **Save compatibility:** the existing version-1 saves load with the original roster and 2027 calendar if these are missing. Historical v0.5 scores remain intact; individual player stats were not recorded before v0.6, so awards show how many games have box-score data rather than retroactively inventing player performances. Start a new season for complete award races.
 
 ## New in v0.5
 
@@ -121,6 +128,8 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 | Path | Purpose |
 | --- | --- |
 | `src/simulation.ts` | Game rules, live possessions, conversions, ratings/difficulty, overtime, player movement and CPU AI |
+| `src/player-stats.ts`, `src/awards.ts`, `src/draft.ts` | Live/simulated box scores, award scoring, draft and franchise history |
+| `src/stadiums.ts` | Original team venues and visual themes |
 | `src/rosters.ts`, `src/playbooks.ts`, `src/coaching.ts` | Individual players, team playbooks, coaching strategies |
 | `src/match-day.ts`, `src/penalties.ts`, `src/news.ts` | Fictional match conditions/dates, penalty enforcement, weekly reports |
 | `src/teams.ts` | Sixteen fictional teams, ratings, difficulty profiles and jersey contrast |
@@ -135,8 +144,8 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 | `e2e/` | Browser tests |
 | `docs/GAME_DESIGN.md` | Design and playtesting roadmap |
 
-## v0.5 scope
+## v0.6 scope
 
-Simplified arcade rules on a 60-yard field. Punts are declared, not kicked; interceptions end the possession without a return. Coverage and CPU play-calling are tunable arcade mechanics, not real-world statistics. One saved season per browser; no in-progress match saves, individual career statistics or progression, multiplayer, franchise management, controller mapping, real player/team licensing, sound or cloud sync yet. Difficulty and team ratings are first-pass arcade tuning parameters, not final competitive balance. All graphics are drawn procedurally; all teams and plays are original.
+Simplified arcade rules on a 60-yard field. Punts are declared, not kicked; interceptions end the possession without a return. Coverage and CPU play-calling are tunable arcade mechanics, not real-world statistics. One saved franchise per browser; no in-progress match saves, individual career totals, player aging or skill progression, multiplayer, franchise management, controller mapping, real player/team licensing, sound or cloud sync yet. Difficulty and team ratings are first-pass arcade tuning parameters, not final competitive balance. All graphics are drawn procedurally; all teams and plays are original.
 
 Contributions should be made on feature branches and reviewed in pull requests. See [AGENTS.md](AGENTS.md).
