@@ -1,3 +1,4 @@
+import { athleteSprite, digitPixels } from './pixel-art';
 import { stadiumFor } from './stadiums';
 import { WEATHER, formatGameDate, exhibitionDate, weatherFromRoll } from './match-day';
 import { OFFENSE_STRATEGIES, DEFENSE_STRATEGIES, type OffenseStrategy, type DefenseStrategy } from './coaching';
@@ -23,6 +24,7 @@ function startMatch(settings:MatchSettings){
   keys.clear();touch.clear();sync();
 }
 const hex=(c:string)=>parseInt(c.slice(1),16);
+const lighten=(c:number,k:number)=>((Math.round((c>>16&255)+(255-(c>>16&255))*k)<<16)|(Math.round((c>>8&255)+(255-(c>>8&255))*k)<<8)|Math.round((c&255)+(255-(c&255))*k));
 const darken=(c:number,k:number)=>((Math.round((c>>16&255)*k)<<16)|(Math.round((c>>8&255)*k)<<8)|Math.round((c&255)*k));
 const keys = new Set<string>();
 const touch = new Set<string>();
@@ -162,7 +164,7 @@ function sync(){
   const tryPoints=sim.conversionPoints;
   league.recordIfFinished(sim);
   setText('home-name',sim.homeTeam.name.toUpperCase());setText('away-name',sim.awayTeam.name.toUpperCase());
-  get('home-dot').style.background=colors.home;get('away-dot').style.background=colors.away;
+  get('home-dot').style.background=colors.home;get('away-dot').style.background=colors.away;get('home-dot').parentElement!.style.setProperty('--club',colors.home);get('away-dot').parentElement!.style.setProperty('--club',colors.away);
   setText('game-venue',stadiumFor(sim.settings.venue??sim.homeTeam.id).name);setText('game-date',formatGameDate(sim.date));setText('game-weather',sim.weather.label.toUpperCase());setText('game-format',league.gameFormat);setText('game-difficulty',sim.difficulty.label.toUpperCase());
   setText('restart',finished&&league.seasonMatch?'Season dashboard':league.seasonMatch?'↻ Restart match':'↻ New game');
   setText('score',String(sim.score).padStart(2,'0'));setText('opponent-score',String(sim.opponentScore).padStart(2,'0'));
@@ -232,7 +234,7 @@ class FieldScene extends Phaser.Scene {
     this.cameras.main.setZoom(1.5).setScroll(-275,-142.5);
     this.field = this.add.graphics().setDepth(-2); this.paintField();
     this.markers = this.add.graphics(); this.actors = this.add.graphics();this.weatherFx=this.add.graphics().setDepth(5);
-    for (let i=0;i<5;i++) this.labels.push(this.add.text(0,0,i ? String(i) : 'QB',{fontFamily:'monospace',fontSize:'12px',fontStyle:'bold',color:'#172631',backgroundColor:'#f2df96',padding:{x:4,y:2}}).setOrigin(.5,1).setDepth(4));
+    for (let i=0;i<5;i++) this.labels.push(this.add.text(0,0,i ? String(i) : 'QB',{fontFamily:'Arial Black, Arial, sans-serif',fontSize:'12px',fontStyle:'bold',color:'#172631',backgroundColor:'#f2df96',padding:{x:5,y:2}}).setOrigin(.5,1).setDepth(4));
     this.input.on('pointerdown',(pointer: Phaser.Input.Pointer) => {
       if(!league.inGame||(!sim.defenseCanAct&&!sim.canPass))return;
       const candidates=sim.onDefense?sim.defense:sim.offense.slice(1);
@@ -309,9 +311,9 @@ class FieldScene extends Phaser.Scene {
       }
     }
     this.line(g,{x:-9,y:-4.6},{x:69,y:-4.6},v.roof,4,.95);
-    for(let x=0;x<FIELD.length;x+=5) this.quad(g,x,0,x+5,FIELD.width,v.grass[(x/5)%2 as 0|1]);
+    for(let x=0;x<FIELD.length;x+=5) this.quad(g,x,0,x+5,FIELD.width,lighten(v.grass[(x/5)%2 as 0|1],.055));
     // Venue marquee and digital display in the open corner.
-    g.fillStyle(0x111b25,.92);g.fillRoundedRect(24,47,260,72,5);g.lineStyle(2,v.roof,.8);g.strokeRoundedRect(24,47,260,72,5);
+    g.fillStyle(0x111b25,.92);g.fillRect(24,47,260,72);g.lineStyle(3,v.roof,.95);g.strokeRect(24,47,260,72);g.fillStyle(v.roof);g.fillRect(24,47,260,4);g.fillRect(24,115,260,4);
     this.staticText(36,58,v.name.toUpperCase(),{fontFamily:'Arial, sans-serif',fontStyle:'bold',fontSize:Math.min(16,225/v.name.length)+'px',color:'#f6f1dc'}).setOrigin(0);
     this.staticText(36,82,v.mark+'   •   RETRO FLAG LEAGUE',{fontFamily:'monospace',fontSize:'12px',color:'#add8c6'}).setOrigin(0);
     // Grass texture in perspective with deterministic scattered pixels.
@@ -319,12 +321,27 @@ class FieldScene extends Phaser.Scene {
       const x=(i*31.573)%60,y=(i*17.177)%28,p=project({x,y});
       g.fillStyle(i%2?0x75a45e:0x1c5536,.23);g.fillRect(p.x,p.y,3,1);
     }
-    this.quad(g,-7,0,0,28,darken(hex(colors.home),.66));this.quad(g,60,0,67,28,darken(hex(colors.away),.66));
+    this.quad(g,-7,0,0,28,darken(hex(colors.home),.79));this.quad(g,60,0,67,28,darken(hex(colors.away),.79));
+    // Contrasting end-zone bands and a unique center mark, rather than licensed logos.
+    for(const [x,color,trim] of [[-7,hex(colors.home),hex(sim.homeTeam.trim)],[66,hex(colors.away),hex(sim.awayTeam.trim)]] as const){
+      this.quad(g,x,0,x+1,28,darken(color,.48));
+      for(let y=0;y<28;y+=2)this.quad(g,x,y,x+1,y+1,trim,.92);
+    }
+    // Sideline bench and two rows of spectator pixels on the near-side terrace.
+    for(let i=0;i<83;i++){
+      const x=-4+i*.82,y=30.8+(i%3)*.35,p=project({x,y});
+      g.fillStyle(0x14242a,.75);g.fillRect(p.x-2,p.y,7,4);g.fillStyle(i%4===0?v.roof:i%4===1?v.seats:0xcdd6cf);g.fillRect(p.x-1,p.y-3,4,4);g.fillStyle(0xe3b58e);g.fillRect(p.x,p.y-5,2,2);
+    }
     for(let x=0;x<=60;x+=5){
-      this.line(g,{x,y:0},{x,y:28},0xdcebd2,x%10===0?2:1,.72);
+      this.line(g,{x,y:0},{x,y:28},0xe7f3d7,x%10===0?2.5:1.25,.88);
       if(x>0 && x<60 && x%10===0) for(const y of [2,26]){
-        const p=project({x,y});
-        this.staticText(p.x,p.y,String(x<=30?x:60-x),{fontFamily:'monospace',fontSize:'15px',fontStyle:'bold',color:'#d6ead0'}).setOrigin(.5).setRotation(-.23);
+        const number=String(x<=30?x:60-x),cells=digitPixels(number);
+        const w=(number.length*4-1)*.29;
+        for(const cell of cells){
+          const cx=x-w/2+cell.x*.29,cy=y-.75+cell.y*.30;
+          this.quad(g,cx+.05,cy+.07,cx+.34,cy+.37,0x1d4f34,.78);
+          this.quad(g,cx,cy,cx+.26,cy+.27,0xf5f5d9,.92);
+        }
       }
     }
     for(let x=1;x<60;x++) for(const y of [11.5,16.5]) this.line(g,{x,y:y-.35},{x,y:y+.35},0xdfebcf,1,.7);
@@ -333,12 +350,14 @@ class FieldScene extends Phaser.Scene {
     for(const x of [-7,0,60,67]) this.line(g,{x,y:0},{x,y:28},0xf0f3df,3);
     for (const [x,name] of [[-3.5,sim.homeTeam.name.toUpperCase()],[63.5,sim.awayTeam.name.toUpperCase()]] as const) {
       const p=project({x,y:14});
-      this.staticText(p.x,p.y,name,{fontFamily:'monospace',fontSize:Math.min(24,250/name.length)+'px',fontStyle:'bold',color:'#f0e3b9',stroke:'#213d35',strokeThickness:1}).setOrigin(.5).setRotation(.99);
+      this.staticText(p.x,p.y,name,{fontFamily:'Arial Black, Arial, sans-serif',fontSize:Math.min(26,265/name.length)+'px',fontStyle:'bold',color:'#fff0c1',stroke:'#152c33',strokeThickness:2}).setOrigin(.5).setRotation(.99);
     }
-    // Center-field crest, drawn directly (not a licensed logo).
+    // Custom 16-bit-style midfield club crest.
     const p=project({x:30,y:14});
-    g.fillStyle(0xe7e1b5,.8);g.fillPoints([{x:p.x,y:p.y-17},{x:p.x+22,y:p.y-5},{x:p.x+12,y:p.y+15},{x:p.x-22,y:p.y+5}],true);
-    g.fillStyle(0x315d52);g.fillPoints([{x:p.x,y:p.y-11},{x:p.x+15,y:p.y-3},{x:p.x+8,y:p.y+9},{x:p.x-15,y:p.y+3}],true);
+    const centerTeam=sim.settings.venue===sim.awayTeam.id?sim.awayTeam:sim.homeTeam,crest=hex(centerTeam.color),accent=hex(centerTeam.trim);
+    const shield=(size:number,color:number)=>{g.fillStyle(color);g.fillPoints([{x:p.x-size,y:p.y-size*.47},{x:p.x-size*.22,y:p.y-size*.72},{x:p.x+size,y:p.y-size*.47},{x:p.x+size*.76,y:p.y+size*.42},{x:p.x,y:p.y+size*.74},{x:p.x-size*.76,y:p.y+size*.42}],true);};
+    shield(30,0x15332d);shield(27,accent);shield(23,darken(crest,.68));
+    this.staticText(p.x,p.y,v.mark,{fontFamily:'Arial Black, Arial, sans-serif',fontSize:'14px',fontStyle:'bold',color:'#fff4d9',stroke:'#10282a',strokeThickness:1}).setOrigin(.5).setRotation(-.15);
     this.staticText(16,535,'RF  /  60 YARD FIELD',{fontFamily:'monospace',fontSize:'11px',color:'#9bb39e'}).setOrigin(0);
     // Paint the dynamic overlays and sprites above static yard numbers.
   }
@@ -371,23 +390,28 @@ class FieldScene extends Phaser.Scene {
     const c=hex(home?colors.home:colors.away), shade=darken(c,.55),trim=hex(home?sim.homeTeam.trim:sim.awayTeam.trim);
     const active=player===sim.controlledPlayer&&(sim.phase==='live'||sim.phase==='ready'||(sim.onDefense&&sim.phase==='flight'));
     const holdsBall=player===sim.offense[sim.carrier]&&(sim.phase==='live'||sim.phase==='ready');
-    const stride=player.running?Math.floor(time/90)%2:0;
-    g.fillStyle(0x10241c,.25);g.fillEllipse(x+3,y+4,28,11);g.fillStyle(0x142c23,.5);g.fillEllipse(x,y+2,23,8);
+    const frame=player.running?Math.floor(time/82)%4:0;
+    const shadeSkin=skin[(player.id+(home?0:2))%5]!;
+    const palette:Record<string,number>={O:0x17262c,H:[0x2f2423,0x553827,0x8f633b,0x1b252b,0x49353c][(player.id+(home?0:1))%5]!,S:shadeSkin,L:lighten(shadeSkin,.34),J:lighten(c,.28),C:c,D:shade,T:trim,F:0xffdf54,Q:0x8d9c99,P:0xe5e6d4,W:0xf7f2dd};
+    const cell=1.72,rows=athleteSprite(player.running,frame),flip=player.team==='away';
+    g.fillStyle(0x0b2c25,.26);g.fillEllipse(x+3,y+5,31,12);g.fillStyle(0x10291f,.55);g.fillEllipse(x,y+2,25,8);
     if(active){
-      g.lineStyle(2,sim.boost>0?0xffe383:0xb6ff8e);g.strokeEllipse(x,y+1,30,12);
-      if(sim.boost>0){g.fillStyle(0xffe383);g.fillRect(x-15,y-5,5,2);g.fillRect(x-20,y-1,5,2);}
+      g.lineStyle(2.6,sim.boost>0?0xfde879:0xb6ff8e);g.strokeEllipse(x,y+1,33,13);
+      g.fillStyle(sim.boost>0?0xfde879:0xb6ff8e);g.fillTriangle(x-4,y+9,x+4,y+9,x,y+5);
+      if(sim.boost>0){g.fillRect(x-18,y-5,7,2);g.fillRect(x-23,y-1,7,2);}
     }
-    const rect=(rx:number,ry:number,w:number,h:number,color:number)=>{g.fillStyle(color);g.fillRect(x+rx,y+ry,w,h);};
-    // Pixel silhouettes: head, jersey, shorts, two feet and two contrasting flags.
-    rect(-6,-29,12,8,0x17252c);rect(-4,-26,8,8,skin[(player.id+(home?0:2))%5]!);
-    rect(-5,-28,10,3,0x242932);rect(-8,-19,16,13,0x172831);rect(-7,-18,14,11,c);
-    rect(-9,-16,3,8,skin[player.id%5]!);rect(6,-16,3,8,skin[player.id%5]!);
-    rect(-5,-17,10,2,trim);rect(-6,-14,2,6,trim);rect(4,-14,2,6,shade);rect(-1,-13,2,5,shade);rect(-7,-8,14,5,shade);
-    rect(-9,-8,3,7,0xffe383);rect(6,-8,3,7,0xffe383);
-    rect(-5,-4,4,4+stride*2,0xe6e9cb);rect(2,-4,4,6-stride*2,0xe6e9cb);
-    rect(-6,stride*2,6,2,0x19252a);rect(2,2-stride*2,6,2,0x19252a);
-    if(holdsBall) {
-      rect(8,-16,7,4,0x613d26);rect(9,-17,5,6,0xa56339);rect(11,-16,1,4,0xe8ddbb);
+    const left=x-7.5*cell,top=y-(rows.length-1)*cell;
+    for(const [ry,row] of rows.entries())for(let rx=0;rx<row.length;rx++){
+      const color=palette[row[rx]!];if(color===undefined)continue;
+      g.fillStyle(color);g.fillRect(left+(flip?14-rx:rx)*cell,top+ry*cell,cell+.14,cell+.14);
+    }
+    // Miniature two-digit jersey identifier, kept upright even when the sprite faces left.
+    const jersey=String(player.athlete?.number??player.id+1).padStart(2,'0');
+    g.fillStyle(0xfff9db);for(const d of digitPixels(jersey))g.fillRect(x-3.8+d.x*.95,y-21+d.y*.95,1.05,1.05);
+    if(holdsBall){
+      const bx=x+(flip?-12:12);g.fillStyle(0x41291c);g.fillRect(bx-4,y-20,9,7);
+      g.fillStyle(0xb6763b);g.fillRect(bx-3,y-19,7,5);g.fillStyle(0xe7bd85);g.fillRect(bx-2,y-18,3,1);
+      g.fillStyle(0xffebce);g.fillRect(bx,y-19,1,4);
     }
   }
   update(time:number,delta:number){
@@ -398,7 +422,7 @@ class FieldScene extends Phaser.Scene {
     for(const p of players)this.drawPlayer(p,time);
     for(const p of sim.onDefense?sim.defense:sim.offense){
       const label=this.labels[p.id]!;const point=projectLive(p);
-      label.setPosition(point.x,point.y-31);
+      label.setPosition(point.x,point.y-39);
       label.setText(sim.onDefense?String(p.id+1):p.id===0?'QB':sim.play.runner===p.id?'RB':String(p.id));
       label.setVisible(sim.onDefense?sim.defenseCanAct&&!sim.opponentWillPunt:(sim.phase==='ready'&&!sim.mustPunt)||(sim.phase==='live'&&sim.carrier===0));
       label.setBackgroundColor(sim.onDefense?(p.id===sim.selectedDefender?'#b7f4a3':'#a2c8f5'):p.id===0||sim.play.runner===p.id?'#b7f4a3':'#f2df96');

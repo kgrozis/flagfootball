@@ -65,3 +65,19 @@ describe('draft and franchises',()=>{
    expect(Object.keys(STADIUMS)).toHaveLength(16);expect(new Set(TEAMS.map(t=>stadiumFor(t.id).name)).size).toBe(16);expect(new Set(TEAMS.map(t=>stadiumFor(t.id).style)).size).toBe(16);
  });
 });
+
+describe('original pixel-art assets',()=>{
+ it('keeps every pose on a consistent 15 by 21 cell grid',async()=>{
+   const { athleteSprite,digitPixels }=await import('../src/pixel-art');
+   const poses=[0,1,2,3].map(frame=>athleteSprite(true,frame));
+   for(const pose of poses){
+     expect(pose).toHaveLength(21);
+     expect(pose.every(row=>row.length===15 && /^[.OHLSTCJDFQPW]+$/.test(row))).toBe(true);
+   }
+   expect(new Set(poses.map(p=>p.join('\n'))).size).toBe(3);
+   expect(athleteSprite(false,3)).toEqual(poses[0]);
+   const digits=digitPixels('27');
+   expect(digits.length).toBeGreaterThan(10);
+   expect(digits.every(p=>p.x>=0&&p.x<7&&p.y>=0&&p.y<5)).toBe(true);
+ });
+});

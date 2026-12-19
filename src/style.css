@@ -177,3 +177,26 @@
 @media(max-width:600px){.draft-section{padding:12px}.draft-header h2{font-size:20px}.draft-prospects{grid-template-columns:1fr}.award-grid,.leader-grid,.news-awards{grid-template-columns:1fr}.draft-progress span{font-size:9px;padding:5px 2px}.awards-panel{padding:10px}.draft-pick{grid-template-columns:58px 30px minmax(0,1fr) auto}}
 .roster-player .roster-stat-line{color:#b5ddad;font-weight:bold}
 .award-candidate small{font-size:9px;max-width:90px;text-align:right}
+
+/* Original 16-bit broadcast accents; keep high-resolution text and responsive input. */
+.brand h1{font-family:"Arial Black",Impact,Arial,sans-serif;font-weight:1000;letter-spacing:-.05em;font-style:italic;text-shadow:2px 3px 0 #081018}
+.brand-mark{border-radius:3px;border:2px solid #fff0ac;box-shadow:3px 4px 0 #9c7138}
+.scoreboard{background:#18243e;border:2px solid #7e93aa;border-bottom:3px solid #0b1427;box-shadow:inset 0 3px #31466c;border-radius:5px 5px 0 0;padding:10px 13px;gap:8px}
+.score-team{min-width:0;background:linear-gradient(0deg,#121d34 0%,color-mix(in srgb,var(--club,#4a86e8) 31%,#1c2c4a) 100%);padding:8px 10px;border-top:3px solid var(--club,#7cb5ee);border-bottom:2px solid #091426;min-height:65px}
+.score-team b{font-family:"Arial Black",Impact,Arial,sans-serif;font-size:41px;font-weight:1000;letter-spacing:-.07em;line-height:1;text-shadow:2px 3px 0 #090f20;color:#fce89e;margin-left:auto}
+.score-team.opponent b{margin-left:0;margin-right:auto;color:#f7d9bf}
+.score-team strong{font-family:Arial,sans-serif;font-weight:900;letter-spacing:.025em}
+.game-status strong{font-family:"Arial Black",Impact,Arial,sans-serif;font-size:23px;letter-spacing:-.025em;text-shadow:1px 2px #0b1322}
+.game-status span{background:#f1d680;color:#202d3e;font-weight:900;padding:3px 8px;border:1px solid #fff0b1}
+.team-dot{height:33px;border-radius:0;box-shadow:2px 1px 0 #111d2b}
+.arena{border:2px solid #7e93aa;border-top:0;border-radius:0 0 5px 5px}
+.arena-top{color:#f7edcf;text-shadow:1px 1px #0b1622}
+.arena-bottom{background:#111d31e8;border:1px solid #c5caba;border-radius:2px}
+.play-panel{background:linear-gradient(0deg,#192735,#23394f);border:2px solid #657b90;border-radius:4px;box-shadow:0 5px #08121d}
+.play-card,.coverage-card,.pass-card{border-radius:2px;border:2px solid #4d697a;background:#213449;box-shadow:inset 0 1px #5b7182}
+.play-card.selected,.coverage-card.selected{border-color:#f5da77;background:#304c47;box-shadow:inset 2px 0 #d4e9a0}
+.play-card svg,.coverage-card svg{background:#227e4a;border:1px solid #9cce9e;border-radius:1px}
+.primary{border-radius:3px;box-shadow:0 3px #966d38;border:1px solid #fff0a6}
+.result{border-radius:4px;border:3px solid #f5dc86;background:#172744f5;box-shadow:0 5px #0b1627}
+.result h2{font-family:"Arial Black",Impact,Arial,sans-serif;text-transform:uppercase;font-size:25px;letter-spacing:-.025em}
+@media(max-width:700px){.scoreboard{padding:5px;gap:4px}.score-team{padding:5px 4px;gap:4px;min-height:47px}.score-team b{font-size:25px}.score-team strong{font-size:9px}.game-status strong{font-size:15px}.game-status span{padding:2px 3px}.team-dot{height:22px;width:6px}.result h2{font-size:17px}}
