@@ -10,7 +10,7 @@
   <main class="shell">
     <header class="masthead">
       <div class="brand"><span class="brand-mark" aria-hidden="true">⚑</span><div><h1>RETRO<span>FLAG</span></h1><p>5-on-5 arcade football</p></div></div>
-      <div class="version">V0.5</div>
+      <div class="version">V0.6</div>
       <nav class="main-nav" aria-label="Game modes"><button id="exhibition-nav" class="outline" type="button">Exhibition</button><button id="season-nav" class="outline" type="button">Season</button></nav>
     </header>
     <section id="setup-screen" class="league-panel" hidden>
@@ -26,11 +26,20 @@
       <div class="league-heading"><div><div class="eyebrow">RETRO FLAG LEAGUE</div><h2 id="season-title">Season</h2><p id="season-subtitle"></p></div><button id="new-season" class="outline">New season</button></div>
       <div id="season-hero" class="season-hero"><div><span class="eyebrow" id="season-stage"></span><h3 id="season-matchup"></h3><p id="season-next-detail"></p></div><button id="season-advance" class="primary">Play next game</button></div>
       <div id="season-stats" class="season-stats"></div>
+      <div class="front-office-actions"><button id="draft-start" type="button" class="outline" hidden>Enter draft</button><span id="draft-note"></span></div>
+      <section id="draft-section" class="draft-section" hidden>
+        <div class="draft-header"><div><div class="eyebrow">RETRO FLAG DRAFT</div><h2 id="draft-title"></h2><p id="draft-detail"></p></div><button id="draft-finish" class="primary" hidden>Continue to season</button></div>
+        <div id="draft-progress" class="draft-progress"></div>
+        <div class="draft-grid"><div><div class="draft-filter"><h3>Available prospects</h3><label>Position <select id="draft-position"><option value="all">All positions</option><option>QB</option><option>WR</option><option>RB</option><option>FLEX</option><option>RUSH</option><option>CB</option><option>S</option></select></label></div><div id="draft-prospects" class="draft-prospects"></div></div>
+        <div><h3>Your picks</h3><div id="draft-your-picks" class="draft-picks"></div><h3>Latest league picks</h3><div id="draft-latest" class="draft-picks"></div></div></div>
+      </section>
+      <section id="award-section" class="league-section awards-panel" hidden><div class="award-header"><div><div class="eyebrow">PLAYER AWARDS</div><h3 id="award-title">Award races</h3><p id="award-note" class="section-note"></p></div><label>Week <select id="award-week"></select></label></div><div id="award-races" class="award-grid"></div><h3 class="stats-title">League leaders</h3><div id="stat-leaders" class="leader-grid"></div></section>
+      <details id="franchise-history" class="league-section" hidden><summary>Franchise history</summary><div id="history-years"></div></details>
       <section id="weekly-news" class="newspaper" hidden>
         <div class="newspaper-top"><span>THE FLAG FOOTBALL GAZETTE <small id="news-date"></small></span><label>Issue <select id="news-week" aria-label="Newspaper issue"></select></label></div>
         <h2 id="news-headline"></h2><p id="news-lead" class="news-lead"></p>
         <div class="news-columns"><div><h3>Your team</h3><p id="news-local"></p></div><div><h3>Around the league</h3><p id="news-league"></p></div></div>
-        <div id="news-scores" class="news-scores"></div>
+        <div id="news-scores" class="news-scores"></div><div id="news-awards" class="news-awards"></div>
       </section>
       <details class="league-section roster-details"><summary>Your team roster</summary><div id="season-roster" class="roster-grid"></div></details>
       <div class="league-grid">
@@ -41,7 +50,7 @@
       <p id="save-status" class="save-status" role="status"></p>
     </section>
     <div id="game-screen">
-    <div class="match-bar"><div><span id="game-format">EXHIBITION</span><span class="match-separator">·</span><span id="game-difficulty">PRO</span><span class="match-separator">·</span><span id="game-date"></span><span class="match-separator">·</span><span id="game-weather"></span></div><button id="restart" class="outline" type="button">↻ New game</button></div>
+    <div class="match-bar"><div><span id="game-format">EXHIBITION</span><span class="match-separator">·</span><span id="game-difficulty">PRO</span><span class="match-separator">·</span><span id="game-date"></span><span class="match-separator">·</span><span id="game-weather"></span><span class="match-separator">·</span><span id="game-venue"></span></div><button id="restart" class="outline" type="button">↻ New game</button></div>
     <section class="scoreboard" aria-label="Scoreboard">
       <div class="score-team"><span class="team-dot blue" id="home-dot"></span><div><small>YOUR TEAM</small><strong id="home-name">LAKE CITY</strong></div><b id="score">00</b></div>
       <div class="game-status"><small id="drive">DRIVE 1 / 5</small><strong id="down">1ST &amp; 25</strong><span id="spot">OWN 5 YD</span></div>
