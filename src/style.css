@@ -200,3 +200,16 @@
 .result{border-radius:4px;border:3px solid #f5dc86;background:#172744f5;box-shadow:0 5px #0b1627}
 .result h2{font-family:"Arial Black",Impact,Arial,sans-serif;text-transform:uppercase;font-size:25px;letter-spacing:-.025em}
 @media(max-width:700px){.scoreboard{padding:5px;gap:4px}.score-team{padding:5px 4px;gap:4px;min-height:47px}.score-team b{font-size:25px}.score-team strong{font-size:9px}.game-status strong{font-size:15px}.game-status span{padding:2px 3px}.team-dot{height:22px;width:6px}.result h2{font-size:17px}}
+
+/* v0.7 tracking camera and original halftime broadcast */
+#mini-field{position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:4px;font-size:9px;color:#ecedca;background:#152b33e8;padding:5px;border:1px solid #6d8e7c;pointer-events:none}
+#mini-field i{display:block;position:relative;width:95px;height:13px;background:repeating-linear-gradient(90deg,#397d4e 0 14px,#d8deb460 14px 15px);border:1px solid #c4dbc2}
+#mini-field i:before{content:'';position:absolute;left:var(--view,0%);width:35%;height:100%;border:1px solid #ffe387;background:#ffe38729;box-sizing:border-box}
+#mini-field i:after{content:'';position:absolute;left:var(--ball,8%);top:3px;width:5px;height:5px;background:#fff5ae;border-radius:50%;box-shadow:0 0 3px #000}
+.hot-status{position:absolute;left:12px;top:37px;padding:4px 8px;background:#663017ee;color:#ffe29a;border:1px solid #ffa45b;font-size:11px;font-weight:bold;pointer-events:none;max-width:80%}
+.play-notices{background:#503724;border:1px solid #f1b36b;padding:10px;color:#ffe2aa;font-weight:bold;font-size:12px}
+.halftime-show{border:2px solid #9cb4c4;background:linear-gradient(135deg,#16253c,#284b66);margin:0 0 14px;box-shadow:0 4px #111c2b}
+.halftime-brand{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:10px 14px;background:#e6c46c;color:#18283b;font-size:12px;font-weight:900;flex-wrap:wrap}
+.halftime-brand strong{font-size:18px;font-style:italic}.halftime-body{padding:12px 16px}.halftime-body h3{color:#ffdf8b;margin:0 0 8px}.halftime-body p{font-size:12px;color:#d9e4e9;margin:6px 0;line-height:1.5}.halftime-body h4{margin:12px 0 3px}
+.legacy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px;margin:12px 0}.legacy-card{padding:9px;background:#213542;border:1px solid #4a6473;min-width:0}.legacy-card b,.legacy-card small{display:block;margin-top:3px}.legacy-card small{color:#b5c8ca}.injury-status{color:#ffc481!important}.roster-group:last-child{min-width:0}
+@media(max-width:600px){#mini-field{top:29px;right:5px;font-size:8px;padding:3px}#mini-field i{width:60px;height:10px}.hot-status{top:48px;font-size:9px}}

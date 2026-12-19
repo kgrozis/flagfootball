@@ -10,7 +10,7 @@
   <main class="shell">
     <header class="masthead">
       <div class="brand"><span class="brand-mark" aria-hidden="true">⚑</span><div><h1>RETRO<span>FLAG</span></h1><p>5-on-5 arcade football</p></div></div>
-      <div class="version">V0.6</div>
+      <div class="version">V0.7</div>
       <nav class="main-nav" aria-label="Game modes"><button id="exhibition-nav" class="outline" type="button">Exhibition</button><button id="season-nav" class="outline" type="button">Season</button></nav>
     </header>
     <section id="setup-screen" class="league-panel" hidden>
@@ -18,9 +18,9 @@
       <div class="setup-grid">
         <div class="team-selection"><label for="team-select">Your team</label><select id="team-select"></select><div id="team-preview" class="team-preview"></div></div>
         <div id="away-selection" class="team-selection"><label for="away-select">Opponent</label><select id="away-select"></select><div id="away-preview" class="team-preview"></div></div>
-        <div class="difficulty-selection"><label for="difficulty-select">Difficulty</label><select id="difficulty-select"></select><p id="difficulty-description"></p><div id="season-format-info" class="format-info" hidden><div><b>10</b><span>Regular-season games</span></div><div><b>12</b><span>Playoff qualifiers</span></div><div><b>4</b><span>First-round byes</span></div><small>Difficulty stays fixed for the season. Completed game results save in this browser.</small></div></div>
+        <div class="difficulty-selection"><label for="difficulty-select">Difficulty</label><select id="difficulty-select"></select><p id="difficulty-description"></p><div id="season-format-info" class="format-info" hidden><div><b>10</b><span>Regular-season games</span></div><div><b>24</b><span>Playoff qualifiers</span></div><div><b>8</b><span>First-round byes</span></div><small>Difficulty stays fixed for the season. Completed game results save in this browser.</small></div></div>
       </div>
-      <div class="setup-actions"><span id="setup-season-rules" hidden>16 teams · 10 games · 12 playoff spots</span><button id="setup-start" class="primary">Start exhibition</button></div>
+      <div class="setup-actions"><span id="setup-season-rules" hidden>24 teams · 10 games · All teams qualify</span><button id="setup-start" class="primary">Start exhibition</button></div>
     </section>
     <section id="season-screen" class="league-panel" hidden>
       <div class="league-heading"><div><div class="eyebrow">RETRO FLAG LEAGUE</div><h2 id="season-title">Season</h2><p id="season-subtitle"></p></div><button id="new-season" class="outline">New season</button></div>
@@ -34,7 +34,7 @@
         <div><h3>Your picks</h3><div id="draft-your-picks" class="draft-picks"></div><h3>Latest league picks</h3><div id="draft-latest" class="draft-picks"></div></div></div>
       </section>
       <section id="award-section" class="league-section awards-panel" hidden><div class="award-header"><div><div class="eyebrow">PLAYER AWARDS</div><h3 id="award-title">Award races</h3><p id="award-note" class="section-note"></p></div><label>Week <select id="award-week"></select></label></div><div id="award-races" class="award-grid"></div><h3 class="stats-title">League leaders</h3><div id="stat-leaders" class="leader-grid"></div></section>
-      <details id="franchise-history" class="league-section" hidden><summary>Franchise history</summary><div id="history-years"></div></details>
+      <details id="legacy-library" class="league-section"><summary>League records &amp; Hall of Fame</summary><div id="legacy-content"></div></details><details id="franchise-history" class="league-section" hidden><summary>Franchise history</summary><div id="history-years"></div></details>
       <section id="weekly-news" class="newspaper" hidden>
         <div class="newspaper-top"><span>THE FLAG FOOTBALL GAZETTE <small id="news-date"></small></span><label>Issue <select id="news-week" aria-label="Newspaper issue"></select></label></div>
         <h2 id="news-headline"></h2><p id="news-lead" class="news-lead"></p>
@@ -43,7 +43,7 @@
       </section>
       <details class="league-section roster-details"><summary>Your team roster</summary><div id="season-roster" class="roster-grid"></div></details>
       <div class="league-grid">
-        <section class="league-section"><h3>League standings</h3><p class="section-note">Top 12 qualify · seeds 1–4 earn byes</p><div class="table-scroll"><table id="standings-table"><thead><tr><th>Seed</th><th>Team</th><th>W</th><th>L</th><th>T</th><th>PF</th><th>PA</th><th>+/-</th></tr></thead><tbody id="standings-body"></tbody></table></div></section>
+        <section class="league-section"><h3>League standings</h3><p id="playoff-format" class="section-note">All 24 qualify · seeds 1–8 earn byes</p><div class="table-scroll"><table id="standings-table"><thead><tr><th>Seed</th><th>Team</th><th>W</th><th>L</th><th>T</th><th>PF</th><th>PA</th><th>+/-</th></tr></thead><tbody id="standings-body"></tbody></table></div></section>
         <section class="league-section"><h3>Your schedule</h3><p class="section-note">10 regular-season games</p><p id="rivalry-summary" class="rivalry-summary"></p><p id="rivalry-legacy" class="section-note" hidden></p><div id="season-schedule" class="season-schedule"></div><section id="league-scoreboard" class="league-scoreboard" hidden><h3 id="league-results-title">League results</h3><div id="league-results"></div></section></section>
       </div>
       <section id="playoff-section" class="league-section playoffs" hidden><h3>Playoffs</h3><div id="playoff-bracket" class="playoff-bracket"></div></section>
@@ -59,12 +59,13 @@
     <section class="arena" aria-label="Football game">
       <div id="game" aria-label="Diagonal football field"></div>
       <div class="arena-top"><span class="live-dot"></span><span id="phase">PRE-SNAP</span><span class="arena-divider"></span><span id="possession-label">LAKE CITY · OFFENSE</span></div>
-      <div class="arena-bottom"><span class="legend"><i class="los"></i> Line of scrimmage</span><span class="legend"><i class="first"></i> First down / goal</span><span class="legend"><i class="control"></i> Your player</span><span class="legend"><i class="no-run"></i> Pass-only zone</span></div>
+      <div id="mini-field" aria-label="Field position and camera window"><span>OWN</span><i></i><span>GOAL</span></div><div id="hot-status" class="hot-status" hidden></div><div class="arena-bottom"><span class="legend"><i class="los"></i> Line of scrimmage</span><span class="legend"><i class="first"></i> First down / goal</span><span class="legend"><i class="control"></i> Your player</span><span class="legend"><i class="no-run"></i> Pass-only zone</span></div>
       <div id="result" class="result" role="status" hidden><div class="result-kicker" id="result-label">PLAY COMPLETE</div><h2 id="result-title"></h2><p id="result-detail"></p><button id="result-next" class="primary">Next play <kbd>SPACE</kbd></button></div>
     </section>
     <section class="play-panel">
       <div class="panel-heading"><div><div class="eyebrow" id="panel-label">PLAYBOOK</div><h2 id="panel-title">Choose your play</h2></div><div class="play-actions"><label class="mode-label" id="mode-label">Defense <select id="defense-mode"><option value="play">Play</option><option value="simulate">Simulate</option></select></label><button id="punt" class="outline" hidden>Punt <kbd>P</kbd></button><button id="action" class="primary">Snap ball <kbd>SPACE</kbd></button></div></div>
-      <div id="strategy-choices" class="strategy-choices" hidden>
+      <section id="halftime-show" class="halftime-show" hidden><div class="halftime-brand"><span>RF SPORTS NETWORK</span><strong>HALFTIME LIVE</strong></div><div class="halftime-body"><h3 id="halftime-score"></h3><p id="halftime-analysis"></p><p id="halftime-player"></p><p id="halftime-stats"></p><p id="halftime-injuries"></p><h4>Around the league</h4><p id="halftime-league"></p></div></section>
+      <p id="play-notices" class="play-notices" hidden></p><div id="strategy-choices" class="strategy-choices" hidden>
         <div><h3>Offensive strategy</h3><div id="offense-strategies" class="strategy-options"></div></div>
         <div><h3>Defensive strategy</h3><div id="defense-strategies" class="strategy-options"></div></div>
       </div>
@@ -80,7 +81,7 @@
     <section class="bottom-panel">
       <div class="controls"><div class="eyebrow">CONTROLS</div><div class="keys"><span><kbd>W A S D</kbd> / <kbd>↑ ← ↓ →</kbd> Move</span><span id="offense-keys"><kbd>1–4</kbd> Pass · <kbd>SHIFT</kbd> Juke · <kbd>P</kbd> Punt</span><span id="defense-keys" hidden><kbd>1–5</kbd> / <kbd>TAB</kbd> Switch · <kbd>SPACE</kbd> Pull flag · <kbd>E</kbd> Defend pass · <kbd>SHIFT</kbd> Sprint</span></div>
       <div class="touch-controls" aria-label="Touch movement"><button data-move="up" aria-label="Move up">↑</button><div><button data-move="left" aria-label="Move left">←</button><button data-move="down" aria-label="Move down">↓</button><button data-move="right" aria-label="Move right">→</button></div></div></div>
-      <div class="stats"><div><span>TOUCHDOWNS</span><b id="tds">0</b></div><div><span>PASSING</span><b id="passing-stat">0 / 0</b></div><div><span>RUSH YDS</span><b id="rush-yards">0</b></div><div><span>PASS DEF / INT</span><b id="defense-stat">0 / 0</b></div><div><span>PUNTS</span><b id="punts">0</b></div><div><span>PENALTIES · US / THEM</span><b id="penalties">0 / 0</b></div><div><span>PLAYS</span><b id="plays">0</b></div><div><span>EXTRA POINTS</span><b id="conversion-stat">0 / 0</b></div><div><span>FLAGS / PBU / INT</span><b id="our-defense">0 / 0 / 0</b></div></div>
+      <div class="stats"><div><span>TOUCHDOWNS</span><b id="tds">0</b></div><div><span>PASSING</span><b id="passing-stat">0 / 0</b></div><div><span>RUSH YDS</span><b id="rush-yards">0</b></div><div><span>PASS DEF / INT</span><b id="defense-stat">0 / 0</b></div><div><span>PUNTS</span><b id="punts">0</b></div><div><span>PENALTIES · US / THEM</span><b id="penalties">0 / 0</b></div><div><span>PLAYS</span><b id="plays">0</b></div><div><span>EXTRA POINTS</span><b id="conversion-stat">0 / 0</b></div><div><span>FLAGS / PBU / INT</span><b id="our-defense">0 / 0 / 0</b></div><div><span>SAFETIES · US / THEM</span><b id="safety-stat">0 / 0</b></div></div>
     </section>
     </div>
     <footer>RETRO FLAG <span>•</span> An original father-son game <span>•</span> Built for the love of football</footer>

@@ -1,3 +1,4 @@
+import { leagueLegacy } from './legacy';
 import { awardRaces, statLeaders, championshipMVP, teamAwards, weeklyPlayers, seasonBox } from './awards';
 import { beginDraft, selectProspect, finishDraft, draftChoices, draftComplete, replacement, DRAFT_ROUNDS } from './draft';
 import { overall, athleteRatings } from './rosters';
@@ -6,7 +7,7 @@ import { WEATHER, fixtureWeather, leagueDate, formatGameDate } from './match-day
 import { completedWeeks, weeklyIssue } from './news';
 import { renderRoster } from './roster-ui';
 import { TEAMS, DIFFICULTIES, getTeam, difficultyFor, rivalId, isRivalry, type DifficultyId, type Team } from './teams';
-import { createSeason, currentFixture, nextOpponent, standings, recordGame, simulateRound, rosterSchedule, playoffSeed, playerAlive, readSeason, SEASON_KEY, ROUND_NAMES, PLAYOFF_GAME_NAMES, playoffGameName, type Season, type Fixture } from './season';
+import { createSeason, currentFixture, nextOpponent, standings, recordGame, simulateRound, rosterSchedule, playoffSeed, playerAlive, readSeason, SEASON_KEY, roundsFor, bowlsFor, leagueSize, byeCount, playoffCount, playoffGameName, type Season, type Fixture } from './season';
 import type { MatchSettings, Simulation } from './simulation';
 
 const byId=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
@@ -62,6 +63,12 @@ export class LeagueUI {
     byId('draft-start').addEventListener('click',()=>{if(!this.season)return;this.season=beginDraft(this.season);this.save();this.renderSeason();byId('draft-section').scrollIntoView({block:'start'});});
     byId('draft-finish').addEventListener('click',()=>{if(!this.season)return;this.season=finishDraft(this.season);this.activeFixtureId=null;this.activeRound=null;this.recorded=false;this.latestNewsWeek=0;this.latestAwardWeek=0;this.save();this.renderSeason();byId('season-hero').scrollIntoView({block:'start'});});
     this.updateNav();
+  }
+  get halftimeLeague(){
+    if(!this.season||!this.seasonMatch)return 'Exhibition matchup · no league scoreboard.';
+    const latest=Math.max(0,...this.season.fixtures.filter(f=>f.score).map(f=>f.week));
+    if(!latest)return 'Opening week · no completed league games yet.';
+    return 'Last completed week '+latest+' · '+this.season.fixtures.filter(f=>f.week===latest&&f.score).slice(0,4).map(f=>getTeam(f.home).abbr+' '+f.score!.home+'–'+f.score!.away+' '+getTeam(f.away).abbr).join('  |  ');
   }
   get inGame(){return this.screen==='game';}
   get seasonMatch(){return this.activeFixtureId!==null;}
@@ -123,7 +130,7 @@ export class LeagueUI {
     const match=currentFixture(this.season);
     if(!match){this.season=simulateRound(this.season);this.save();this.renderSeason();return;}
     this.activeFixtureId=match.id;this.activeRound=match.round?(match.round==='Championship'?playoffGameName(match):match.round+' · '+playoffGameName(match)):'WEEK '+match.week+(isRivalry(match.home,match.away)?' · RIVALRY':'');this.recorded=false;
-    const settings:MatchSettings={home:this.season.team,away:other(match,this.season.team).id,difficulty:this.season.difficulty,playoff:!!match.round,date:leagueDate(match.week,this.season.year),weather:fixtureWeather(match.id,match.week,this.season.year),venue:match.home,rosters:this.season.rosters};
+    const settings:MatchSettings={home:this.season.team,away:other(match,this.season.team).id,difficulty:this.season.difficulty,playoff:!!match.round,date:leagueDate(match.week,this.season.year),weather:fixtureWeather(match.id,match.week,this.season.year),venue:match.home,rosters:this.season.rosters,injuries:true,injuryBook:this.season.injuries};
     this.startMatch(settings);this.show('game');
   }
   /** Called once when the live game reaches its final score, before the player can leave. */
@@ -132,7 +139,7 @@ export class LeagueUI {
     const updated=recordGame(this.season,this.activeFixtureId,sim.score,sim.opponentScore,{
       touchdowns:sim.touchdowns,completions:sim.completions,attempts:sim.attempts,rushingYards:sim.rushingYards,
       flags:sim.defensiveFlags,interceptions:sim.defensivePicks,conversions:sim.conversionsMade
-    },Math.random,sim.box);
+    },Math.random,sim.box,sim.injuryEvents);
     if(updated===this.season)return;
     this.season=updated;this.recorded=true;this.save();
   }
@@ -147,6 +154,7 @@ export class LeagueUI {
     const news=byId('news-awards');news.replaceChildren(element('h3','','Award watch'));
     const races=awardRaces(this.season,issue.week);
     for(const race of races.slice(0,3)){const p=race.candidates[0];if(p)news.append(element('p','',race.title+': '+p.player.name+' ('+getTeam(p.player.team).abbr+') · '+p.score+' rating points'));}
+    for(const f of issue.games)for(const injury of f.injuries??[])news.append(element('p','','Injury report: '+injury.name+' ('+getTeam(injury.team).abbr+') · '+injury.label));
     for(const w of weeklyPlayers(this.season,issue.week))if(w.player)news.append(element('p','',w.title+': '+w.player.name+' ('+getTeam(w.player.team).abbr+')'));
     if(!races.some(r=>r.candidates.length))news.append(element('p','','No individual stats available for this issue.'));
   }
@@ -174,11 +182,11 @@ export class LeagueUI {
   }
   private renderDraft(){
     const s=this.season,d=s?.draft;byId('draft-section').hidden=!d;if(!s||!d)return;
-    const complete=draftComplete(d),round=Math.min(DRAFT_ROUNDS,Math.floor(d.picks.length/16)+1);
+    const complete=draftComplete(d),round=Math.min(DRAFT_ROUNDS,Math.floor(d.picks.length/d.order.length)+1);
     label('draft-title',d.year+' Rookie Draft · '+(complete?'Complete':'Round '+round+' / '+DRAFT_ROUNDS));
-    label('draft-detail',complete?'Five new athletes have joined your roster. Review your picks, then continue.':getTeam(s.team).name+' are on the clock · Pick '+(d.picks.length+1)+' of 80 · Select a rookie to replace a veteran at that position.');
+    label('draft-detail',complete?'Five new athletes have joined your roster. Review your picks, then continue.':getTeam(s.team).name+' are on the clock · Pick '+(d.picks.length+1)+' of '+d.order.length*DRAFT_ROUNDS+' · Select a rookie to replace a veteran at that position.');
     btn('draft-finish').hidden=!complete;label('draft-finish',d.preseason?'Start regular season':'Start '+d.year+' season');
-    const progress=byId('draft-progress');progress.replaceChildren(...Array.from({length:5},(_,i)=>element('span',d.picks.length>=(i+1)*16?'done':i+1===round?'current':'','Round '+(i+1))));
+    const progress=byId('draft-progress');progress.replaceChildren(...Array.from({length:5},(_,i)=>element('span',d.picks.length>=(i+1)*d.order.length?'done':i+1===round?'current':'','Round '+(i+1))));
     const prospects=byId('draft-prospects');prospects.replaceChildren();select('draft-position').disabled=complete;
     const filter=select('draft-position').value;
     if(!complete)for(const a of draftChoices(d,s.team).filter(a=>filter==='all'||a.position===filter)){
@@ -197,7 +205,19 @@ export class LeagueUI {
   private renderSeason(){
     if(!this.season){this.openSetup('season',true);return;}
     const s=this.season,team=getTeam(s.team),rows=standings(s),your=rows.find(r=>r.team===s.team)!;
-    renderRoster(byId('season-roster'),team.id,s.draft?.rosters??s.rosters,seasonBox(s));
+    renderRoster(byId('season-roster'),team.id,s.draft?.rosters??s.rosters,seasonBox(s),s.injuries);
+    label('playoff-format',(leagueSize(s)===24?'All 24 qualify':'Top 12 qualify')+' · seeds 1–'+byeCount(s)+' earn byes'+(leagueSize(s)===16?' · Expansion begins next year':''));
+    const legacy=s.draft?.legacy??leagueLegacy(s),content=byId('legacy-content');
+    content.replaceChildren(element('h3','','Hall of Fame'));
+    const hall=legacy.retired.filter(r=>r.hallOfFame);
+    if(!hall.length)content.append(element('p','section-note','Eligible retired stars will be inducted after the season. Win awards and build a record-breaking career.'));
+    else for(const r of hall)content.append(element('p','history-year',r.name+' · '+getTeam(r.team).name+' · Class of '+r.year+' · '+(legacy.awards[r.id]??0)+' awards'));
+    content.append(element('h3','','All-time player records'));
+    const records=element('div','legacy-grid');for(const record of legacy.records){const card=element('div','legacy-card');card.append(element('small','',record.title),element('b','',record.value+' · '+record.name),element('small','',getTeam(record.team).name+' · '+record.year));records.append(card);}
+    if(!records.children.length)records.append(element('p','section-note','Play games to establish league records.'));content.append(records,element('h3','','Franchise records'));
+    const teams=element('div','legacy-grid');for(const [id,r] of Object.entries(legacy.teams).sort((a,b)=>b[1].titles-a[1].titles||b[1].wins-a[1].wins)){const card=element('div','legacy-card');card.append(element('b','',getTeam(id).name),element('small','',r.wins+'–'+r.losses+'–'+r.ties+' · '+r.titles+' titles · Best win streak '+r.bestStreak));teams.append(card);}content.append(teams);
+    content.append(element('h3','','Departed players'));if(!legacy.retired.length)content.append(element('p','section-note','No retired or released players yet.'));else for(const r of legacy.retired.slice(-40).reverse())content.append(element('p','section-note',r.name+' · '+getTeam(r.team).abbr+' · Age '+r.age+' · '+r.reason+' ('+r.year+')'));
+
     const weeks=completedWeeks(s),latest=weeks.at(-1)??0,archive=select('news-week'),old=Number(archive.value);
     archive.replaceChildren(...weeks.map(w=>new Option('Week '+w,String(w))));
     archive.value=String(latest!==this.latestNewsWeek||!weeks.includes(old)?latest:old);
@@ -209,7 +229,7 @@ export class LeagueUI {
     const canDraft=s.finished||(s.week===1&&!s.round&&!s.fixtures.some(f=>f.score)&&s.draftedYear!==s.year);
     btn('draft-start').hidden=!canDraft||!!s.draft;
     label('draft-start',s.finished?'Enter '+((s.year??2027)+1)+' offseason draft':'Optional preseason draft');
-    label('draft-note',s.draft?'Draft in progress · Your roster changes are saved.':canDraft?'Five rounds · 16 teams · 80 total picks':'Offseason draft opens after the championship.');
+    label('draft-note',s.draft?'Draft in progress · Your roster changes are saved.':canDraft?'Five rounds · '+(s.finished?24:leagueSize(s))+' teams · '+(s.finished?24:leagueSize(s))*5+' total picks':'Offseason draft opens after the championship.');
     this.renderDraft();
     const history=byId('history-years');history.replaceChildren();byId('franchise-history').hidden=!(s.history?.length);
     for(const y of [...(s.history??[])].reverse()){const entry=element('div','history-year');entry.append(element('h4','',y.year+' · '+getTeam(y.champion).name+' champions'),element('p','','Your record: '+y.record));for(const a of y.awards)entry.append(element('p','',a.title+': '+a.name+' ('+getTeam(a.team).abbr+')'));history.append(entry);}
@@ -222,12 +242,12 @@ export class LeagueUI {
     else if(next){
       const opp=getTeam(nextOpponent(s)!);
       label('season-matchup',(next.round?'#'+playoffSeed(s,s.team)+' ':'')+team.name+' vs. '+(next.round?'#'+playoffSeed(s,opp.id)+' ':'')+opp.name);
-      label('season-next-detail',(next.round?playoffGameName(next)+' · ':isRivalry(next.home,next.away)?'Rivalry game · ':'')+formatGameDate(leagueDate(next.week,s.year))+' · '+stadiumFor(next.home).name+' · '+WEATHER[fixtureWeather(next.id,next.week,s.year)].label+' · '+opp.style+' · Five drives each'+(next.round?' · Overtime if tied':''));
+      label('season-next-detail',(next.round?playoffGameName(next)+' · ':isRivalry(next.home,next.away)?'Rivalry game · ':'')+formatGameDate(leagueDate(next.week,s.year))+' · '+stadiumFor(next.home).name+' · '+WEATHER[fixtureWeather(next.id,next.week,s.year)].label+' · '+opp.style+' · Five drives each · Overtime if tied');
       label('season-advance','Play next game');
     }else{
-      const bye=playerAlive(s)&&s.round==='Wild Card'&&playoffSeed(s,s.team)<=4;
+      const bye=playerAlive(s)&&s.round==='Wild Card'&&playoffSeed(s,s.team)<=byeCount(s);
       label('season-matchup',bye?'First-round bye secured!':s.seeds.includes(s.team)?'Eliminated from the playoffs':'Missed the playoffs');
-      label('season-next-detail',bye?'Seeds 1–4 advance to the quarterfinal. Simulate the Wild Card games.':'Simulate the remaining playoff rounds to see who wins.');
+      label('season-next-detail',bye?'Seeds 1–'+byeCount(s)+' advance to the '+(leagueSize(s)===24?'Round of 16':'quarterfinal')+'. Simulate the Wild Card games.':'Simulate the remaining playoff rounds to see who wins.');
       label('season-advance','Simulate '+s.round);
     }
     const stats=byId('season-stats');stats.replaceChildren();
@@ -236,7 +256,7 @@ export class LeagueUI {
     }
     const body=byId('standings-body');body.replaceChildren();
     for(const r of rows){
-      const tr=element('tr',r.team===s.team?'is-user':'');if(r.seed===4||r.seed===12)tr.classList.add('seed-cut');
+      const tr=element('tr',r.team===s.team?'is-user':'');if(r.seed===byeCount(s)||r.seed===playoffCount(s))tr.classList.add('seed-cut');
       const cell=element('td','',String(r.seed));tr.append(cell);const t=element('td','team-cell');t.append(badge(getTeam(r.team)),element('span','full-team-name',getTeam(r.team).name));tr.append(t);
       const diff=r.pf-r.pa;for(const val of [r.wins,r.losses,r.ties,r.pf,r.pa,diff>0?'+'+diff:diff])tr.append(element('td','',String(val)));
       body.append(tr);
@@ -275,11 +295,11 @@ export class LeagueUI {
     byId('playoff-section').hidden=!s.round;
     const bracket=byId('playoff-bracket');bracket.replaceChildren();
     if(s.round){
-      for(const round of ROUND_NAMES){
+      for(const round of roundsFor(s)){
         const panel=element('div','bracket-round');panel.append(element('h4','',round));
-        if(round==='Wild Card')panel.append(element('div','bye-note','Byes: '+s.seeds.slice(0,4).map(t=>'#'+playoffSeed(s,t)+' '+getTeam(t).abbr).join(' · ')));
+        if(round==='Wild Card')panel.append(element('div','bye-note','Byes: '+s.seeds.slice(0,byeCount(s)).map(t=>'#'+playoffSeed(s,t)+' '+getTeam(t).abbr).join(' · ')));
         const matches=s.playoffs.filter(f=>f.round===round);
-        if(!matches.length)for(const name of PLAYOFF_GAME_NAMES[round]){
+        if(!matches.length)for(const name of bowlsFor(s,round)){
           const pending=element('div','bracket-game pending');
           pending.append(element('div','bowl-title',name),element('div','bowl-pending','Matchup TBD'));
           panel.append(pending);

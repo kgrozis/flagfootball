@@ -1,4 +1,4 @@
-export type StadiumStyle='lakefront'|'brick'|'skyline'|'prairie'|'mountain'|'coastal'|'ranch'|'evergreen'|'space'|'harbor'|'desert'|'marina'|'timber'|'castle'|'music'|'northern';
+export type StadiumStyle='lakefront'|'brick'|'skyline'|'prairie'|'mountain'|'coastal'|'ranch'|'evergreen'|'space'|'harbor'|'desert'|'marina'|'timber'|'castle'|'music'|'northern'|'empire'|'foundry'|'pacific'|'dome'|'ridge'|'longleaf'|'winter'|'lantern';
 export interface Stadium {name:string;style:StadiumStyle;ground:number;track:number;wall:number;seats:number;grass:[number,number];roof:number;tiers:number;mark:string}
 const venue=(name:string,style:StadiumStyle,ground:number,track:number,wall:number,seats:number,grass:[number,number],roof:number,tiers:number,mark:string):Stadium=>({name,style,ground,track,wall,seats,grass,roof,tiers,mark});
 export const STADIUMS:Record<string,Stadium>={
@@ -17,6 +17,14 @@ export const STADIUMS:Record<string,Stadium>={
  pioneers:venue('Cedar Trail Field','timber',0x4b5940,0x847252,0x4d6340,0x88a85b,[0x377f43,0x488f50],0xcfbe88,3,'POR'),
  knights:venue('Crown Castle Grounds','castle',0x494b59,0x8a7177,0x663b4e,0xa7aab9,[0x347e4e,0x438c54],0xe0dbe5,5,'ATL'),
  foxes:venue('Neon Nashville Field','music',0x554451,0xa47159,0x734c3e,0xd98c5b,[0x30854f,0x42995c],0xffd7a3,4,'NSH'),
- voyagers:venue('Northern Lights Bowl','northern',0x34425e,0x6e7694,0x44365f,0x9470ce,[0x2b7658,0x368766],0xcac1ef,5,'MIN')
+ voyagers:venue('Northern Lights Bowl','northern',0x34425e,0x6e7694,0x44365f,0x9470ce,[0x2b7658,0x368766],0xcac1ef,5,'MIN'),
+ monarchs:venue('Empire Terrace','empire',0x443851,0x91627c,0x532d54,0xc36491,[0x327d4a,0x49965a],0xf0d9a2,6,'NYM'),
+ forge:venue('Foundry Field','foundry',0x383d40,0x847249,0x373738,0xc7a341,[0x397e4d,0x488d51],0xf1d385,5,'PIT'),
+ gliders:venue('Pacific Breeze Park','pacific',0x236875,0x93b4b9,0x2f7884,0x60c9d5,[0x438b56,0x59a465],0xffe2a1,4,'SDG'),
+ orbiters:venue('Starlight Dome','dome',0x35244c,0x8b629d,0x50356a,0xa45ab8,[0x28735d,0x378970],0xf5e2fe,6,'LVO'),
+ captains:venue('Blue Ridge Harbor','ridge',0x283e68,0x688eab,0x304e86,0x4a76c2,[0x31784a,0x418b56],0xffc87c,4,'VAC'),
+ stallions:venue('Longleaf Downs','longleaf',0x46654d,0x9eac78,0x466778,0x68afcc,[0x417d41,0x579451],0xe8eee5,3,'CAR'),
+ frost:venue('Wintercrest Grounds','winter',0x344c67,0x7dabc2,0x3c5588,0x8cc8d5,[0x33795d,0x468e69],0xe7f7fa,4,'WIF'),
+ beacons:venue('Gateway Lantern Field','lantern',0x653d4d,0x9c6f6d,0x76394e,0xe16e82,[0x3c824c,0x4d9b55],0xffd894,5,'STL')
 };
 export function stadiumFor(id:string):Stadium{return STADIUMS[id]??STADIUMS.lake!;}

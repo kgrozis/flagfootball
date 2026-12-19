@@ -50,7 +50,7 @@ describe('Retro Flag v0.2 game rules',()=>{
   });
   it('offers but does not require a punt on fourth down before midfield',()=>{
     const g=newGame();expect(g.punt()).toBe(false);
-    for(let down=1;down<=3;down++){g.snap();g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();}
+    for(let down=1;down<=3;down++){g.snap();g.offense[0]!.x=g.spot;g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();}
     expect(g.canPunt).toBe(true);expect(g.mustPunt).toBe(false);expect(g.selectPlay(3)).toBe(true);expect(g.punt()).toBe(true);
     step(g,2);expect(g.result?.outcome).toBe('punt');expect(g.puntYards).toBe(0);expect(g.flight).toBeNull();
     g.nextPlay();expect(g.phase).toBe('opponent');g.nextDrive();expect(g.drive).toBe(2);
@@ -68,12 +68,12 @@ describe('Retro Flag v0.2 game rules',()=>{
     const g=newGame();rushTo(g,26);expect(g.play.kind).toBe('run');g.nextPlay();expect(g.noRunZone).toBe(true);expect(g.play.kind).toBe('pass');
   });
   it('scores six for a legal runner crossing the goal line, and starts a new drive',()=>{
-    const g=newGame();rushTo(g,60);expect(g.result?.outcome).toBe('touchdown');expect(g.score).toBe(6);g.nextPlay();expect(g.phase).toBe('conversion');g.chooseConversion(2);g.snap();g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();expect(g.phase).toBe('opponent');g.nextDrive();expect(g.drive).toBe(2);expect(g.spot).toBeGreaterThanOrEqual(1);
+    const g=newGame();rushTo(g,60);expect(g.result?.outcome).toBe('touchdown');expect(g.score).toBe(6);g.nextPlay();expect(g.phase).toBe('conversion');g.chooseConversion(2);g.snap();g.offense[0]!.x=g.spot;g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();expect(g.phase).toBe('opponent');g.nextDrive();expect(g.drive).toBe(2);expect(g.spot).toBeGreaterThanOrEqual(1);
   });
   it('ends a drive after four unsuccessful first-half plays and ends the challenge after five drives',()=>{
     const g=newGame();
     for(let drive=1;drive<=MAX_DRIVES;drive++){g.spot=FIELD.start;g.target=FIELD.midfield;g.lineUp();for(let down=1;down<=4;down++){
-      g.snap();g.offense[0]!.y=-.1;g.step(1/120);expect(g.result?.outcome).toBe('out');expect(g.result?.driveEnded).toBe(down===4);g.nextPlay();if(g.phase==='opponent')g.nextDrive();
+      g.snap();g.offense[0]!.x=g.spot;g.offense[0]!.y=-.1;g.step(1/120);expect(g.result?.outcome).toBe('out');expect(g.result?.driveEnded).toBe(down===4);g.nextPlay();if(g.phase==='opponent'){if(drive===MAX_DRIVES&&g.score===g.opponentScore)g.opponentScore+=6;g.nextDrive();}
     }}
     expect(g.phase).toBe('finished');expect(g.opponentDrives).toBe(5);expect(g.action().phase).toBe('ready');
   });
@@ -128,7 +128,7 @@ describe('pass defense geometry',()=>{
 
 describe('simulated opponent possessions',()=>{
   it('simulates the opponent after a touchdown and resets field position to own five',()=>{
-    const g=newGame();rushTo(g,60);g.nextPlay();g.chooseConversion(1);g.snap();g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();expect(g.phase).toBe('opponent');
+    const g=newGame();rushTo(g,60);g.nextPlay();g.chooseConversion(1);g.snap();g.offense[0]!.x=g.spot;g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();expect(g.phase).toBe('opponent');
     expect(g.lastOpponentDrive?.start).toBe(FIELD.start);expect(g.opponentDrives).toBe(1);
     expect(g.opponentScore).toBe(g.lastOpponentDrive?.points);
     g.nextPlay();expect(g.opponentDrives).toBe(1);g.nextDrive();expect(g.drive).toBe(2);
@@ -180,7 +180,7 @@ describe('v0.3 conversion attempts',()=>{
     const g=scoreHome();g.chooseConversion(2);expect(g.selectPlay(1)).toBe(true);g.snap();expect(g.pass(3)).toBe(true);
   });
   it('ends a failed try without awarding points or retrying',()=>{
-    const g=scoreHome();g.chooseConversion(1);g.snap();g.offense[0]!.y=-.1;g.step(1/120);
+    const g=scoreHome();g.chooseConversion(1);g.snap();g.offense[0]!.x=g.spot;g.offense[0]!.y=-.1;g.step(1/120);
     expect(g.result?.title).toContain('stopped');expect(g.score).toBe(6);expect(g.conversionAttempts).toBe(1);expect(g.conversionsMade).toBe(0);
     g.nextPlay();expect(g.onDefense).toBe(true);expect(g.chooseConversion(1)).toBe(false);
   });
@@ -221,11 +221,11 @@ describe('v0.3 playable defense',()=>{
   it('has a playable conversion following an opponent touchdown and records recap only after the try',()=>{
     const g=startLiveDefense();g.snap();g.carrier=1;Object.assign(g.offense[1]!,{x:60,y:14});g.step(1/120);expect(g.opponentScore).toBe(6);
     expect(g.result?.outcome).toBe('touchdown');g.nextPlay();expect(g.phase).toBe('ready');expect(g.conversionPoints).toBe(1);expect(g.spot).toBe(55);expect(g.noRunZone).toBe(true);
-    g.snap();g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();expect(g.phase).toBe('opponent');expect(g.lastOpponentDrive?.conversion).toEqual({attempt:1,success:false});expect(g.lastOpponentDrive?.points).toBe(6);
+    g.snap();g.offense[0]!.x=g.spot;g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();expect(g.phase).toBe('opponent');expect(g.lastOpponentDrive?.conversion).toEqual({attempt:1,success:false});expect(g.lastOpponentDrive?.points).toBe(6);
     g.nextDrive();expect(g.possession).toBe('home');expect(g.drive).toBe(2);expect(g.spot).toBe(FIELD.start);
   });
   it('uses the same mandatory punt rule, records opponent punt and flips the next field position',()=>{
-    const g=startLiveDefense();g.spot=32;g.target=FIELD.length;g.down=3;g.lineUp();g.snap();g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();
+    const g=startLiveDefense();g.spot=32;g.target=FIELD.length;g.down=3;g.lineUp();g.snap();g.offense[0]!.x=g.spot;g.offense[0]!.y=-.1;g.step(1/120);g.nextPlay();
     expect(g.mustPunt).toBe(true);expect(g.opponentWillPunt).toBe(true);g.action();expect(g.phase).toBe('result');
     step(g,2);g.nextPlay();expect(g.phase).toBe('opponent');expect(g.lastOpponentDrive?.result).toBe('punt');g.nextDrive();expect(g.spot).toBe(FIELD.start);
   });

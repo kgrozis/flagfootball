@@ -35,7 +35,7 @@ describe('v0.6 individual stats and awards',()=>{
  it('saves live and CPU box scores and keeps award races historically accurate',()=>{
    let s=createSeason('lake','pro',seeded());const box:BoxScore={};credit(box,rosterFor('lake').offense[0],'lake',{passYards:120,passTD:3,attempts:6,completions:5});
    s=recordGame(s,currentFixture(s)!.id,21,7,stats,seeded(),box);
-   expect(s.fixtures.filter(f=>f.week===1&&f.box)).toHaveLength(8);
+   expect(s.fixtures.filter(f=>f.week===1&&f.box)).toHaveLength(12);
    const week1=awardRaces(s,1);expect(statLeaders(s,1).length).toBe(8);expect(teamAwards(s,1)).toHaveLength(3);expect(weeklyPlayers(s,1)[0]!.player).toBeDefined();
    s=recordGame(s,currentFixture(s)!.id,21,7,stats,seeded(),box);expect(awardRaces(s,1)).toEqual(week1);
    expect(seasonBox(s,2)[rosterFor('lake').offense[0]!.id]!.passYards).toBe(240);expect(readSeason(JSON.stringify(s))).toEqual(s);
@@ -45,12 +45,12 @@ describe('v0.6 individual stats and awards',()=>{
  });
 });
 describe('draft and franchises',()=>{
- it('drafts 80 distinct rookies, five per team, and preserves 160 active players',()=>{
+ it('drafts 120 distinct rookies, five per team, and preserves 240 active players',()=>{
    let s=createSeason('lake','pro',seeded());s=beginDraft(s);const d=s.draft!;
-   expect(new Set(rookiePool(2027).map(p=>p.name)).size).toBe(168);expect(d.picks).toHaveLength(0);
+   expect(new Set(rookiePool(2027).map(p=>p.name)).size).toBe(280);expect(d.picks).toHaveLength(0);
    s=selectProspect(s,draftChoices(d,s.team)[0]!.id);expect(readSeason(JSON.stringify(s))).toEqual(s);
    for(let i=1;i<5;i++)s=selectProspect(s,draftChoices(s.draft!,s.team)[0]!.id);
-   expect(draftComplete(s.draft!)).toBe(true);expect(s.draft!.picks).toHaveLength(80);expect(new Set(s.draft!.picks.map(p=>p.athlete.id)).size).toBe(80);
+   expect(draftComplete(s.draft!)).toBe(true);expect(s.draft!.picks).toHaveLength(120);expect(new Set(s.draft!.picks.map(p=>p.athlete.id)).size).toBe(120);
    for(const t of TEAMS){expect(s.draft!.picks.filter(p=>p.team===t.id)).toHaveLength(5);const r=rosterFor(t.id,s.draft!.rosters);expect([...r.offense,...r.defense].filter(a=>a.rookieYear===2027)).toHaveLength(5);}
    s=finishDraft(s);expect(s.year).toBe(2027);expect(s.draftedYear).toBe(2027);expect(s.draft).toBeUndefined();expect(beginDraft(s)).toBe(s);
    const g=new Simulation(()=>.999,'play',{rosters:s.rosters});expect(g.offense[0]!.athlete).toEqual(rosterFor('lake',s.rosters).offense[0]);
@@ -61,8 +61,8 @@ describe('draft and franchises',()=>{
    s=beginDraft(s);expect(s.draft!.order).toEqual(order);expect(s.draft!.year).toBe(2028);s=finishSelections(s);expect(draftComplete(s.draft!)).toBe(true);
    s=finishDraft(s,seeded());expect(s.year).toBe(2028);expect(s.fixtures.every(f=>!f.score)).toBe(true);expect(s.history?.[0]?.champion).toBe(champion);expect(s.draftedYear).toBe(2028);expect(leagueDate(1,2028)).toBe('2028-09-03');
  });
- it('has sixteen distinct stadium names, visual themes and field colors',()=>{
-   expect(Object.keys(STADIUMS)).toHaveLength(16);expect(new Set(TEAMS.map(t=>stadiumFor(t.id).name)).size).toBe(16);expect(new Set(TEAMS.map(t=>stadiumFor(t.id).style)).size).toBe(16);
+ it('has twenty-four distinct stadium names, visual themes and field colors',()=>{
+   expect(Object.keys(STADIUMS)).toHaveLength(24);expect(new Set(TEAMS.map(t=>stadiumFor(t.id).name)).size).toBe(24);expect(new Set(TEAMS.map(t=>stadiumFor(t.id).style)).size).toBe(24);
  });
 });
 

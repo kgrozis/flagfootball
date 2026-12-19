@@ -48,6 +48,14 @@ const themes:Record<string,string[]>={
  pioneers:['Trail Cross','River Flood','Frontier Fly','Wagon Run','West Trek','East Trek','Scout Match','Trail Zone','Frontier Rush'],
  knights:['Shield Cross','Castle Flood','Banner Fly','Cavalry Run','Left Lance','Right Lance','Shield Match','Castle Zone','Knight Rush'],
  foxes:['Fox Cross','Brush Flood','Tail Fly','Den Run','Sly Left','Sly Right','Fox Match','Brush Zone','Quick Pounce'],
+ monarchs:['Crown Cross','Empire Flood','Royal Fly','Crown Charge','West Crown','East Crown','Royal Match','Empire Zone','Crown Rush'],
+ forge:['Hammer Cross','Steel Flood','Furnace Fly','Anvil Run','Left Hammer','Right Hammer','Iron Match','Forge Zone','Furnace Rush'],
+ gliders:['Soaring Cross','Coast Flood','Pacific Fly','Glide Run','West Glide','East Glide','Wing Match','Coast Zone','Glider Rush'],
+ orbiters:['Eclipse Cross','Nova Flood','Lunar Fly','Comet Run','West Orbit','East Orbit','Lunar Match','Nebula Zone','Orbit Rush'],
+ captains:['Signal Cross','Blue Flood','Fleet Fly','Anchor Run','Port Cut','Starboard Cut','Fleet Match','Anchor Zone','Captain Rush'],
+ stallions:['Mane Cross','Meadow Flood','Gallop Fly','Hoof Run','Left Gallop','Right Gallop','Mane Match','Pasture Zone','Gallop Rush'],
+ frost:['Ice Cross','Glacier Flood','Blizzard Fly','Snow Run','West Drift','East Drift','Ice Match','Frost Zone','Blizzard Rush'],
+ beacons:['Lantern Cross','River Flood','Light Fly','Torch Run','West Beam','East Beam','Light Match','Lantern Zone','Beacon Rush'],
  voyagers:['Compass Cross','Channel Flood','North Star','Port Run','Port Sweep','Starboard Sweep','Compass Match','Channel Zone','Voyager Rush'],
 };
 const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(max,x));

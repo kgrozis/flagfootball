@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0
+
+- 24 teams, 120 regular-season fixtures, all-team bracket with eight first-round byes, 22 bowls and championship; all 24 stadiums and playbooks.
+- Five-round 120-pick draft, 280 prospects, aging, potential, retirement, career records and Hall of Fame.
+- Two reserves, rare injuries (including 4–8 games, season-ending and exceptionally rare career-ending), recovery and Gazette reports.
+- Hot streaks temporarily boost individual live ratings and render flame indicators.
+- NCAA-inspired overtime for all games, mandatory two-point tries in OT2 and alternating two-point tries in OT3+, plus two-point safeties.
+- Halftime broadcast with score, standout, stats, injury and league reports plus coaching adjustments.
+- Steeper diagonal field and smoothly tracking 20–25-yard camera, minimap, screen-oriented keys and click targeting.
+- Legacy 16-team schedules and brackets preserved until the next offseason.
+
 ## 0.6.0
 
 - Individual live and simulated box scores; regular-season leaders, weekly players of the week and award favorites, season winners and championship MVP.
