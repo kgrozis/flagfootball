@@ -20,11 +20,19 @@ export const TEAMS:readonly Team[]=[
   team('pioneers','Portland Pioneers','POR','#87b95a','#f5e1a5','Run and control',[77,90,77,80,86]),
   team('knights','Atlanta Knights','ATL','#a5aebd','#823e46','Balanced defense',[79,79,76,88,87]),
   team('foxes','Nashville Foxes','NSH','#f49353','#f3f0e6','Agile route runners',[88,82,89,73,76]),
-  team('voyagers','Minneapolis Voyagers','MIN','#9a70e8','#f5d273','Versatile offense',[85,86,82,78,79])
+  team('voyagers','Minneapolis Voyagers','MIN','#9a70e8','#f5d273','Versatile offense',[85,86,82,78,79]),
+  team('monarchs','New York Monarchs','NYM','#b13d68','#f2d68c','Precision passing',[91,74,81,85,75]),
+  team('forge','Pittsburgh Forge','PIT','#d2a52c','#34353b','Relentless defense',[75,86,76,90,91]),
+  team('gliders','San Diego Gliders','SDG','#58c8dc','#ffdf91','Speed offense',[86,83,94,74,74]),
+  team('orbiters','Las Vegas Orbiters','LVO','#a45ab8','#d9f1ef','Deep routes',[92,76,85,78,74]),
+  team('captains','Virginia Captains','VAC','#315cab','#ffbd6c','Disciplined coverage',[80,78,79,92,86]),
+  team('stallions','Carolina Stallions','CAR','#4d96b7','#e2ecdf','Strong running',[74,93,88,77,81]),
+  team('frost','Wisconsin Frost','WIF','#96d0dd','#344a83','Balanced defense',[80,82,78,88,89]),
+  team('beacons','St. Louis Beacons','STL','#e15d72','#ffe1a0','Quick attack',[90,81,86,77,78])
 ];
 export function getTeam(id:string):Team { return TEAMS.find(t=>t.id===id)??TEAMS[0]!; }
 export function validTeam(id:unknown):id is string { return typeof id==='string'&&TEAMS.some(t=>t.id===id); }
-/** Eight permanent, reciprocal rivalries spanning the sixteen original teams. */
+/** Twelve permanent reciprocal rivalries. */
 export const RIVALRY_PAIRS:readonly (readonly [string,string])[]=[
   ['lake','hawks'],
   ['grizzlies','twisters'],
@@ -33,7 +41,7 @@ export const RIVALRY_PAIRS:readonly (readonly [string,string])[]=[
   ['wolves','pioneers'],
   ['knights','foxes'],
   ['outlaws','tide'],
-  ['guardians','voyagers']
+  ['guardians','voyagers'], ['monarchs','forge'], ['gliders','orbiters'], ['captains','stallions'], ['frost','beacons']
 ];
 export function rivalId(id:string):string|undefined{
   const pair=RIVALRY_PAIRS.find(([a,b])=>a===id||b===id);

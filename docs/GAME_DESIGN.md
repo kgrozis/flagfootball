@@ -2,11 +2,11 @@
 
 ## Objective
 
-Outscore the opponent across five offensive drives per team (with extra possession pairs for a tied user playoff game). The game should feel immediately playable while rewarding good route selection, timing and movement.
+Outscore the opponent across five offensive drives per team (with extra possession pairs for a tied game). The game should feel immediately playable while rewarding good route selection, timing and movement.
 
 ## Visual identity
 
-An original pixel-style sports game with an oblique 2.5D football field. The classic navy and gold Lake City uniforms and coral Red Hawks are joined by 14 other fictional teams with distinctive uniforms and endzones. Small visible flags and shadows identify the athletes. The entire 60-yard field remains visible by the creators' choice.
+An original pixel-style sports game with an oblique 2.5D football field. The classic navy and gold Lake City uniforms and coral Red Hawks are joined by 22 other fictional teams with distinctive uniforms and endzones. Small visible flags and shadows identify the athletes. v0.7 changes the earlier full-field view to a close tracking shot. Physics remain in yards.
 
 ## v0.5 rules and playbooks
 
@@ -69,3 +69,14 @@ Simulation (yard coordinates and time) -> projection (oblique screen coordinates
 - Later releases: interception returns, player progression, original sound effects, local head-to-head multiplayer and a playbook editor.
 
 Decisions belong to the project creators: playtest each release together and prioritize the next feature in GitHub Issues.
+
+## v0.7 Legacy Edition (current rules supersede historical sections)
+- New franchises contain 24 original clubs and twelve reciprocal rival pairs. The regular season is ten weeks / 120 games. All 24 seed into a 23-game playoff bracket: eight Wild Card games (9 vs 24, etc.), seeds 1–8 have byes; reseed into eight Round of 16 games, four quarterfinals, two semifinals and final. All preliminary slots have original bowl names. The previous 16-team schedule and 12-team postseason stay valid until an offseason. Existing drafts may finish under their original order.
+- The draft pool contains 280 unique rookies (40 at each of seven positions), and 24 selections per round. Existing rookies cannot be immediately drafted over, and an athlete inherits the replaced starter's number. Two reserves (offense FLEX and defense CB, can play a different vacant slot) complement the 5+5 active starters. Multiple unavailable players use emergency replacements. Drafting remains starter replacement, not contracts/trades.
+- Each offseason, young players gain 1–2 points subject to potential; veterans decline one point annually after 29, three after 32. Deterministic ID-based retirement ages vary 33–38. Career-ending injured players retire in the offseason. Retirees/released veterans can enter the Hall of Fame after at least 3 awards, 850 cumulative impact points, 75 passing TD, 40 INT or 300 flags. Archived box scores accumulate once per completed season, plus the current season for live records; records include playoffs. Legacy missing stats are not fabricated.
+- Health rolls only on eligible completed plays (0.003 per play for the entire field, not each player). Injury buckets: minor 45%, game 30%, 1–3 games 18%, 4–8 games 5%, season 1.9%, career 0.1%. Minor recovery ticks each completed play, multi-game recovery ticks once per team's completed match. Age 30+ lengthens recovery within the tier. Returning players have a −3 attribute adjustment for one game. Reserves automatically cover unavailable slots. CPU games record injuries for subsequent games; simulated opponent drives generate injury events as well. No graphic injuries.
+- Momentum uses individual box-score deltas: completion/flag 1, reception/8+ rushing yds/breakup 2, receiving/rushing TD or INT 4, passing TD bonus 2. Four points activate +8 (cap 99) for the next three completed plays; unsuccessful player events reset streak. Visible flame ring and notice; live players of both clubs, no permanent mutation.
+- Halftime Live after two completed paired possessions includes score, first-half standout and game stats, injuries, latest completed league scores (no fabricated simultaneous scores) and strategy changes.
+- Safety: dead ball due to flag, out or timeout at/behind own goal line while holding ball, excluding conversions. Two points to defense, next regulation possession at own 5. CPU runs can lose yardage into a safety.
+- OT: paired possessions in all modes if regulation tied, opponent's 25 (yard 35) with three downs/no punts and existing run-zone rules; OT2 requires a two-point try after TD; OT3+ alternating one-play 2-point tries from the opponent's ten (yard 50) until a winner. CPU-only overtime uses the same pattern. Extreme random tie fallback awards two, ensuring simulations terminate. This is an arcade adaptation of [NCAA overtime](https://www.ncaa.com/news/football/2025-01-01/how-college-football-overtime-works).
+- Rendering: steep yard-based diagonal projection, camera centers on the line of scrimmage/pre-snap formation, ball in flight/on offense and selected player on defense. View is about 20–25 yards; miniature strip indicates camera and ball; weather is applied within current viewport. Up/down along the field, left/right across; receiver/defender pointer coordinates use the camera world transform. Original sprites and artwork. 

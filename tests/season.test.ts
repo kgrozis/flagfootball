@@ -10,15 +10,15 @@ function seasonToPlayoffs(team='lake',score=28,opp=0){
   for(let i=0;i<10;i++)s=play(s,score,opp,random);
   return s;
 }
-describe('16-team league',()=>{
-  it('contains sixteen selectable fictional teams with valid distinct identities and ratings',()=>{
-    expect(TEAMS).toHaveLength(16);expect(new Set(TEAMS.map(t=>t.id)).size).toBe(16);expect(new Set(TEAMS.map(t=>t.abbr)).size).toBe(16);
+describe('24-team league',()=>{
+  it('contains twenty-four selectable fictional teams with valid distinct identities and ratings',()=>{
+    expect(TEAMS).toHaveLength(24);expect(new Set(TEAMS.map(t=>t.id)).size).toBe(24);expect(new Set(TEAMS.map(t=>t.abbr)).size).toBe(24);
     for(const t of TEAMS){expect(t.name.length).toBeGreaterThan(3);expect(Object.values(t.ratings).every(r=>r>=65&&r<=100)).toBe(true);}
     expect(matchupColors(getTeam('lake'),getTeam('tide')).away).not.toBe(getTeam('lake').color);
   });
-  it('assigns one reciprocal rival to every team, with eight distinct pairs',()=>{
-    expect(RIVALRY_PAIRS).toHaveLength(8);
-    expect(new Set(RIVALRY_PAIRS.flat()).size).toBe(16);
+  it('assigns one reciprocal rival to every team, with twelve distinct pairs',()=>{
+    expect(RIVALRY_PAIRS).toHaveLength(12);
+    expect(new Set(RIVALRY_PAIRS.flat()).size).toBe(24);
     for(const t of TEAMS){
       const rival=rivalId(t.id)!;
       expect(rival).not.toBe(t.id);expect(TEAMS.some(x=>x.id===rival)).toBe(true);
@@ -26,14 +26,14 @@ describe('16-team league',()=>{
       expect(isRivalry(t.id,rival)).toBe(true);
     }
   });
-  it('schedules 80 games, one per week, two rivalry games and eight distinct non-rival opponents',()=>{
+  it('schedules 120 games, one per week, two rivalry games and eight distinct non-rival opponents',()=>{
     for(const seed of [0,9,15,67,123,895]){
-      const schedule=createSeason('lake','pro',seeded(seed)).fixtures;expect(schedule).toHaveLength(80);
-      expect(new Set(schedule.map(f=>f.id)).size).toBe(80);
-      const pairs=new Set(schedule.map(f=>[f.home,f.away].sort().join('/')));expect(pairs.size).toBe(72);
+      const schedule=createSeason('lake','pro',seeded(seed)).fixtures;expect(schedule).toHaveLength(120);
+      expect(new Set(schedule.map(f=>f.id)).size).toBe(120);
+      const pairs=new Set(schedule.map(f=>[f.home,f.away].sort().join('/')));expect(pairs.size).toBe(108);
       for(let w=1;w<=SEASON_WEEKS;w++){
-        const games=schedule.filter(f=>f.week===w);expect(games).toHaveLength(8);expect(new Set(games.flatMap(g=>[g.home,g.away])).size).toBe(16);
-        expect(games.filter(f=>isRivalry(f.home,f.away))).toHaveLength(w===1||w===10?8:0);
+        const games=schedule.filter(f=>f.week===w);expect(games).toHaveLength(12);expect(new Set(games.flatMap(g=>[g.home,g.away])).size).toBe(24);
+        expect(games.filter(f=>isRivalry(f.home,f.away))).toHaveLength(w===1||w===10?12:0);
       }
       for(const t of TEAMS){
         const games=schedule.filter(f=>f.home===t.id||f.away===t.id);
@@ -43,20 +43,20 @@ describe('16-team league',()=>{
         expect(new Set(games.map(f=>f.home===t.id?f.away:f.home)).size).toBe(9);
       }
     }
-    expect(makeSchedule()).toHaveLength(80);
+    expect(makeSchedule()).toHaveLength(120);
   });
   it('loads an existing pre-rivalry schedule without rewriting it',()=>{
     const s=createSeason('lake','pro',seeded());
-    const wheel=TEAMS.map(t=>t.id),legacy=[];
+    const wheel=TEAMS.slice(0,16).map(t=>t.id),legacy=[];
     for(let w=1;w<=10;w++){
       for(let i=0;i<8;i++)legacy.push({id:'w'+w+'-'+i,week:w,home:wheel[i]!,away:wheel[15-i]!,score:null});
       wheel.splice(1,0,wheel.pop()!);
     }
     s.fixtures=legacy;expect(readSeason(JSON.stringify(s))!.fixtures).toEqual(legacy);
   });
-  it('records the player score in the correct home/away columns and simulates the other seven games',()=>{
+  it('records the player score in the correct home/away columns and simulates the other eleven games',()=>{
     const s=createSeason('foxes','rookie',seeded());const game=currentFixture(s)!;const next=play(s,18,7);
-    expect(next.week).toBe(2);expect(next.fixtures.filter(f=>f.score)).toHaveLength(8);
+    expect(next.week).toBe(2);expect(next.fixtures.filter(f=>f.score)).toHaveLength(12);
     const row=standings(next).find(r=>r.team===s.team)!;
     expect(row).toMatchObject({wins:1,losses:0,pf:18,pa:7});
     const saved=next.fixtures.find(f=>f.id===game.id)!;expect(saved.score).toEqual(game.home===s.team?{home:18,away:7}:{home:7,away:18});
@@ -76,28 +76,28 @@ describe('16-team league',()=>{
     expect(standings(next).find(r=>r.team==='lake')).toMatchObject({ties:1,wins:0,losses:0,pf:7,pa:7});
     expect(rosterSchedule(next)).toHaveLength(10);
   });
-  it('seeds exactly twelve playoff teams after 80 completed games, with four first-round byes',()=>{
+  it('seeds all 24 teams after 120 completed games, with eight first-round byes',()=>{
     const s=seasonToPlayoffs();expect(s.fixtures.every(f=>f.score)).toBe(true);
-    expect(s.seeds).toHaveLength(PLAYOFF_TEAMS);expect(s.round).toBe('Wild Card');expect(s.playoffs).toHaveLength(4);
-    expect(s.playoffs.map(f=>[playoffSeed(s,f.home),playoffSeed(s,f.away)])).toEqual([[5,12],[6,11],[7,10],[8,9]]);
-    expect(playoffSeed(s,'lake')).toBeLessThanOrEqual(4);expect(currentFixture(s)).toBeUndefined();expect(playerAlive(s)).toBe(true);
+    expect(s.seeds).toHaveLength(PLAYOFF_TEAMS);expect(s.round).toBe('Wild Card');expect(s.playoffs).toHaveLength(8);
+    expect(s.playoffs.map(f=>[playoffSeed(s,f.home),playoffSeed(s,f.away)])).toEqual([[9,24],[10,23],[11,22],[12,21],[13,20],[14,19],[15,18],[16,17]]);
+    expect(playoffSeed(s,'lake')).toBeLessThanOrEqual(8);expect(currentFixture(s)).toBeUndefined();expect(playerAlive(s)).toBe(true);
   });
-  it('reseeds quarterfinals, crowns a champion, and has exactly 11 decisive playoff games',()=>{
+  it('reseeds Round of 16, crowns a champion, and has exactly 23 decisive playoff games',()=>{
     let s=seasonToPlayoffs();s=simulateRound(s,seeded());
-    expect(s.round).toBe('Quarterfinal');const first=currentFixture(s)!;expect(playoffSeed(s,first.home)).toBe(1);
+    expect(s.round).toBe('Round of 16');const first=currentFixture(s)!;expect(playoffSeed(s,first.home)).toBe(1);
     const wildWinners=s.playoffs.filter(f=>f.round==='Wild Card').map(f=>f.score!.home>f.score!.away?f.home:f.away);
     expect(playoffSeed(s,first.away)).toBe(Math.max(...wildWinners.map(t=>playoffSeed(s,t))));
-    for(let i=0;i<3;i++)s=play(s,21,7,seeded(i+1));
+    for(let i=0;i<4;i++)s=play(s,21,7,seeded(i+1));
     expect(s.finished).toBe(true);expect(s.champion).toBe(s.team);
-    expect(s.playoffs).toHaveLength(11);expect(s.playoffs.every(f=>f.score&&f.score.home!==f.score.away)).toBe(true);
-    expect(ROUND_NAMES.map(r=>s.playoffs.filter(f=>f.round===r).length)).toEqual([4,4,2,1]);expect(s.stats.games).toBe(13);
+    expect(s.playoffs).toHaveLength(23);expect(s.playoffs.every(f=>f.score&&f.score.home!==f.score.away)).toBe(true);
+    expect(ROUND_NAMES.map(r=>s.playoffs.filter(f=>f.round===r).length)).toEqual([8,8,4,2,1]);expect(s.stats.games).toBe(14);
   });
-  it('assigns ten distinct bowl names to playoff slots without naming the final a bowl',()=>{
+  it('assigns twenty-two distinct bowl names to playoff slots without naming the final a bowl',()=>{
     let s=seasonToPlayoffs();s=simulateRound(s,seeded());
-    for(let i=0;i<3;i++)s=play(s,21,7,seeded(i+1));
+    for(let i=0;i<4;i++)s=play(s,21,7,seeded(i+1));
     const names=s.playoffs.map(f=>playoffGameName(f));
     expect(names).toEqual(ROUND_NAMES.flatMap(round=>PLAYOFF_GAME_NAMES[round]));
-    expect(new Set(names).size).toBe(11);
+    expect(new Set(names).size).toBe(23);
     expect(names.slice(0,-1).every(name=>name?.endsWith('Bowl'))).toBe(true);
     expect(names.at(-1)).toBe('Retro Flag Championship');
     expect(playoffGameName(s.fixtures[0]!)).toBeNull();
@@ -106,14 +106,14 @@ describe('16-team league',()=>{
   it('allows eliminated teams to simulate through the championship',()=>{
     const random=seeded(9);let s=createSeason('lake','legend',random);
     for(let i=0;i<10;i++)s=play(s,0,40,random);
-    expect(s.seeds.includes('lake')).toBe(false);expect(playerAlive(s)).toBe(false);
+    expect(s.seeds.includes('lake')).toBe(true);s=play(s,0,40,random);expect(playerAlive(s)).toBe(false);
     for(let i=0;i<4;i++)s=simulateRound(s,random);
-    expect(s.finished).toBe(true);expect(s.champion).not.toBe('lake');expect(s.stats.games).toBe(10);
+    expect(s.finished).toBe(true);expect(s.champion).not.toBe('lake');expect(s.stats.games).toBe(11);
   });
-  it('lets a wild-card entrant win four elimination games, including seed 12',()=>{
+  it('lets a wild-card entrant win five elimination games, including seed 24',()=>{
     // A constructed bracket checks the gameplay path independently of regular-season random draws.
-    let s=seasonToPlayoffs();const id=s.seeds[11]!;s={...s,team:id};expect(currentFixture(s)?.round).toBe('Wild Card');
-    for(let i=0;i<4;i++)s=play(s,14,7,seeded(i+11));
+    let s=seasonToPlayoffs();const id=s.seeds[23]!;s={...s,team:id};expect(currentFixture(s)?.round).toBe('Wild Card');
+    for(let i=0;i<5;i++)s=play(s,14,7,seeded(i+11));
     expect(s.finished).toBe(true);expect(s.champion).toBe(id);
   });
   it('simulated playoff matches always break ties, even with constant random input',()=>{
@@ -152,10 +152,10 @@ describe('difficulty settings and ratings',()=>{
     for(let i=0;i<40;i++){const score=simulateMatch('peaks','sharks',r);expect(score.home).toBeGreaterThanOrEqual(0);strong+=score.home;weak+=score.away;}
     expect(strong+weak).toBeGreaterThan(0);
   });
-  it('regular-season ties end normally, playoff ties extend with another paired possession',()=>{
-    const regular=new Simulation();regular.drive=MAX_DRIVES;regular.score=regular.opponentScore=21;regular.phase='opponent';regular.nextDrive();expect(regular.phase).toBe('finished');
+  it('regular-season and playoff ties extend with another paired possession',()=>{
+    const regular=new Simulation();regular.drive=MAX_DRIVES;regular.score=regular.opponentScore=21;regular.phase='opponent';regular.nextDrive();expect(regular.phase).toBe('ready');expect(regular.spot).toBe(35);
     const playoff=new Simulation(()=>.99,'play',{playoff:true});playoff.drive=MAX_DRIVES;playoff.score=playoff.opponentScore=21;playoff.phase='opponent';playoff.nextDrive();
-    expect(playoff.phase).toBe('ready');expect(playoff.overtime).toBe(true);expect(playoff.spot).toBe(FIELD.start);
+    expect(playoff.phase).toBe('ready');expect(playoff.overtime).toBe(true);expect(playoff.spot).toBe(35);
     playoff.score=27;playoff.phase='opponent';playoff.nextDrive();expect(playoff.phase).toBe('finished');
   });
 });

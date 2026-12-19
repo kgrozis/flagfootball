@@ -1,4 +1,4 @@
-import { standings, type Season, type Fixture } from './season';
+import { standings, leagueSize, playoffCount, byeCount, type Season, type Fixture } from './season';
 import { getTeam, isRivalry } from './teams';
 export interface WeeklyIssue{week:number;headline:string;lead:string;local:string;league:string;games:Fixture[]}
 const name=(id:string)=>getTeam(id).name;
@@ -10,7 +10,7 @@ function result(f:Fixture){
     name(home>away?f.home:f.away)+' defeat '+name(home>away?f.away:f.home)+' '+Math.max(home,away)+'–'+Math.min(home,away);
 }
 export function completedWeeks(s:Season):number[]{
-  return Array.from({length:10},(_,i)=>i+1).filter(w=>s.fixtures.filter(f=>f.week===w&&f.score).length===8);
+  return Array.from({length:10},(_,i)=>i+1).filter(w=>s.fixtures.filter(f=>f.week===w&&f.score).length===leagueSize(s)/2);
 }
 /** Archive issues use only facts known at the end of the selected regular-season week. */
 export function weeklyIssue(s:Season,week:number):WeeklyIssue|null{
@@ -32,5 +32,5 @@ export function weeklyIssue(s:Season,week:number):WeeklyIssue|null{
   const record=(r:typeof your)=>r.wins+'–'+r.losses+(r.ties?'–'+r.ties:'');
   return {week,headline,lead:result(feature)+'. '+(isRivalry(feature.home,feature.away)?'The rivals met in a featured matchup. ':'')+'Across the league, '+games.length+' games produced '+games.reduce((n,f)=>n+points(f),0)+' points.',
     local:result(local)+'. '+name(s.team)+' now sit at '+record(your)+' (seed '+your.seed+').',
-    league:name(leader.team)+' lead the standings at '+record(leader)+'. '+(week===10?'The top 12 qualify; the first four earn a bye. '+(your.seed<=12?name(s.team)+' qualify for the playoffs.':name(s.team)+' miss the playoffs.'):'The race for 12 playoff spots continues. '+(current.filter(r=>r.losses===0&&r.ties===0).length)+' undefeated teams remain.'),games};
+    league:name(leader.team)+' lead the standings at '+record(leader)+'. '+(week===10?'The top '+playoffCount(s)+' qualify; the first '+byeCount(s)+' earn a bye. '+(your.seed<=playoffCount(s)?name(s.team)+' qualify for the playoffs.':name(s.team)+' miss the playoffs.'):'The race for playoff seeding continues. '+(current.filter(r=>r.losses===0&&r.ties===0).length)+' undefeated teams remain.'),games};
 }

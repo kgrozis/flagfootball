@@ -28,7 +28,7 @@ test('select a run, control the runner, finish a play, and switch to a pass', as
   await expect(page.locator('#passing')).toBeHidden();
   await page.keyboard.press('1');
   await expect(page.locator('#passing-stat')).toHaveText('0 / 0');
-  await page.keyboard.down('w'); await expect(page.locator('#result')).toBeVisible({timeout:3000}); await page.keyboard.up('w');
+  await page.keyboard.down('a'); await expect(page.locator('#result')).toBeVisible({timeout:3000}); await page.keyboard.up('a');
   await page.locator('#result-next').click();
   await expect(page.locator('#down')).toHaveText(/^2ND/);
   await page.getByRole('button',{name:/Crossfire/}).click();
@@ -40,7 +40,7 @@ test('the first-half fourth down offers a punt and advances to a simulated drive
   await page.locator('#defense-mode').selectOption('simulate');
   for(let n=0;n<3;n++){
     await page.getByRole('button',{name:'Snap ball'}).click();
-    await page.keyboard.down('w'); await expect(page.locator('#result')).toBeVisible({timeout:5000}); await page.keyboard.up('w');
+    await page.keyboard.down('w');await page.waitForTimeout(550);await page.keyboard.up('w');await page.keyboard.down('a');await expect(page.locator('#result')).toBeVisible({timeout:5000});await page.keyboard.up('a');
     await page.locator('#result-next').click();
   }
   await expect(page.locator('#down')).toHaveText(/^4TH/);
@@ -70,7 +70,7 @@ test('play live defense, pick coverage, switch defenders, and finish a defensive
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   for(let n=0;n<3;n++){
     await page.getByRole('button',{name:'Snap ball'}).click();
-    await page.keyboard.down('w');await expect(page.locator('#result')).toBeVisible({timeout:5000});await page.keyboard.up('w');
+    await page.keyboard.down('w');await page.waitForTimeout(550);await page.keyboard.up('w');await page.keyboard.down('a');await expect(page.locator('#result')).toBeVisible({timeout:5000});await page.keyboard.up('a');
     await page.locator('#result-next').click();
   }
   await page.locator('#punt').click();
@@ -96,7 +96,7 @@ test('select an exhibition matchup and difficulty; render the chosen teams',asyn
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
-  await expect(page.locator('#team-select option')).toHaveCount(16);await expect(page.locator('#away-select option')).toHaveCount(16);
+  await expect(page.locator('#team-select option')).toHaveCount(24);await expect(page.locator('#away-select option')).toHaveCount(24);
   await expect(page.locator('#difficulty-select option')).toHaveCount(4);
   await page.locator('#team-select').selectOption('grizzlies');
   await page.locator('#away-select').selectOption('twisters');
@@ -107,7 +107,7 @@ test('select an exhibition matchup and difficulty; render the chosen teams',asyn
   await expect(page.locator('#away-name')).toHaveText('IOWA TWISTERS');
   await expect(page.locator('#game-difficulty')).toHaveText('LEGEND');
   await expect(page.locator('#game-date')).not.toBeEmpty();await expect(page.locator('#game-weather')).toHaveText(/CLEAR|OVERCAST|WINDY|RAIN|SNOW/);
-  await expect(page.locator('#home-roster .roster-player')).toHaveCount(10);
+  await expect(page.locator('#home-roster .roster-player')).toHaveCount(12);
   await page.getByRole('button',{name:/Air Attack/}).click();
   await expect(page.getByRole('button',{name:/Air Attack/})).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:'Start game',exact:true}).click();
@@ -118,7 +118,7 @@ test('select an exhibition matchup and difficulty; render the chosen teams',asyn
   expect(errors).toEqual([]);
 });
 
-test('create a season, show 16 teams and 10 games, and resume the saved season after reload',async({page})=>{
+test('create a season, show 24 teams and 10 games, and resume the saved season after reload',async({page})=>{
   await page.goto('/');
   await page.getByRole('button',{name:'Season',exact:true}).click();
   await expect(page.locator('#setup-title')).toHaveText('Start your season');
@@ -126,7 +126,7 @@ test('create a season, show 16 teams and 10 games, and resume the saved season a
   await page.locator('#difficulty-select').selectOption('rookie');
   await page.getByRole('button',{name:'Start season'}).click();
   await expect(page.locator('#season-title')).toHaveText('Miami Sharks season');
-  await expect(page.locator('#standings-body tr')).toHaveCount(16);
+  await expect(page.locator('#standings-body tr')).toHaveCount(24);
   await expect(page.locator('#season-schedule .schedule-row')).toHaveCount(10);
   await expect(page.locator('#season-schedule .rivalry-game')).toHaveCount(2);
   await expect(page.locator('#season-schedule .schedule-row').first()).toContainText('Orlando Comets');
@@ -148,7 +148,7 @@ test('season dashboard fits a narrow viewport',async({page})=>{
   await page.setViewportSize({width:390,height:844});await page.goto('/');
   await page.getByRole('button',{name:'Season',exact:true}).click();
   await page.getByRole('button',{name:'Start season'}).click();
-  await expect(page.locator('#standings-body tr')).toHaveCount(16);
+  await expect(page.locator('#standings-body tr')).toHaveCount(24);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.getByRole('button',{name:'Play next game'})).toBeVisible();
 });
@@ -166,13 +166,13 @@ test('finish a season match through gameplay, save its result, and advance the w
   for(let i=0;i<60;i++){
     const phase=await page.locator('#phase').textContent();
     if(phase==='FINAL')break;
-    if(phase==='COACHING'){await expect(page.locator('#panel-label')).toHaveText('HALFTIME');await page.getByRole('button',{name:/Contain/}).click();await page.locator('#action').click();continue;}
+    if(phase==='COACHING'){await expect(page.locator('#panel-label')).toHaveText('HALFTIME');await expect(page.locator('#halftime-show')).toBeVisible();await expect(page.locator('#halftime-score')).not.toBeEmpty();await page.getByRole('button',{name:/Contain/}).click();await page.locator('#action').click();continue;}
     if(phase==='OPPONENT DRIVE'){await page.locator('#action').click();continue;}
     if(phase==='PLAY COMPLETE'){await page.locator('#result-next').click();continue;}
     if(phase==='PRE-SNAP'){
       const optionalPunt=await page.locator('#punt').isVisible(),mandatoryPunt=(await page.locator('#action').textContent())?.includes('Punt ball');
       if(optionalPunt||mandatoryPunt){await page.locator(optionalPunt?'#punt':'#action').click();await page.clock.runFor(2000);}
-      else{await page.locator('#action').click();await page.keyboard.down('w');await page.clock.runFor(2600);await page.keyboard.up('w');}
+      else{await page.locator('#action').click();await page.keyboard.down('w');await page.clock.runFor(550);await page.keyboard.up('w');await page.keyboard.down('a');await page.clock.runFor(2600);await page.keyboard.up('a');}
     }else await page.clock.runFor(1000);
   }
   await expect(page.locator('#phase')).toHaveText('FINAL');
@@ -180,9 +180,9 @@ test('finish a season match through gameplay, save its result, and advance the w
   await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 10');
   await expect(page.locator('.schedule-row').first().locator('.schedule-score')).toHaveText(/^[WLT] [0-9]+–[0-9]+$/);
   const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('retro-flag-season-v1')!));
-  await expect(page.locator('#weekly-news')).toBeVisible();await expect(page.locator('#news-headline')).not.toBeEmpty();await expect(page.locator('.news-score')).toHaveCount(8);
+  await expect(page.locator('#weekly-news')).toBeVisible();await expect(page.locator('#news-headline')).not.toBeEmpty();await expect(page.locator('.news-score')).toHaveCount(12);
   await expect(page.locator('#award-title')).toHaveText('Week 1 award favorites');await expect(page.locator('.award-card')).toHaveCount(10);await expect(page.locator('.leader-card')).toHaveCount(8);await expect(page.locator('#news-awards')).toContainText('Award watch');
-  expect(save.stats.games).toBe(1);expect(save.fixtures.filter((f:{score:unknown})=>f.score)).toHaveLength(8);
+  expect(save.stats.games).toBe(1);expect(save.fixtures.filter((f:{score:unknown})=>f.score)).toHaveLength(12);
   await page.reload();await page.getByRole('button',{name:'Season',exact:true}).click();
   await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 10');
 });
@@ -250,8 +250,22 @@ test('high-resolution canvas still supports clicking receivers',async({page})=>{
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.getByRole('button',{name:'Snap ball'}).click();
   const box=await page.locator('canvas').boundingBox();
-  // Receiver 1 begins at x=4.4,y=4; lead slightly along the route to account for frame time.
-  await page.mouse.click(box!.x+(76+(5.2+7)*11+4*5.4)/1100*box!.width,
-    box!.y+(294-(5.2+7)*2.55+4*8.3-15)/570*box!.height);
+  // Map receiver 1 through the tracking camera's actual world center.
+  const camera=await page.locator('#game').evaluate(e=>({x:Number((e as HTMLElement).dataset.cameraX),y:Number((e as HTMLElement).dataset.cameraY)}));
+  const px=550+(5.2-30)*7+(4-14)*24,py=1000-(5.2+7)*23+(4-14)*3.8;
+  await page.mouse.click(box!.x+(px-camera.x+550)/1100*box!.width,
+    box!.y+(py-23-camera.y+285)/570*box!.height);
   await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
+});
+
+
+test('scrolling camera follows a runner and keeps the field mini-map visible',async({page})=>{
+  await page.goto('/');await page.getByRole('button',{name:'Start game',exact:true}).click();
+  await expect(page.locator('#mini-field')).toBeVisible();
+  await page.getByRole('button',{name:/Inside Handoff/}).click();
+  await page.getByRole('button',{name:'Snap ball'}).click();
+  const start=Number(await page.locator('#game').getAttribute('data-camera-y'));
+  await page.keyboard.down('w');await page.keyboard.press('Shift');await page.waitForTimeout(1600);await page.keyboard.up('w');
+  const end=Number(await page.locator('#game').getAttribute('data-camera-y'));
+  expect(Math.abs(end-start)).toBeGreaterThan(50);
 });

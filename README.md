@@ -1,8 +1,8 @@
 # Retro Flag 🏈
 
-**v0.6.0 — Dynasty & Stadiums**
+**v0.7.0 — Legacy Edition**
 
-An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 16 original teams, a full league season, and four difficulty levels. Built as a father-son project.
+An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 24 original teams, a full league season, and four difficulty levels. Built as a father-son project.
 
 ## Play locally
 
@@ -11,8 +11,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# To play the v0.6 feature branch before it merges:
-git switch --track origin/feature/retro-flag-v0.6
+# To play the v0.7 feature branch before it merges:
+git switch --track origin/feature/retro-flag-v0.7
 npm ci
 npm run dev
 ```
@@ -21,7 +21,7 @@ Open the URL printed by Vite (usually http://localhost:5173). Leave the server r
 
 ## Exhibition, difficulty and teams
 
-The game opens in a familiar Lake City vs. Red Hawks exhibition on Pro. Select **Exhibition** in the header to choose either side from all 16 fictional teams and pick a difficulty. Teams have unique colors, passing, rushing, speed, coverage, and flag-pull ratings. An alternate jersey helps distinguish similar-colored opponents.
+The game opens in a familiar Lake City vs. Red Hawks exhibition on Pro. Select **Exhibition** in the header to choose either side from all 24 fictional teams and pick a difficulty. Teams have unique colors, passing, rushing, speed, coverage, and flag-pull ratings. An alternate jersey helps distinguish similar-colored opponents.
 
 | Difficulty | What changes |
 | --- | --- |
@@ -44,19 +44,34 @@ Ratings and difficulty affect live play and simulated opponent possessions. Chan
 | Atlanta Knights | Nashville Foxes |
 | Texas Outlaws | Bay City Tide |
 | Boston Guardians | Minneapolis Voyagers |
+| New York Monarchs | Pittsburgh Forge |
+| San Diego Gliders | Las Vegas Orbiters |
+| Virginia Captains | Carolina Stallions |
+| Wisconsin Frost | St. Louis Beacons |
 
 Each pairing is reciprocal. Rival games count as ordinary regular-season games (no extra scoring or boosts), with a rivalry rematch possible in the playoffs.
 
 ## Season mode
 
 1. Click **Season**, select your team and difficulty, then **Start season**. Difficulty is fixed for that season.
-2. Play ten regular-season games: your permanent rival in Weeks 1 and 10, plus eight distinct non-rival opponents. The two rivalry games reverse designated home and away, and are highlighted on your schedule. Existing saved seasons retain their original schedules; start a new one to use this format. Every week has eight games, and the other seven are simulated automatically when your result is recorded.
-3. Follow the standings, schedule, cumulative statistics and scores. Regular-season games may tie. Teams are ranked by wins plus half a win per tie, then point differential, points scored and stable team ID.
-4. The top twelve teams qualify for the playoffs. Seeds 1–4 get a **first-round bye**. Wild Card: #5 vs. #12, #6 vs. #11, #7 vs. #10, #8 vs. #9. Surviving teams are reseeded each round (highest vs lowest remaining seed). Four quarterfinals, two semifinals and a championship follow. Each pre-championship game has a unique fictional bowl name, shown in the bracket and match header; the final remains the Retro Flag Championship.
-5. A tied playoff game continues with extra pairs of possessions, each team starting at its own five, until there is a winner. CPU-only ties use a simulated conversion shootout. If you fail to qualify or are eliminated, you can still simulate through the championship.
+2. Play ten regular-season games: your permanent rival in Weeks 1 and 10, plus eight distinct non-rival opponents. The two rivalry games reverse designated home and away, and are highlighted on your schedule. Existing saved seasons retain their original schedules; start a new one to use this format. Every new 24-team season has twelve games per week, and the other eleven are simulated automatically when your result is recorded.
+3. Follow the standings, schedule, cumulative statistics and scores. All new games resolve ties with overtime. Teams are ranked by wins plus half a win per tie, then point differential, points scored and stable team ID.
+4. All 24 teams qualify. Seeds 1–8 have a first-round bye. Seeds 9–24 play eight Wild Card bowls; the winners join the top eight for the Round of 16. Eight Round of 16 bowls, four quarterfinals, two semifinals, and the Retro Flag Championship follow. Highest remaining seed plays lowest each round.
+5. Exhibition, regular-season and playoff ties enter paired overtime. In OT1 and OT2 each offense starts at the opponent's 25; three downs, no punts, and the normal pass-only zones apply. OT2 requires a two-point try after a TD. OT3 onward uses one two-point attempt each from the opponent's ten until one team wins. CPU games use the same phases (bounded two-point fallback for extreme RNG). Eliminated teams can simulate the remaining rounds.
 6. Completed games and the league schedule are saved automatically in your browser. Click Season after returning to the game to resume. Unfinished games restart at their opening snap; saves are not synced across browsers/computers. New Season replaces the current season after confirmation.
 
-## New in v0.6
+## New in v0.7 — Legacy Edition
+
+- **Scrolling camera:** a steep diagonal projection shows roughly 20–25 yards, tracks the ball or selected defender, and includes a field-position mini-map. Up/W advances toward the top, Down/S toward the bottom, A/D or left/right move across the field; on defense the attacking direction reverses. Pass by clicking or pressing receiver numbers. Player sprites, original venue art and local weather remain.
+- **24 clubs:** eight additional stadiums, playbooks, uniforms, 10 starters and two reserves per team. Ten regular games, reciprocal rivalries, 23 playoff games and 22 distinctive bowl titles. New five-round classes contain 280 prospects and 120 picks. Older 16-team seasons finish with their original 12-team bracket; the next offseason expands (an existing in-progress legacy draft finishes in its original format).
+- **Halftime Live:** first-half score, standout, offensive/defensive stats, injury news, latest completed league scores, and revised coaching strategies.
+- **On fire:** exceptional plays accumulate momentum (four completions, two catches, touchdown, interception, etc.). A hot athlete receives +8 to attributes (max 99) for the next three plays. Both sides can heat up; displayed flame ring and play notice. Does not permanently change base ratings.
+- **Injuries:** one 0.3% chance per completed eligible play (not per frame or player). Severity distribution: 45% minor (1–3 plays), 30% game-only, 18% 1–3 games, 5% 4–8 games, 1.9% season-ending, 0.1% career-ending. Older players can take longer within the same duration band. Recovering multi-game players have a one-game −3 rating adjustment. One offensive and one defensive reserve substitute automatically; if unavailable, a replacement-level emergency player fills the slot. CPU fixtures generate injury reports and adjust subsequent lineups. Injury and roster states save with completed games.
+- **Legacy:** career, single-game, and full-season (including playoffs) statistical records; all-time franchise wins, losses, titles and streaks; aging at each offseason, improvement through 29 limited by potential, decline at 30+, retirement at a staggered 33–38 or after career-ending injury. Hall of Fame uses tracked career performance and awards for retired/released players. Replacements keep rosters playable and the draft continues to replace starters. No contract/trade/financial systems yet.
+- **Safety:** flag pull, out of bounds or play timeout while holding the ball at or behind one's own goal line awards two to the defense; scoring team starts on its own five in regulation. Overtime preserves paired opportunities. Failed passes/tries are not safeties.
+- **Compatibility:** pre-v0.7 scores and tracked stats remain; untracked past seasons and v0.5 box scores are not invented. Older completed franchise histories lack detailed historical box scores. The new all-time archive begins with available games.
+
+## v0.6 features (historical)
 
 - **Player stats and awards:** real pass attempts/completions, passing/rushing/receiving yards and touchdowns, catches, flags, breakups and interceptions from live plays and rules-aware CPU possession logs. Conversion attempts do not count toward individual regular-play stats. The Gazette now highlights weekly offensive/defensive standouts and award favorites. The season dashboard shows cumulative statistical leaders and the top three candidates for MVP, offensive/defensive player, QB, receiver, runner and rookie awards. Coach, best offense and best defense use team standings/scoring; championship MVP is chosen from the winning team's final-game box score. Regular-season awards are final after Week 10. Historical weeks never include later results. Ratings/award points are custom arcade formulas, not NFL voting.
 - **Five-round draft:** an optional inaugural preseason draft before Week 1, and an offseason draft after the championship. The 16 teams draft 80 distinct players from a shared pool of 168 fictional prospects. Pick one player per round; CPU teams choose based on positional rating improvement. Offseason order is reverse regular-season standings. A rookie replaces the lowest-rated undrafted veteran at the same position, inherits the jersey number, and becomes an actual starter with individual ratings. Draft progress autosaves. Once all rounds are complete, begin the next season with your updated roster, advancing the calendar year and archiving the previous champion/record/awards. No trades, contracts, reserve players or player aging yet.
@@ -71,7 +86,7 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 - The **Flag Football Gazette** reports on completed weeks, including all eight scores, headlines, your team's result, and standings. Select an older issue to read the archive; it is derived from the saved game results.
 - The fictional league begins on September 5, 2027; games are a week apart (including playoffs). Exhibitions show the local date. Weather is simulated (clear, overcast, wind, rain, snow), stable per scheduled fixture; rain and snow affect traction and catching, wind affects throws. No live weather service.
 - Declared punts immediately end the drive; after the recap, the receiving team starts on its own five. No kick or return.
-- Rare penalties on both teams with visible yellow-flag feedback. Based on [NFL FLAG official playing rules, section XVII](https://nflflag.com/coaches/flag-football-rules): false start, illegal motion, offside, illegal rush, illegal flag pull, offensive/defensive pass interference and flag guarding. About 1.5% per snap and up to 0.8% at eligible pass/flag events. Offensive fouls consume a down; defensive fouls grant a first down (replay a conversion); spot fouls and half-distance enforcement where applicable. The arcade automatically accepts calls, uses whole-yard spots, and omits safety/disqualification/decline rules.
+- Rare penalties on both teams with visible yellow-flag feedback. Based on [NFL FLAG official playing rules, section XVII](https://nflflag.com/coaches/flag-football-rules): false start, illegal motion, offside, illegal rush, illegal flag pull, offensive/defensive pass interference and flag guarding. About 1.5% per snap and up to 0.8% at eligible pass/flag events. Offensive fouls consume a down; defensive fouls grant a first down (replay a conversion); spot fouls and half-distance enforcement where applicable. The arcade automatically accepts calls, uses whole-yard spots, and omits disqualification/decline rules (safeties added in v0.7).
 
 ## Offense
 
@@ -144,7 +159,7 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 | `e2e/` | Browser tests |
 | `docs/GAME_DESIGN.md` | Design and playtesting roadmap |
 
-## v0.6 scope
+## Earlier v0.6 scope (historical)
 
 Simplified arcade rules on a 60-yard field. Punts are declared, not kicked; interceptions end the possession without a return. Coverage and CPU play-calling are tunable arcade mechanics, not real-world statistics. One saved franchise per browser; no in-progress match saves, individual career totals, player aging or skill progression, multiplayer, franchise management, controller mapping, real player/team licensing, sound or cloud sync yet. Difficulty and team ratings are first-pass arcade tuning parameters, not final competitive balance. All graphics are drawn procedurally; all teams and plays are original.
 

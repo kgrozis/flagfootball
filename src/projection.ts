@@ -1,7 +1,10 @@
 import type { Point } from './simulation';
-// The x-axis points up-right and the width axis down-right; players stay upright.
-export function project(p: Point): Point { return { x: 76 + (p.x + 7) * 11 + p.y * 5.4, y: 294 - (p.x + 7) * 2.55 + p.y * 8.3 }; }
-export function unprojectVector(p: Point): Point {
-  const det = 11 * 8.3 + 2.55 * 5.4;
-  return { x: (8.3 * p.x - 5.4 * p.y) / det, y: (2.55 * p.x + 11 * p.y) / det };
+// A steeper original diagonal: offense advances toward the top, defense toward the bottom.
+// Yard coordinates remain authoritative; the camera moves independently.
+export function project(p:Point):Point{return {x:550+(p.x-30)*7+(p.y-14)*24,y:1000-(p.x+7)*23+(p.y-14)*3.8};}
+export function unprojectVector(p:Point):Point{
+  const det=7*3.8+23*24;
+  return {x:(3.8*p.x-24*p.y)/det,y:(23*p.x+7*p.y)/det};
 }
+/** 570 logical pixels / 23 pixels per yard: about 25 yards, including sideline shear. */
+export function cameraCenter(spot:number):Point{return project({x:Math.min(64,Math.max(-4,spot)),y:14});}

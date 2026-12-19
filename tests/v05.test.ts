@@ -7,18 +7,18 @@ import { createSeason,currentFixture,recordGame } from '../src/season';
 import { completedWeeks,weeklyIssue } from '../src/news';
 
 describe('v0.5 team identity',()=>{
-  it('gives all sixteen teams ten unique, stable, rated athletes',()=>{
+  it('gives all twenty-four teams ten unique, stable, rated athletes',()=>{
     const athletes=TEAMS.flatMap(t=>[...rosterFor(t.id).offense,...rosterFor(t.id).defense]);
-    expect(athletes).toHaveLength(160);expect(new Set(athletes.map(a=>a.id)).size).toBe(160);
-    expect(new Set(athletes.map(a=>a.name)).size).toBe(160);
+    expect(athletes).toHaveLength(240);expect(new Set(athletes.map(a=>a.id)).size).toBe(240);
+    expect(new Set(athletes.map(a=>a.name)).size).toBe(240);
     for(const t of TEAMS){const r=rosterFor(t.id);expect(r.offense[0]!.position).toBe('QB');expect(new Set([...r.offense,...r.defense].map(a=>a.number)).size).toBe(10);}
     const g=new Simulation(()=>.99,'play',{home:'grizzlies',away:'twisters'});expect(g.offense[0]!.athlete).toBe(rosterFor('grizzlies').offense[0]);expect(g.defense[0]!.athlete).toBe(rosterFor('twisters').defense[0]);
     g.down=4;g.punt();g.nextPlay();expect(g.offense[0]!.athlete).toBe(rosterFor('twisters').offense[0]);expect(g.defense[0]!.athlete).toBe(rosterFor('grizzlies').defense[0]);
   });
   it('uses original team-specific offensive routes and defensive formations',()=>{
     const books=TEAMS.map(t=>playbookFor(t.id));
-    expect(new Set(books.map(b=>JSON.stringify(b.offense.map(p=>p.routes)))).size).toBe(16);
-    expect(new Set(books.map(b=>JSON.stringify(b.defense.map(p=>[p.offsets,p.lanes])))).size).toBe(16);
+    expect(new Set(books.map(b=>JSON.stringify(b.offense.map(p=>p.routes)))).size).toBe(24);
+    expect(new Set(books.map(b=>JSON.stringify(b.defense.map(p=>[p.offsets,p.lanes])))).size).toBe(24);
     for(const b of books){expect(b.offense.map(p=>p.kind)).toEqual(['pass','pass','pass','run','run','run']);expect(b.defense).toHaveLength(3);}
     const g=new Simulation(()=>.99,'play',{home:'grizzlies',away:'twisters'});
     expect(g.play.name).toBe('Bear Claw');g.spot=26;g.lineUp();expect(g.selectPlay(3)).toBe(false);
@@ -39,7 +39,7 @@ describe('v0.5 team identity',()=>{
     expect(weeklyIssue(s,1)).toBeNull();
     const stats={touchdowns:2,completions:3,attempts:4,rushingYards:25,flags:4,interceptions:0,conversions:2};
     s=recordGame(s,currentFixture(s)!.id,14,7,stats,()=>.95);
-    const issue=weeklyIssue(s,1)!;expect(issue.games).toHaveLength(8);expect(issue.local).toContain('14–7');expect(completedWeeks(s)).toEqual([1]);
+    const issue=weeklyIssue(s,1)!;expect(issue.games).toHaveLength(12);expect(issue.local).toContain('14–7');expect(completedWeeks(s)).toEqual([1]);
     s=recordGame(s,currentFixture(s)!.id,0,20,stats,()=>.95);
     expect(weeklyIssue(s,1)).toEqual(issue);expect(completedWeeks(s)).toEqual([1,2]);expect(weeklyIssue(s,2)!.local).toContain('20–0');
   });

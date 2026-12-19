@@ -3,14 +3,14 @@ import { TEAMS, getTeam, type Team } from './teams';
 export type Position='QB'|'WR'|'RB'|'FLEX'|'RUSH'|'CB'|'S';
 export interface Athlete {
   id:string; name:string; number:number; position:Position;
-  rookieYear?:number;
+  rookieYear?:number; age?:number; potential?:number;
   speed:number; passing:number; rushing:number; catching:number; coverage:number; flags:number;
 }
-export interface Roster { offense:readonly Athlete[]; defense:readonly Athlete[] }
+export interface Roster { offense:readonly Athlete[]; defense:readonly Athlete[]; reserves?:readonly Athlete[] }
 const first=['Jalen','Miles','Theo','Dante','Eli','Cameron','Nico','Malik','Cole','Jasper','Adrian','Kai','Rowan','Drew','Rafael','Quinn','Isaiah','Rory','Mason','Devin'];
 const last=['Hartwell','Crosby','Vega','Hollis','Bennett','Kessler','Rivers','Maddox','Finch','Mercer','Calder','Westbrook','Brooks','Locke','Solis','Vale','Prescott','Reed','Wilder','Monroe'];
-const positions:Position[]=['QB','WR','RB','FLEX','WR','RUSH','CB','CB','S','S'];
-const numbers=[7,11,22,18,84,9,24,27,31,42];
+const positions:Position[]=['QB','WR','RB','FLEX','WR','RUSH','CB','CB','S','S','FLEX','CB'];
+const numbers=[7,11,22,18,84,9,24,27,31,42,89,45];
 const clamp=(v:number)=>Math.max(55,Math.min(99,v));
 const rosters=new Map<string,Roster>(TEAMS.map((team,t)=>{
   const r=team.ratings;
@@ -18,17 +18,24 @@ const rosters=new Map<string,Roster>(TEAMS.map((team,t)=>{
     const variation=(salt:number)=>((t*11+i*7+salt*3)%9)-4;
     const rating=(base:number,salt:number,modifier=0)=>clamp(base+variation(salt)+modifier);
     return {id:team.id+'-'+i,name:first[(t*10+i)%first.length]+' '+last[(Math.floor((t*10+i)/first.length)*3+i*7)%last.length],
-      number:numbers[i]!,position,speed:rating(r.speed,0,position==='WR'||position==='CB'?3:position==='QB'?-3:0),
+      number:numbers[i]!,position,age:21+(t*7+i*3)%12,potential:75+(t*13+i*7)%24,speed:rating(r.speed,0,position==='WR'||position==='CB'?3:position==='QB'?-3:0),
       passing:rating(r.passing,1,position==='QB'?0:-20),rushing:rating(r.rushing,2,position==='RB'?4:position==='FLEX'?1:-5),
       catching:rating(r.passing,3,position==='WR'?4:position==='QB'?-15:0),
       coverage:rating(r.coverage,4,position==='CB'||position==='S'?3:position==='RUSH'?-5:0),
       flags:rating(r.flags,5,position==='RUSH'?4:0)};
   });
   // Preserve the neutral Lake City / Red Hawks baseline while still distinguishing athletes.
-  return [team.id,{offense:players.slice(0,5),defense:players.slice(5)}];
+  return [team.id,{offense:players.slice(0,5),defense:players.slice(5,10),reserves:players.slice(10)}];
 }));
 export type RosterBook=Record<string,Roster>;
 export function rosterFor(teamId:string,book?:RosterBook):Roster{return book?.[teamId]??rosters.get(getTeam(teamId).id)!;}
+export function normalizeRosters(book?:RosterBook):RosterBook{
+  return Object.fromEntries(TEAMS.map(t=>{
+    const base=rosters.get(t.id)!,old=book?.[t.id]??base;
+    const enrich=(a:Athlete,i:number)=>({...a,age:a.age??(a.rookieYear?22:base.offense.concat(base.defense)[i]?.age??25),potential:a.potential??Math.max(80,overall(a))});
+    return [t.id,{offense:old.offense.map(enrich),defense:old.defense.map((a,i)=>enrich(a,i+5)),reserves:(old.reserves??base.reserves??[]).map((a,i)=>enrich(a,i+10))}];
+  }));
+}
 export function initialRosters():RosterBook{return Object.fromEntries(TEAMS.map(t=>[t.id,JSON.parse(JSON.stringify(rosterFor(t.id)))]));}
 export function overall(a:Athlete){
   const values=a.position==='QB'?[a.passing,a.speed]:a.position==='RB'||a.position==='FLEX'?[a.rushing,a.speed,a.catching]:a.position==='WR'?[a.catching,a.speed]:[a.coverage,a.flags,a.speed];
