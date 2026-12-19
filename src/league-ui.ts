@@ -1,3 +1,6 @@
+import { WEATHER, fixtureWeather, leagueDate, formatGameDate } from './match-day';
+import { completedWeeks, weeklyIssue } from './news';
+import { renderRoster } from './roster-ui';
 import { TEAMS, DIFFICULTIES, getTeam, difficultyFor, rivalId, isRivalry, type DifficultyId, type Team } from './teams';
 import { createSeason, currentFixture, nextOpponent, standings, recordGame, simulateRound, rosterSchedule, playoffSeed, playerAlive, readSeason, SEASON_KEY, ROUND_NAMES, PLAYOFF_GAME_NAMES, playoffGameName, type Season, type Fixture } from './season';
 import type { MatchSettings, Simulation } from './simulation';
@@ -20,7 +23,8 @@ function ratingsCard(t:Team,el:HTMLElement){
     const bar=element('span','rating-track');const fill=element('i');fill.style.width=t.ratings[k]+'%';bar.append(fill);
     const row=element('div','rating-row');row.append(element('span','',caption),bar,element('b','',String(t.ratings[k])));list.append(row);
   }
-  el.replaceChildren(head,list);el.style.setProperty('--team',t.color);
+  const details=element('details','roster-details');details.append(element('summary','','View player roster'));const roster=element('div','roster-grid');renderRoster(roster,t.id);details.append(roster);
+  el.replaceChildren(head,list,details);el.style.setProperty('--team',t.color);
 }
 export class LeagueUI {
   screen:'game'|'setup'|'season'='game';
@@ -31,6 +35,7 @@ export class LeagueUI {
   private previousScreen:'game'|'season'='game';
   private saveMessage='';
   private recorded=false;
+  private latestNewsWeek=0;
   private exhibition:MatchSettings={home:'lake',away:'hawks',difficulty:'pro',playoff:false};
   constructor(private readonly startMatch:(settings:MatchSettings)=>void,private readonly canLeave:()=>boolean,private readonly onShowGame:()=>void){
     try{const raw=localStorage.getItem(SEASON_KEY);this.season=readSeason(raw);this.saveMessage=raw&&!this.season?'Saved season could not be loaded. Start a new season.':'Season progress saves automatically in this browser.';}
@@ -46,6 +51,7 @@ export class LeagueUI {
     select('team-select').addEventListener('change',()=>{this.refreshSetup(true);});
     select('away-select').addEventListener('change',()=>this.refreshSetup());
     select('difficulty-select').addEventListener('change',()=>this.refreshSetup());
+    select('news-week').addEventListener('change',()=>this.renderNews());
     this.updateNav();
   }
   get inGame(){return this.screen==='game';}
@@ -92,7 +98,7 @@ export class LeagueUI {
   private startFromSetup(){
     const team=select('team-select').value,difficulty=select('difficulty-select').value as DifficultyId;
     if(this.setupMode==='season'){
-      this.season=createSeason(team,difficulty);this.activeFixtureId=null;this.activeRound=null;this.recorded=false;this.save();this.show('season');
+      this.season=createSeason(team,difficulty);this.latestNewsWeek=0;this.activeFixtureId=null;this.activeRound=null;this.recorded=false;this.save();this.show('season');
     }else{
       this.exhibition={home:team,away:select('away-select').value,difficulty,playoff:false};this.activeFixtureId=null;this.activeRound=null;this.recorded=false;
       this.startMatch(this.exhibition);this.show('game');
@@ -108,7 +114,7 @@ export class LeagueUI {
     const match=currentFixture(this.season);
     if(!match){this.season=simulateRound(this.season);this.save();this.renderSeason();return;}
     this.activeFixtureId=match.id;this.activeRound=match.round?(match.round==='Championship'?playoffGameName(match):match.round+' · '+playoffGameName(match)):'WEEK '+match.week+(isRivalry(match.home,match.away)?' · RIVALRY':'');this.recorded=false;
-    const settings:MatchSettings={home:this.season.team,away:other(match,this.season.team).id,difficulty:this.season.difficulty,playoff:!!match.round};
+    const settings:MatchSettings={home:this.season.team,away:other(match,this.season.team).id,difficulty:this.season.difficulty,playoff:!!match.round,date:leagueDate(match.week),weather:fixtureWeather(match.id,match.week)};
     this.startMatch(settings);this.show('game');
   }
   /** Called once when the live game reaches its final score, before the player can leave. */
@@ -122,9 +128,22 @@ export class LeagueUI {
     this.season=updated;this.recorded=true;this.save();
   }
   returnToSeason(){this.show('season');}
+  private renderNews(){
+    if(!this.season)return;
+    const issue=weeklyIssue(this.season,Number(select('news-week').value));
+    byId('weekly-news').hidden=!issue;if(!issue)return;
+    label('news-date',formatGameDate(leagueDate(issue.week)));label('news-headline',issue.headline);label('news-lead',issue.lead);label('news-local',issue.local);label('news-league',issue.league);
+    const scores=byId('news-scores');scores.replaceChildren();
+    for(const f of issue.games){scores.append(element('div','news-score',getTeam(f.home).abbr+' '+f.score!.home+' – '+f.score!.away+' '+getTeam(f.away).abbr));}
+  }
   private renderSeason(){
     if(!this.season){this.openSetup('season',true);return;}
     const s=this.season,team=getTeam(s.team),rows=standings(s),your=rows.find(r=>r.team===s.team)!;
+    renderRoster(byId('season-roster'),team.id);
+    const weeks=completedWeeks(s),latest=weeks.at(-1)??0,archive=select('news-week'),old=Number(archive.value);
+    archive.replaceChildren(...weeks.map(w=>new Option('Week '+w,String(w))));
+    archive.value=String(latest!==this.latestNewsWeek||!weeks.includes(old)?latest:old);
+    this.latestNewsWeek=latest;this.renderNews();
     label('season-title',team.name+' season');label('season-subtitle',difficultyFor(s.difficulty).label+' · '+your.wins+'–'+your.losses+(your.ties?'–'+your.ties:'')+' · Seed '+your.seed);
     const next=currentFixture(s),stage=s.round??'Week '+s.week+' / 10';
     label('season-stage',s.finished?'SEASON COMPLETE':stage.toUpperCase());
@@ -133,7 +152,7 @@ export class LeagueUI {
     else if(next){
       const opp=getTeam(nextOpponent(s)!);
       label('season-matchup',(next.round?'#'+playoffSeed(s,s.team)+' ':'')+team.name+' vs. '+(next.round?'#'+playoffSeed(s,opp.id)+' ':'')+opp.name);
-      label('season-next-detail',(next.round?playoffGameName(next)+' · ':isRivalry(next.home,next.away)?'Rivalry game · ':'')+opp.style+' · Five drives each'+(next.round?' · Overtime if tied':''));
+      label('season-next-detail',(next.round?playoffGameName(next)+' · ':isRivalry(next.home,next.away)?'Rivalry game · ':'')+formatGameDate(leagueDate(next.week))+' · '+WEATHER[fixtureWeather(next.id,next.week)].label+' · '+opp.style+' · Five drives each'+(next.round?' · Overtime if tied':''));
       label('season-advance','Play next game');
     }else{
       const bye=playerAlive(s)&&s.round==='Wild Card'&&playoffSeed(s,s.team)<=4;
@@ -165,7 +184,7 @@ export class LeagueUI {
     byId('rivalry-legacy').hidden=rivalGames.length===2;
     for(const f of rosterSchedule(s)){
       const opponent=other(f,s.team),rivalry=isRivalry(f.home,f.away),row=element('div','schedule-row'+(next?.id===f.id?' current':'')+(rivalry?' rivalry-game':''));
-      const name=element('span','schedule-team',opponent.name);
+      const name=element('span','schedule-team',opponent.name);name.append(element('small','schedule-date',formatGameDate(leagueDate(f.week))));
       if(rivalry)name.append(element('small','rival-tag','RIVALRY'));
       row.append(element('span','week-label','W'+f.week),badge(opponent),name);
       const result=element('strong','schedule-score','—');

@@ -1,5 +1,8 @@
+import { WEATHER, formatGameDate, exhibitionDate, weatherFromRoll } from './match-day';
+import { OFFENSE_STRATEGIES, DEFENSE_STRATEGIES, type OffenseStrategy, type DefenseStrategy } from './coaching';
+import { renderRoster } from './roster-ui';
 import Phaser from 'phaser';
-import { Simulation, PLAYS, FIELD, MAX_DRIVES, DEFENSIVE_PLAYS, distance, type Player, type Point, type DefenseMode, type MatchSettings } from './simulation';
+import { Simulation, FIELD, MAX_DRIVES, distance, type Player, type Point, type DefenseMode, type MatchSettings } from './simulation';
 import { fieldPosition, type OpponentDrive } from './opponent';
 import { project } from './projection';
 import { matchupColors } from './teams';
@@ -7,7 +10,7 @@ import { LeagueUI } from './league-ui';
 import './style.css';
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-let sim = new Simulation();
+let sim = new Simulation(Math.random,'play',{coaching:true,date:exhibitionDate(),weather:weatherFromRoll(Math.random(),10),penalties:true});
 let colors=matchupColors(sim.homeTeam,sim.awayTeam);
 let phaserGame:Phaser.Game|undefined;
 const league:LeagueUI=new LeagueUI(startMatch,():boolean=>{
@@ -15,7 +18,7 @@ const league:LeagueUI=new LeagueUI(startMatch,():boolean=>{
   return !league.seasonMatch||sim.phase==='finished'||sim.plays===0||window.confirm('Leave this match? Completed season games are saved; this unfinished match will restart.');
 },()=>{keys.clear();touch.clear();phaserGame?.scale.refresh();sync();});
 function startMatch(settings:MatchSettings){
-  sim=new Simulation(Math.random,sim.defenseMode,settings);colors=matchupColors(sim.homeTeam,sim.awayTeam);
+  sim=new Simulation(Math.random,sim.defenseMode,{...settings,coaching:true,date:settings.date??exhibitionDate(),weather:settings.weather??weatherFromRoll(Math.random(),10),penalties:true});colors=matchupColors(sim.homeTeam,sim.awayTeam);
   keys.clear();touch.clear();sync();
 }
 const hex=(c:string)=>parseInt(c.slice(1),16);
@@ -62,7 +65,7 @@ window.addEventListener('keydown', e => {
   if(!league.inGame)return;
   const k = e.key.toLowerCase();
   if(k==='tab'){if(sim.defenseCanAct){e.preventDefault();if(!e.repeat)switchDefender();}return;}
-  if(e.target instanceof HTMLSelectElement)return;
+  if(e.target instanceof HTMLSelectElement||((sim.phase==='strategy')&&e.target instanceof HTMLButtonElement&&e.target.classList.contains('strategy-card')))return;
   if (!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','1','2','3','4','5','shift','p','e'].includes(k)) return;
   e.preventDefault(); keys.add(k);
   if (e.repeat) return;
@@ -81,7 +84,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(button => {
   button.addEventListener('pointerup', release); button.addEventListener('pointercancel', release); button.addEventListener('lostpointercapture', release);
 });
 function routeArt(index: number) {
-  const play = PLAYS[index]!;
+  const play = sim.offensivePlaybook[index]!;
   const routeLines = play.routes.map((r,i) => {
     const coords = [{x:play.runner===i+1?-3.8:0,y:play.runner===i+1?play.runnerStartY!:[4,10,18,24][i]!},...r].map(p => [10 + p.x*2.4, 5+p.y*1.5]);
     return '<polyline points="'+coords.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="'+(play.runner===i+1?'#b0f4a6':'#ffe383')+'" stroke-width="'+(play.runner===i+1?'2.7':'1.5')+'" stroke-linejoin="round"/><circle cx="'+coords[0]![0]+'" cy="'+coords[0]![1]+'" r="2" fill="#80bbff"/>';
@@ -89,11 +92,14 @@ function routeArt(index: number) {
   return '<svg viewBox="0 0 76 52" aria-hidden="true"><path d="M10 0V52 M35 0V52 M60 0V52" stroke="#60826a" stroke-dasharray="3 3"/>'+routeLines+'</svg>';
 }
 const playbook = get('playbook');
-PLAYS.forEach((p,i) => {
+function renderPlaybooks(){
+playbook.replaceChildren();
+sim.offensivePlaybook.forEach((p,i) => {
   const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'play-card '+p.kind;
   btn.innerHTML = routeArt(i)+'<span><span class="play-kind">'+p.kind.toUpperCase()+'</span><b>'+p.name+'</b><small>'+p.description+'</small></span>';
   btn.addEventListener('click', () => choose(i)); playbook.append(btn);
 });
+}
 const passing = get('passing');
 const passButtons = [1,2,3,4].map(n => {
   const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'pass-card';
@@ -101,16 +107,28 @@ const passButtons = [1,2,3,4].map(n => {
   btn.addEventListener('click', () => pass(n)); passing.append(btn); return btn;
 });
 const defenseBook=get('defense-playbook');
-DEFENSIVE_PLAYS.forEach((p,i)=>{
+function renderDefenseBook(){
+defenseBook.replaceChildren();
+sim.defensivePlaybook.forEach((p,i)=>{
   const btn=document.createElement('button');btn.type='button';btn.className='coverage-card';
   const art=p.lanes.map((y,n)=>'<circle cx="'+(10+p.offsets[n]!*3.5)+'" cy="'+(5+y*1.5)+'" r="3" fill="'+(n===0?'#b7f4a3':'#87b8ff')+'"/>').join('');
   btn.innerHTML='<svg viewBox="0 0 76 52" aria-hidden="true"><path d="M10 0V52 M35 0V52 M60 0V52" stroke="#60826a" stroke-dasharray="3 3"/>'+art+'</svg><span><b>'+p.name+'</b><small>'+p.description+'</small></span>';
   btn.addEventListener('click',()=>selectDefense(i));defenseBook.append(btn);
 });
+}
 const defenderButtons=Array.from({length:5},(_,i)=>{
   const btn=document.createElement('button');btn.type='button';btn.className='defender-btn';btn.textContent=String(i+1)+' · DB';
   btn.addEventListener('click',()=>switchDefender(i));get('defender-buttons').append(btn);return btn;
 });
+for(const [id,strategies] of [['offense-strategies',OFFENSE_STRATEGIES],['defense-strategies',DEFENSE_STRATEGIES]] as const){
+  for(const [key,strategy] of Object.entries(strategies)){
+    const b=document.createElement('button');b.className='strategy-card';b.dataset.strategy=key;
+    b.append(Object.assign(document.createElement('b'),{textContent:strategy.label}),Object.assign(document.createElement('small'),{textContent:strategy.description}));
+    b.addEventListener('click',()=>{sim.setStrategy(id==='offense-strategies'?key as OffenseStrategy:sim.offenseStrategy,id==='defense-strategies'?key as DefenseStrategy:sim.defenseStrategy);sync();});
+    get(id).append(b);
+  }
+}
+let matchKey='';
 function setText(id: string, text: string) { const el = get(id); if (el.textContent !== text) el.textContent = text; }
 function setButton(id: string, label: string) { const el = get(id); if (el.dataset.label !== label) { el.dataset.label = label; el.innerHTML = label; } }
 let previousOpponent: OpponentDrive | null = null;
@@ -129,26 +147,30 @@ function syncOpponent() {
   for(const play of recap.plays){
     const el=document.createElement('li'),down=document.createElement('span'),text=document.createElement('span');
     down.textContent=order[play.down-1]+' · '+fieldPosition(play.spot,FIELD);
-    text.textContent=play.result==='incomplete'?'Incomplete pass':play.result==='defended'?'Pass knocked down':play.result==='interception'?'Pass intercepted':play.result==='punt'?play.yards+'-yard punt':(play.yards>=0?'+':'')+play.yards+' yd '+(play.kind==='pass'?'pass':'run')+(play.result==='touchdown'?' · TOUCHDOWN':'');
+    text.textContent=play.result==='penalty'?'⚑ '+play.penalty+' · '+(play.yards>=0?'+':'')+play.yards+' yd':play.result==='incomplete'?'Incomplete pass':play.result==='defended'?'Pass knocked down':play.result==='interception'?'Pass intercepted':play.result==='punt'?'Punt declared · receiving team own 5':(play.yards>=0?'+':'')+play.yards+' yd '+(play.kind==='pass'?'pass':'run')+(play.result==='touchdown'?' · TOUCHDOWN':'');
     el.append(down,text);list.append(el);
   }
 }
 function sync(){
   const ready=sim.phase==='ready',finished=sim.phase==='finished',result=sim.phase==='result',opponent=sim.phase==='opponent',conversion=sim.phase==='conversion';
-  const defense=sim.onDefense, live=sim.phase==='live', flight=sim.phase==='flight', puntFlight=sim.phase==='punt';
+  const defense=sim.onDefense, live=sim.phase==='live', flight=sim.phase==='flight', coaching=sim.phase==='strategy';
+  const key=sim.homeTeam.id+'|'+sim.awayTeam.id;
+  if(matchKey!==key){matchKey=key;renderPlaybooks();renderDefenseBook();renderRoster(get('home-roster'),sim.homeTeam.id);renderRoster(get('away-roster'),sim.awayTeam.id);setText('home-roster-title',sim.homeTeam.name);setText('away-roster-title',sim.awayTeam.name);}
+  get('strategy-choices').hidden=!coaching;
+  for(const [id,selected] of [['offense-strategies',sim.offenseStrategy],['defense-strategies',sim.defenseStrategy]])for(const b of Array.from(get(id!).querySelectorAll<HTMLButtonElement>('button'))){const active=b.dataset.strategy===selected;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active));}
   const tryPoints=sim.conversionPoints;
   league.recordIfFinished(sim);
   setText('home-name',sim.homeTeam.name.toUpperCase());setText('away-name',sim.awayTeam.name.toUpperCase());
   get('home-dot').style.background=colors.home;get('away-dot').style.background=colors.away;
-  setText('game-format',league.gameFormat);setText('game-difficulty',sim.difficulty.label.toUpperCase());
+  setText('game-date',formatGameDate(sim.date));setText('game-weather',sim.weather.label.toUpperCase());setText('game-format',league.gameFormat);setText('game-difficulty',sim.difficulty.label.toUpperCase());
   setText('restart',finished&&league.seasonMatch?'Season dashboard':league.seasonMatch?'↻ Restart match':'↻ New game');
   setText('score',String(sim.score).padStart(2,'0'));setText('opponent-score',String(sim.opponentScore).padStart(2,'0'));
   setText('drive',sim.overtime?'OT '+(sim.drive-MAX_DRIVES):'DRIVE '+sim.drive+' / '+MAX_DRIVES);
-  setText('down',conversion?'EXTRA POINT':opponent?'DRIVE RECAP':finished?'FINAL':tryPoints!==null?tryPoints+'-POINT TRY':result?(sim.result?.driveEnded?'DRIVE END':'PLAY END'):sim.mustPunt||sim.opponentWillPunt?'4TH · PUNT':order[sim.down-1]+' & '+(sim.target===FIELD.length?'GOAL':Math.max(1,sim.target-sim.spot)));
+  setText('down',coaching?(sim.halftime?'HALFTIME':'PREGAME'):conversion?'EXTRA POINT':opponent?'DRIVE RECAP':finished?'FINAL':tryPoints!==null?tryPoints+'-POINT TRY':result?(sim.result?.driveEnded?'DRIVE END':'PLAY END'):sim.mustPunt||sim.opponentWillPunt?'4TH · PUNT':order[sim.down-1]+' & '+(sim.target===FIELD.length?'GOAL':Math.max(1,sim.target-sim.spot)));
   setText('spot',fieldPosition(sim.spot,FIELD).toUpperCase()+(sim.spot===FIELD.midfield?'':' YD'));
   setText('possession-label',sim.homeTeam.name.toUpperCase()+(defense?' · DEFENSE':' · OFFENSE'));
   setText('tds',String(sim.touchdowns));setText('passing-stat',sim.completions+' / '+sim.attempts);setText('plays',String(sim.plays));
-  setText('rush-yards',String(sim.rushingYards));setText('defense-stat',sim.deflections+' / '+sim.interceptions);setText('punts',String(sim.punts));
+  setText('rush-yards',String(sim.rushingYards));setText('defense-stat',sim.deflections+' / '+sim.interceptions);setText('punts',String(sim.punts));setText('penalties',sim.homePenalties+' / '+sim.awayPenalties);
   setText('conversion-stat',sim.conversionsMade+' / '+sim.conversionAttempts);
   setText('our-defense',sim.defensiveFlags+' / '+sim.defensiveBreakups+' / '+sim.defensivePicks);
   get('offense-keys').hidden=defense;get('defense-keys').hidden=!defense;
@@ -156,34 +178,36 @@ function sync(){
   get('mode-label').hidden=defense||!ready||tryPoints!==null;
   const rules=get('rules');
   rules.hidden=!(ready&&(tryPoints!==null||sim.noRunZone||sim.canPunt));
-  rules.textContent=tryPoints!==null?(tryPoints===1?'ONE-POINT TRY · 5 yards · Pass only.':'TWO-POINT TRY · 10 yards · Run or pass.'):sim.mustPunt||sim.opponentWillPunt?'PUNT · Possession ends after the kick.':[sim.noRunZone?'PASS ONLY · Five-yard no-run zone.':'',sim.canManualPunt?'FOURTH DOWN · Go for it or punt with P.':''].filter(Boolean).join(' ');
+  rules.textContent=tryPoints!==null?(tryPoints===1?'ONE-POINT TRY · 5 yards · Pass only.':'TWO-POINT TRY · 10 yards · Run or pass.'):sim.mustPunt||sim.opponentWillPunt?'PUNT · No kick. Receiving team starts at its own 5.':[sim.noRunZone?'PASS ONLY · Five-yard no-run zone.':'',sim.canManualPunt?'FOURTH DOWN · Go for it or punt with P.':''].filter(Boolean).join(' ');
   get('punt').hidden=!(sim.canManualPunt&&!sim.mustPunt);
-  setText('phase',({ready:'PRE-SNAP',live:'BALL LIVE',flight:'PASS IN AIR',punt:'PUNT IN AIR',result:'PLAY COMPLETE',conversion:'CONVERSION CHOICE',opponent:'OPPONENT DRIVE',finished:'FINAL'})[sim.phase]);
+  setText('phase',({strategy:'COACHING',ready:'PRE-SNAP',live:'BALL LIVE',flight:'PASS IN AIR',result:'PLAY COMPLETE',conversion:'CONVERSION CHOICE',opponent:'OPPONENT DRIVE',finished:'FINAL'})[sim.phase]);
   playbook.hidden=!(ready&&!defense&&!sim.mustPunt);passing.hidden=defense||!(sim.play.kind==='pass'&&(sim.canPass||flight));
   defenseBook.hidden=!(ready&&defense&&!sim.opponentWillPunt);get('defender-controls').hidden=!(defense&&(ready||live||flight)&&!sim.opponentWillPunt);
   get('conversion-choices').hidden=!conversion;
-  setText('panel-label',conversion?'AFTER TOUCHDOWN':ready?(defense?'DEFENSIVE PLAYBOOK':'PLAYBOOK'):opponent?'POSSESSION REPORT':'ON THE FIELD');
-  setText('panel-title',conversion?'Choose your extra point':ready?(sim.mustPunt||sim.opponentWillPunt?'Punt required':defense?'Choose your coverage':'Choose your play'):finished?'Game complete':opponent?'Opponent drive summary':result?'Review the play':puntFlight?'Punt in the air':defense?'Stop '+sim.awayTeam.name+'!':sim.carrier===0?'Find an open receiver':'Run for the end zone!');
+  setText('panel-label',coaching?(sim.halftime?'HALFTIME':'PREGAME'):conversion?'AFTER TOUCHDOWN':ready?(defense?'DEFENSIVE PLAYBOOK':'PLAYBOOK'):opponent?'POSSESSION REPORT':'ON THE FIELD');
+  setText('panel-title',coaching?'Set your game plan':conversion?'Choose your extra point':ready?(sim.mustPunt||sim.opponentWillPunt?'Punt required':defense?'Choose your coverage':'Choose your play'):finished?'Game complete':opponent?'Opponent drive summary':result?'Review the play':defense?'Stop '+sim.awayTeam.name+'!':sim.carrier===0?'Find an open receiver':'Run for the end zone!');
   Array.from(playbook.children).forEach((e,i)=>{e.classList.toggle('selected',i===sim.playIndex);e.setAttribute('aria-pressed',String(i===sim.playIndex));(e as HTMLButtonElement).disabled=!sim.canSelectPlay(i);});
   Array.from(defenseBook.children).forEach((e,i)=>{e.classList.toggle('selected',i===sim.defensivePlayIndex);e.setAttribute('aria-pressed',String(i===sim.defensivePlayIndex));});
-  defenderButtons.forEach((b,i)=>{b.classList.toggle('selected',i===sim.selectedDefender);b.setAttribute('aria-pressed',String(i===sim.selectedDefender));});
+  defenderButtons.forEach((b,i)=>{const a=sim.defense[i]!.athlete!;const name=String(i+1)+' · #'+a.number+' '+a.name.split(' ').at(-1);if(b.textContent!==name)b.textContent=name;b.classList.toggle('selected',i===sim.selectedDefender);b.setAttribute('aria-pressed',String(i===sim.selectedDefender));});
   get<HTMLButtonElement>('contest-pass').disabled=!flight;
   get<HTMLButtonElement>('sprint').disabled=ready||sim.boostUsed;
   passButtons.forEach((b,i)=>{
     const receiver=sim.offense[i+1]!;
+    const a=receiver.athlete!;const name=(i+1)+' · #'+a.number+' '+a.name.split(' ').at(-1);if(b.firstElementChild!.textContent!==name)b.firstElementChild!.textContent=name;
     const open=Math.min(...sim.defense.map(d=>distance(d,receiver)))>2.6;
     b.disabled=!sim.canPass;b.classList.toggle('open',open&&sim.canPass);
     const text=!sim.canPass?'Unavailable':open?'OPEN':'COVERED';
     if(b.lastElementChild!.textContent!==text)b.lastElementChild!.textContent=text;
   });
-  setButton('action',ready?(sim.mustPunt||sim.opponentWillPunt?'Punt ball <kbd>SPACE</kbd>':defense?'Start defense <kbd>SPACE</kbd>':'Snap ball <kbd>SPACE</kbd>'):finished?(league.seasonMatch?'Season dashboard':'Play again'):opponent?(sim.drive>=MAX_DRIVES?(sim.settings.playoff&&sim.score===sim.opponentScore?'Overtime <kbd>SPACE</kbd>':'Final score <kbd>SPACE</kbd>'):'Next drive <kbd>SPACE</kbd>'):result?'Continue <kbd>SPACE</kbd>':defense?(flight?'Defend pass <kbd>SPACE</kbd>':'Pull flag <kbd>SPACE</kbd>'):sim.boostUsed?'Juke used':'Juke <kbd>SHIFT</kbd>');
+  setButton('action',coaching?(sim.halftime?'Start second half':'Start game'):ready?(sim.mustPunt||sim.opponentWillPunt?'Punt ball <kbd>SPACE</kbd>':defense?'Start defense <kbd>SPACE</kbd>':'Snap ball <kbd>SPACE</kbd>'):finished?(league.seasonMatch?'Season dashboard':'Play again'):opponent?(sim.drive>=MAX_DRIVES?(sim.settings.playoff&&sim.score===sim.opponentScore?'Overtime <kbd>SPACE</kbd>':'Final score <kbd>SPACE</kbd>'):'Next drive <kbd>SPACE</kbd>'):result?'Continue <kbd>SPACE</kbd>':defense?(flight?'Defend pass <kbd>SPACE</kbd>':'Pull flag <kbd>SPACE</kbd>'):sim.boostUsed?'Juke used':'Juke <kbd>SHIFT</kbd>');
   get('action').hidden=conversion;
-  get<HTMLButtonElement>('action').disabled=puntFlight||(!defense&&(flight||(live&&sim.boostUsed)));
-  setText('hint',conversion?'Choose one attempt. A successful try adds 1 or 2 points.':ready?(sim.mustPunt||sim.opponentWillPunt?'Press Space to see the punt.':defense?'Pick coverage, select your defender, then start the play. Switch anytime with Tab or 1–5.':sim.play.kind==='run'?'Snap to hand off to the green route runner. Follow the lane or cut upfield.':'Pick a pass or run play, then snap. Read the defense before throwing.'):finished?(league.seasonMatch?'Result recorded. Return to your season dashboard.':'Five drives each are in the books. Play again to improve your score.'):opponent?'Review their possession, then press Space to return to offense.':result?'Press Space or continue.':puntFlight?'Punt traveling downfield.':defense?(flight?'Move into the passing lane and tap E or Space near the descending ball.':'Close on the ball carrier and press Space to pull the flag. Shift sprints once per play.') :flight?'The ball is in the air. Get ready to run after the catch.':sim.canPass?'Pass with 1–4 or click a receiver. The QB cannot cross the blue line.':'Move with WASD or arrows. Race downfield and juke to escape!');
+  get<HTMLButtonElement>('action').disabled=(!defense&&(flight||(live&&sim.boostUsed)));
+  setText('hint',coaching?'Choose one offensive and one defensive strategy. You can change both at halftime.':conversion?'Choose one attempt. A successful try adds 1 or 2 points.':ready?(sim.mustPunt||sim.opponentWillPunt?'Press Space to declare the punt. The receiving team starts at its own 5.':defense?'Pick coverage, select your defender, then start the play. Switch anytime with Tab or 1–5.':sim.play.kind==='run'?'Snap to hand off to the green route runner. Follow the lane or cut upfield.':'Pick a pass or run play, then snap. Read the defense before throwing.'):finished?(league.seasonMatch?'Result recorded. Return to your season dashboard.':'Five drives each are in the books. Play again to improve your score.'):opponent?'Review their possession, then press Space to return to offense.':result?'Press Space or continue.':defense?(flight?'Move into the passing lane and tap E or Space near the descending ball.':'Close on the ball carrier and press Space to pull the flag. Shift sprints once per play.') :flight?'The ball is in the air. Get ready to run after the catch.':sim.canPass?'Pass with 1–4 or click a receiver. The QB cannot cross the blue line.':'Move with WASD or arrows. Race downfield and juke to escape!');
   syncOpponent();get('result').hidden=!(result||finished);
   if(result||finished){
     const td=sim.result?.outcome==='touchdown'&&tryPoints===null&&!finished;
-    setText('result-label',finished?'FINAL SCORE':tryPoints!==null?'CONVERSION':td?'SIX POINTS!':'PLAY COMPLETE');
+    get('result').classList.toggle('penalty-result',!finished&&sim.result?.outcome==='penalty');
+    setText('result-label',finished?'FINAL SCORE':sim.result?.outcome==='penalty'?'PENALTY FLAG':tryPoints!==null?'CONVERSION':td?'SIX POINTS!':'PLAY COMPLETE');
     setText('result-title',finished?(sim.score>sim.opponentScore?'YOU WIN!':sim.score<sim.opponentScore?sim.awayTeam.name.toUpperCase()+' WIN':'TIE GAME')+' '+sim.score+'–'+sim.opponentScore:sim.result?.title??'');
     setText('result-detail',finished?sim.touchdowns+' touchdowns · '+sim.conversionsMade+' conversions · '+sim.defensiveFlags+' flags · '+sim.defensivePicks+' interceptions':sim.result?.detail??'');
     setButton('result-next',finished?(league.seasonMatch?'Season dashboard <kbd>SPACE</kbd>':'Play again <kbd>SPACE</kbd>'):td?'Extra point <kbd>SPACE</kbd>':sim.result?.driveEnded?(defense?'Drive recap <kbd>SPACE</kbd>':'Defense <kbd>SPACE</kbd>'):'Next play <kbd>SPACE</kbd>');
@@ -195,6 +219,7 @@ class FieldScene extends Phaser.Scene {
   private markers!: Phaser.GameObjects.Graphics;
   private actors!: Phaser.GameObjects.Graphics;
   private labels: Phaser.GameObjects.Text[] = [];
+  private weatherFx!:Phaser.GameObjects.Graphics;
   private timer = 0;
   private fieldTexts:Phaser.GameObjects.Text[]=[];
   private fieldKey='';
@@ -204,7 +229,7 @@ class FieldScene extends Phaser.Scene {
   }
   create() {
     this.field = this.add.graphics().setDepth(-2); this.paintField();
-    this.markers = this.add.graphics(); this.actors = this.add.graphics();
+    this.markers = this.add.graphics(); this.actors = this.add.graphics();this.weatherFx=this.add.graphics().setDepth(5);
     for (let i=0;i<5;i++) this.labels.push(this.add.text(0,0,i ? String(i) : 'QB',{fontFamily:'monospace',fontSize:'12px',fontStyle:'bold',color:'#172631',backgroundColor:'#f2df96',padding:{x:4,y:2}}).setOrigin(.5,1).setDepth(4));
     this.input.on('pointerdown',(pointer: Phaser.Input.Pointer) => {
       if(!league.inGame||(!sim.defenseCanAct&&!sim.canPass))return;
@@ -332,6 +357,17 @@ class FieldScene extends Phaser.Scene {
       this.actors.fillStyle(0x3d281b);this.actors.fillEllipse(p.x,p.y-h,12,8);
       this.actors.fillStyle(0xc58852);this.actors.fillEllipse(p.x,p.y-h,9,5);
       this.actors.lineStyle(1,0xf7e8ba);this.actors.lineBetween(p.x-1,p.y-h-2,p.x+1,p.y-h+2);
+    }
+    this.weatherFx.clear();
+    const weather=sim.settings.weather;
+    if(weather==='rain'||weather==='snow'||weather==='windy'){
+      const g=this.weatherFx;
+      for(let i=0;i<(weather==='rain'?100:weather==='snow'?65:20);i++){
+        const x=(i*93.7+time*(weather==='windy'?.15:weather==='rain'?.055:.022))%1100;
+        const y=(i*37.1+time*(weather==='rain'?.24:weather==='snow'?.055:.018))%570;
+        if(weather==='snow'){g.fillStyle(0xf1f6ff,.55);g.fillCircle(x,y,1.8);}
+        else{g.lineStyle(1,weather==='rain'?0xb4dbfa:0xe1dba2,.3);g.lineBetween(x,y,x+(weather==='rain'?4:12),y+(weather==='rain'?11:2));}
+      }
     }
     this.timer+=delta; if(this.timer>75){sync();this.timer=0;}
   }

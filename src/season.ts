@@ -1,3 +1,4 @@
+import { WEATHER, fixtureWeather } from './match-day';
 import { TEAMS, getTeam, validTeam, validDifficulty, ratingFactor, rivalId, type DifficultyId, type Team } from './teams';
 import { opponentPossession, type PossessionProfile } from './opponent';
 
@@ -78,11 +79,12 @@ export function possessionProfile(attack:Team,defense:Team,difficulty=1):Possess
   return {pass,run,runPreference:Math.max(.19,Math.min(.58,.35+(attack.ratings.rushing-attack.ratings.passing)*.009))};
 }
 /** Rules-aware simulated match: five possessions each, including conversions. No fabricated fixed scores. */
-export function simulateMatch(home:string,away:string,random:()=>number=Math.random,playoff=false):Score{
+export function simulateMatch(home:string,away:string,random:()=>number=Math.random,playoff=false,weather:{speed:number;catching:number}=WEATHER.clear):Score{
   const a=getTeam(home),b=getTeam(away),field={length:60,midfield:30,start:5};
   const result={home:0,away:0};let start=5;
   for(let d=0;d<10;d++){
     const isHome=d%2===0,profile=possessionProfile(isHome?a:b,isHome?b:a);
+    profile.pass*=weather.catching;profile.run*=weather.speed;profile.penalties=true;
     const drive=opponentPossession(start,field,random,profile);
     let points=drive.points;
     if(drive.result==='touchdown'){
@@ -90,7 +92,7 @@ export function simulateMatch(home:string,away:string,random:()=>number=Math.ran
       points+=success?(two?2:1):0;
     }
     result[isHome?'home':'away']+=points;
-    start=drive.result==='touchdown'||(drive.result==='punt'&&drive.end>=60)?5:Math.min(59,Math.max(1,60-drive.end));
+    start=drive.result==='touchdown'||drive.result==='punt'?5:Math.min(59,Math.max(1,60-drive.end));
   }
   // Tied CPU playoff games simulate a one-point conversion shootout. Bounded fallback avoids endless seeded RNG ties.
   if(playoff&&result.home===result.away){
@@ -127,7 +129,7 @@ function clone(s:Season):Season{return JSON.parse(JSON.stringify(s)) as Season;}
 /** Advance exactly one week/round, only after user game is resolved or when the user has a bye/is eliminated. */
 function advance(s:Season,random:()=>number){
   const matches=s.round?s.playoffs.filter(f=>f.round===s.round):s.fixtures.filter(f=>f.week===s.week);
-  for(const f of matches)if(!f.score)f.score=simulateMatch(f.home,f.away,random,!!f.round);
+  for(const f of matches)if(!f.score)f.score=simulateMatch(f.home,f.away,random,!!f.round,WEATHER[fixtureWeather(f.id,f.week)]);
   if(!s.round){
     if(s.week<SEASON_WEEKS){s.week++;return;}
     s.seeds=standings(s).slice(0,PLAYOFF_TEAMS).map(r=>r.team);

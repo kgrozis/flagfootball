@@ -1,6 +1,6 @@
 # Retro Flag 🏈
 
-**v0.4.0 — Season Mode**
+**v0.5.0 — Team Identity & Coaching**
 
 An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 16 original teams, a full league season, and four difficulty levels. Built as a father-son project.
 
@@ -11,8 +11,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# To play the v0.4 feature branch before it merges:
-git switch --track origin/feature/retro-flag-v0.4
+# To play the v0.5 feature branch before it merges:
+git switch --track origin/feature/retro-flag-v0.5
 npm ci
 npm run dev
 ```
@@ -56,9 +56,19 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 5. A tied playoff game continues with extra pairs of possessions, each team starting at its own five, until there is a winner. CPU-only ties use a simulated conversion shootout. If you fail to qualify or are eliminated, you can still simulate through the championship.
 6. Completed games and the league schedule are saved automatically in your browser. Click Season after returning to the game to resume. Unfinished games restart at their opening snap; saves are not synced across browsers/computers. New Season replaces the current season after confirmation.
 
+## New in v0.5
+
+- Ten fictional athletes per team (five offensive and five defensive players), with jersey numbers, position-specific ratings and names in the live controls. Open **Team rosters** in a match or the roster on the team/season screen. Individual speed, passing, running, catching, coverage and flag-pull ratings affect play; team ratings still drive league simulation.
+- Six offensive plays and three defensive formations for every team. The original Lake City plays remain; each other team has its own names, route geometry and coverage alignments.
+- Before kickoff and after two completed possessions per team, select an offensive and defensive strategy. Air Attack improves throw/route speed at a running cost; Ground Control boosts handoff movement at a passing cost. Pressure improves rush speed, Contain improves flag pulls, Ball Hawk improves pass coverage, with tradeoffs. Balanced is neutral. The CPU adjusts its coaching based on team strengths and score. There are still five possessions per team.
+- The **Flag Football Gazette** reports on completed weeks, including all eight scores, headlines, your team's result, and standings. Select an older issue to read the archive; it is derived from the saved game results.
+- The fictional league begins on September 5, 2027; games are a week apart (including playoffs). Exhibitions show the local date. Weather is simulated (clear, overcast, wind, rain, snow), stable per scheduled fixture; rain and snow affect traction and catching, wind affects throws. No live weather service.
+- Declared punts immediately end the drive; after the recap, the receiving team starts on its own five. No kick or return.
+- Rare penalties on both teams with visible yellow-flag feedback. Based on [NFL FLAG official playing rules, section XVII](https://nflflag.com/coaches/flag-football-rules): false start, illegal motion, offside, illegal rush, illegal flag pull, offensive/defensive pass interference and flag guarding. About 1.5% per snap and up to 0.8% at eligible pass/flag events. Offensive fouls consume a down; defensive fouls grant a first down (replay a conversion); spot fouls and half-distance enforcement where applicable. The arcade automatically accepts calls, uses whole-yard spots, and omits safety/disqualification/decline rules.
+
 ## Offense
 
-1. Choose a play between downs: three passes (Crossfire, Sideline Flood, Jet Stream) or three runs (Inside Handoff, Left Sweep, Right Sweep).
+1. Choose a play between downs: three passes or three runs, unique to your team (Lake City retains its original playbook).
 2. Press **Space** or **Snap ball**. A run hands off immediately to the running back.
 3. Move with **WASD / arrow keys**; right advances downfield along the diagonal. On pass plays, press **1–4**, click a receiver, or use the receiver buttons to throw. The QB cannot cross the line of scrimmage.
 4. Move the receiver after a catch. Press **Shift** or **Juke** for one short boost per play. Avoid defenders and stay in bounds.
@@ -67,7 +77,7 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 
 ## Defense
 
-After your drive, the opponent takes possession and attacks toward the left. Choose **Man Coverage**, **Cover Two**, or **Blitz** before each snap, then press **Space** or **Start defense**. The computer picks and executes its own offensive plays, following the same rules as Lake City.
+After your drive, the opponent takes possession and attacks toward the left. Choose your team's man, zone, or blitz formation before each snap, then press **Space** or **Start defense**. The computer picks and executes its own offensive plays, following the same rules as Lake City.
 
 | Input | Action |
 | --- | --- |
@@ -94,7 +104,7 @@ Choose the attempt, choose a legal play, and snap. A successful try adds the cho
 
 ## Game flow
 
-Each team gets five drives. Field position carries over after punts, turnovers and interceptions; following a score or punt touchback, the next team starts at its own five. Review the opponent's possession recap before returning to offense. Win by outscoring the opponent. Touch controls are available on narrow/touch screens.
+Each team gets five drives. Field position carries over after turnovers on downs and interceptions; following a score or declared punt, the next team starts at its own five. Review the opponent's possession recap before returning to offense. Win by outscoring the opponent. Touch controls are available on narrow/touch screens.
 
 ## Development
 
@@ -111,6 +121,8 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 | Path | Purpose |
 | --- | --- |
 | `src/simulation.ts` | Game rules, live possessions, conversions, ratings/difficulty, overtime, player movement and CPU AI |
+| `src/rosters.ts`, `src/playbooks.ts`, `src/coaching.ts` | Individual players, team playbooks, coaching strategies |
+| `src/match-day.ts`, `src/penalties.ts`, `src/news.ts` | Fictional match conditions/dates, penalty enforcement, weekly reports |
 | `src/teams.ts` | Sixteen fictional teams, ratings, difficulty profiles and jersey contrast |
 | `src/season.ts` | Schedule, league simulation, standings, playoff seeding and versioned saves |
 | `src/league-ui.ts` | Match setup, season dashboard, results and browser save/resume |
@@ -123,8 +135,8 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 | `e2e/` | Browser tests |
 | `docs/GAME_DESIGN.md` | Design and playtesting roadmap |
 
-## v0.4 scope
+## v0.5 scope
 
-Simplified arcade rules on a 60-yard field. Punts are animated; punts and interceptions end the possession immediately without a return. Coverage and CPU play-calling are tunable arcade mechanics, not real-world statistics. One saved season per browser; no in-progress match saves, player rosters, multiplayer, franchise management, controller mapping, real player/team licensing, sound or cloud sync yet. Difficulty and team ratings are first-pass arcade tuning parameters, not final competitive balance. All graphics are drawn procedurally; all teams and plays are original.
+Simplified arcade rules on a 60-yard field. Punts are declared, not kicked; interceptions end the possession without a return. Coverage and CPU play-calling are tunable arcade mechanics, not real-world statistics. One saved season per browser; no in-progress match saves, individual career statistics or progression, multiplayer, franchise management, controller mapping, real player/team licensing, sound or cloud sync yet. Difficulty and team ratings are first-pass arcade tuning parameters, not final competitive balance. All graphics are drawn procedurally; all teams and plays are original.
 
 Contributions should be made on feature branches and reviewed in pull requests. See [AGENTS.md](AGENTS.md).
