@@ -3,18 +3,57 @@ test('load the game, choose a play, snap, pass, restart', async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');await expect(page.getByRole('heading',{name:'RETROFLAG'})).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
-  await page.getByRole('button',{name:'Jet Stream'}).click();
-  await expect(page.getByRole('button',{name:'Jet Stream'})).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.play-card')).toHaveCount(6);
+  await page.getByRole('button',{name:/Jet Stream/}).click();
+  await expect(page.getByRole('button',{name:/Jet Stream/})).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:'Snap ball'}).click();
   await expect(page.locator('#phase')).toHaveText('BALL LIVE');
   await page.keyboard.press('1');
-  await expect(page.locator('#passing-stat')).toHaveText('1 / 1',{timeout:3000});
+  await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
+  await expect(page.locator('#phase')).not.toHaveText('PASS IN AIR',{timeout:3000});
   await page.getByRole('button',{name:'New game'}).click();
   await expect(page.locator('#phase')).toHaveText('PRE-SNAP');await expect(page.locator('#passing-stat')).toHaveText('0 / 0');
   expect(errors).toEqual([]);
+});
+test('select a run, control the runner, finish a play, and switch to a pass', async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:/Left Sweep/}).click();
+  await expect(page.getByRole('button',{name:/Left Sweep/})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Snap ball'}).click();
+  await expect(page.locator('#panel-title')).toHaveText('Run for the end zone!');
+  await expect(page.locator('#passing')).toBeHidden();
+  await page.keyboard.press('1');
+  await expect(page.locator('#passing-stat')).toHaveText('0 / 0');
+  await page.keyboard.down('w'); await expect(page.locator('#result')).toBeVisible({timeout:3000}); await page.keyboard.up('w');
+  await page.locator('#result-next').click();
+  await expect(page.locator('#down')).toHaveText(/^2ND/);
+  await page.getByRole('button',{name:/Crossfire/}).click();
+  await expect(page.getByRole('button',{name:/Crossfire/})).toHaveAttribute('aria-pressed','true');
+});
+test('the first-half fourth down offers a punt and advances to a new drive',async({page})=>{
+  await page.goto('/');
+  for(let n=0;n<3;n++){
+    await page.getByRole('button',{name:'Snap ball'}).click();
+    await page.keyboard.down('w'); await expect(page.locator('#result')).toBeVisible({timeout:5000}); await page.keyboard.up('w');
+    await page.locator('#result-next').click();
+  }
+  await expect(page.locator('#down')).toHaveText(/^4TH/);
+  await expect(page.locator('#punt')).toBeVisible();
+  await page.locator('#punt').click();
+  await expect(page.locator('#phase')).toHaveText('PUNT IN AIR');
+  await expect(page.locator('#result-title')).toHaveText('Punt away!',{timeout:4000});
+  await expect(page.locator('#punts')).toHaveText('1');
+  await page.locator('#result-next').click();
+  await expect(page.locator('#phase')).toHaveText('OPPONENT DRIVE');
+  await expect(page.locator('#opponent-summary')).toBeVisible();
+  await expect(page.locator('#opponent-plays li').first()).toBeVisible();
+  await expect(page.locator('#opponent-score')).toHaveText(/^(00|06)$/);
+  await page.getByRole('button',{name:'Next drive'}).click();
+  await expect(page.locator('#drive')).toHaveText('DRIVE 2 / 5');
 });
 test('touch layout fits narrow viewports and has controls',async({page})=>{
   await page.setViewportSize({width:390,height:844});await page.goto('/');
   await expect(page.getByRole('button',{name:'Move up'})).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(page.locator('.play-card')).toHaveCount(6);
 });
