@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Play both offense and defense; the Red Hawks choose and execute their own legal offensive plays.
+- Three defensive formations, controllable defenders, manual timed flag pulls, pass contests/interceptions, and a sprint.
+- One-point pass-only conversions from the five; two-point run/pass conversions from the ten. Opponent converts after touchdowns as well.
+- Optional simulated defensive possessions, updated possession recap, mirrored field direction and turnover field position.
+- Conversion and defensive statistics, touch controls and additional rules/browser tests.
+
 ## 0.2.0
 
 - Six-play playbook, picking passes and handoff runs between downs.
