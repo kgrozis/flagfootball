@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
 import { TEAMS,DIFFICULTIES,difficultyFor,getTeam,matchupColors } from '../src/teams';
 import { Simulation,FIELD,MAX_DRIVES } from '../src/simulation';
-import { createSeason,makeSchedule,currentFixture,nextOpponent,recordGame,standings,simulateMatch,simulateRound,playoffSeed,readSeason,playerAlive,rosterSchedule,ROUND_NAMES,SEASON_WEEKS,PLAYOFF_TEAMS,type Season,type PlayerStats } from '../src/season';
+import { createSeason,makeSchedule,currentFixture,nextOpponent,recordGame,standings,simulateMatch,simulateRound,playoffSeed,readSeason,playerAlive,rosterSchedule,ROUND_NAMES,SEASON_WEEKS,PLAYOFF_TEAMS,PLAYOFF_GAME_NAMES,playoffGameName,type Season,type PlayerStats } from '../src/season';
 const stats:Omit<PlayerStats,'games'>={touchdowns:2,completions:3,attempts:5,rushingYards:12,flags:2,interceptions:1,conversions:2};
 const seeded=(seed=123)=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 function play(s:Season,score=28,opp=7,random=seeded()):Season{return recordGame(s,currentFixture(s)!.id,score,opp,stats,random);}
@@ -61,6 +61,17 @@ describe('16-team league',()=>{
     expect(s.finished).toBe(true);expect(s.champion).toBe(s.team);
     expect(s.playoffs).toHaveLength(11);expect(s.playoffs.every(f=>f.score&&f.score.home!==f.score.away)).toBe(true);
     expect(ROUND_NAMES.map(r=>s.playoffs.filter(f=>f.round===r).length)).toEqual([4,4,2,1]);expect(s.stats.games).toBe(13);
+  });
+  it('assigns ten distinct bowl names to playoff slots without naming the final a bowl',()=>{
+    let s=seasonToPlayoffs();s=simulateRound(s,seeded());
+    for(let i=0;i<3;i++)s=play(s,21,7,seeded(i+1));
+    const names=s.playoffs.map(f=>playoffGameName(f));
+    expect(names).toEqual(ROUND_NAMES.flatMap(round=>PLAYOFF_GAME_NAMES[round]));
+    expect(new Set(names).size).toBe(11);
+    expect(names.slice(0,-1).every(name=>name?.endsWith('Bowl'))).toBe(true);
+    expect(names.at(-1)).toBe('Retro Flag Championship');
+    expect(playoffGameName(s.fixtures[0]!)).toBeNull();
+    expect(readSeason(JSON.stringify(s))!.playoffs.map(f=>playoffGameName(f))).toEqual(names);
   });
   it('allows eliminated teams to simulate through the championship',()=>{
     const random=seeded(9);let s=createSeason('lake','legend',random);

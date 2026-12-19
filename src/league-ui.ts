@@ -1,5 +1,5 @@
 import { TEAMS, DIFFICULTIES, getTeam, difficultyFor, type DifficultyId, type Team } from './teams';
-import { createSeason, currentFixture, nextOpponent, standings, recordGame, simulateRound, rosterSchedule, playoffSeed, playerAlive, readSeason, SEASON_KEY, ROUND_NAMES, type Season, type Fixture } from './season';
+import { createSeason, currentFixture, nextOpponent, standings, recordGame, simulateRound, rosterSchedule, playoffSeed, playerAlive, readSeason, SEASON_KEY, ROUND_NAMES, PLAYOFF_GAME_NAMES, playoffGameName, type Season, type Fixture } from './season';
 import type { MatchSettings, Simulation } from './simulation';
 
 const byId=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
@@ -107,7 +107,7 @@ export class LeagueUI {
     if(!this.season||this.season.finished)return;
     const match=currentFixture(this.season);
     if(!match){this.season=simulateRound(this.season);this.save();this.renderSeason();return;}
-    this.activeFixtureId=match.id;this.activeRound=match.round??'WEEK '+match.week;this.recorded=false;
+    this.activeFixtureId=match.id;this.activeRound=match.round?(match.round==='Championship'?playoffGameName(match):match.round+' · '+playoffGameName(match)):'WEEK '+match.week;this.recorded=false;
     const settings:MatchSettings={home:this.season.team,away:other(match,this.season.team).id,difficulty:this.season.difficulty,playoff:!!match.round};
     this.startMatch(settings);this.show('game');
   }
@@ -133,7 +133,7 @@ export class LeagueUI {
     else if(next){
       const opp=getTeam(nextOpponent(s)!);
       label('season-matchup',(next.round?'#'+playoffSeed(s,s.team)+' ':'')+team.name+' vs. '+(next.round?'#'+playoffSeed(s,opp.id)+' ':'')+opp.name);
-      label('season-next-detail',opp.style+' · Five drives each'+(next.round?' · Overtime if tied':''));
+      label('season-next-detail',(next.round?playoffGameName(next)+' · ':'')+opp.style+' · Five drives each'+(next.round?' · Overtime if tied':''));
       label('season-advance','Play next game');
     }else{
       const bye=playerAlive(s)&&s.round==='Wild Card'&&playoffSeed(s,s.team)<=4;
@@ -178,9 +178,14 @@ export class LeagueUI {
         const panel=element('div','bracket-round');panel.append(element('h4','',round));
         if(round==='Wild Card')panel.append(element('div','bye-note','Byes: '+s.seeds.slice(0,4).map(t=>'#'+playoffSeed(s,t)+' '+getTeam(t).abbr).join(' · ')));
         const matches=s.playoffs.filter(f=>f.round===round);
-        if(!matches.length)panel.append(element('div','bracket-game pending','To be determined'));
+        if(!matches.length)for(const name of PLAYOFF_GAME_NAMES[round]){
+          const pending=element('div','bracket-game pending');
+          pending.append(element('div','bowl-title',name),element('div','bowl-pending','Matchup TBD'));
+          panel.append(pending);
+        }
         for(const f of matches){
           const game=element('div','bracket-game'+(isUser(f,s)?' user-match':''));
+          game.append(element('div','bowl-title',playoffGameName(f)??round));
           for(const id of [f.home,f.away]){
             const row=element('div','bracket-team');const val=f.score?(id===f.home?f.score.home:f.score.away):null,otherScore=f.score?(id===f.home?f.score.away:f.score.home):null;
             if(val!==null&&otherScore!==null&&val>otherScore)row.classList.add('winner');

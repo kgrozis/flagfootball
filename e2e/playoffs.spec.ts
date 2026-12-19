@@ -10,9 +10,13 @@ test('render twelve-team playoffs, show the first-round bye, and advance to quar
   await expect(page.locator('#season-stage')).toHaveText('WILD CARD');
   await expect(page.locator('#season-matchup')).toHaveText('First-round bye secured!');
   await expect(page.locator('.bracket-round').first().locator('.bracket-game')).toHaveCount(4);
+  await expect(page.locator('.bowl-title')).toHaveCount(11);
+  await expect(page.locator('.bowl-title').first()).toHaveText('Pixel Kickoff Bowl');
+  await expect(page.locator('.bowl-title').last()).toHaveText('Retro Flag Championship');
   await page.getByRole('button',{name:'Simulate Wild Card'}).click();
   await expect(page.locator('#season-stage')).toHaveText('QUARTERFINAL');
   await expect(page.locator('.bracket-round').nth(1).locator('.bracket-game')).toHaveCount(4);
+  await expect(page.locator('#season-next-detail')).toContainText('Neon Skyline Bowl');
   await page.getByRole('button',{name:'Play next game'}).click();
-  await expect(page.locator('#game-format')).toHaveText('Quarterfinal');
+  await expect(page.locator('#game-format')).toHaveText('Quarterfinal · Neon Skyline Bowl');
 });

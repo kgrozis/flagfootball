@@ -81,3 +81,8 @@
 #league-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px}
 .league-result{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:6px;background:#23343d;border:1px solid #334751;border-radius:4px;font-size:11px}.league-result.is-user{border-color:#b9a55e;background:#3a4237;color:var(--yellow)}.league-result .team-chip{font-size:9px;width:26px;min-width:26px}
 @media(max-width:700px){.format-info div{padding:8px 5px}.format-info b{font-size:22px}}
+
+/* Named playoff bowls: preserve round groupings, show upcoming sites in each bracket slot. */
+.bowl-title{font-size:10px;font-weight:bold;color:var(--yellow);letter-spacing:.15px;padding:8px;border-bottom:1px solid #41565f;line-height:1.35}
+.bracket-game.pending{padding:0}.bowl-pending{padding:9px 8px;color:var(--muted);font-size:10px}
+.match-bar>div{min-width:0;overflow-wrap:anywhere;line-height:1.5}.match-bar .outline{flex-shrink:0}

@@ -6,6 +6,18 @@ export const PLAYOFF_TEAMS=12;
 export const SEASON_KEY='retro-flag-season-v1';
 export const ROUND_NAMES=['Wild Card','Quarterfinal','Semifinal','Championship'] as const;
 export type Round=typeof ROUND_NAMES[number];
+/** Names are tied to stable bracket slots, so previously saved seasons need no migration. */
+export const PLAYOFF_GAME_NAMES:Readonly<Record<Round,readonly string[]>>={
+  'Wild Card':['Pixel Kickoff Bowl','Crossfire Bowl','Blitz City Bowl','End Zone Express Bowl'],
+  'Quarterfinal':['Neon Skyline Bowl','Iron Flag Bowl','Turbo Turf Bowl','Thunder Route Bowl'],
+  'Semifinal':['Golden Flag Bowl','Gridiron Crown Bowl'],
+  'Championship':['Retro Flag Championship']
+};
+export function playoffGameName(fixture:Pick<Fixture,'id'|'round'>):string|null{
+  if(!fixture.round)return null;
+  const slot=Number(fixture.id.split('-')[1]);
+  return PLAYOFF_GAME_NAMES[fixture.round][slot]??fixture.round;
+}
 export interface Score { home:number; away:number }
 export interface Fixture { id:string; week:number; round?:Round; home:string; away:string; score:Score|null }
 export interface PlayerStats { games:number; touchdowns:number; completions:number; attempts:number; rushingYards:number; flags:number; interceptions:number; conversions:number }
