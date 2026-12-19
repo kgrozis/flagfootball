@@ -16,7 +16,8 @@ export function isNoRunZone(spot:number,field:FieldRules) {
 export function fieldPosition(spot:number,field:FieldRules) {
   return spot===field.midfield?'midfield':spot<field.midfield?'own '+spot:'opponent '+(field.length-spot);
 }
-export function opponentPossession(start:number,field:FieldRules,random:()=>number):OpponentDrive {
+export interface PossessionProfile { pass:number; run:number; runPreference:number }
+export function opponentPossession(start:number,field:FieldRules,random:()=>number,profile:PossessionProfile={pass:1,run:1,runPreference:.35}):OpponentDrive {
   let spot=Math.min(field.length-1,Math.max(1,Math.round(start)));
   const initial=spot, plays:OpponentPlay[]=[];
   let target=spot>=field.midfield?field.length:field.midfield, down=1;
@@ -29,15 +30,15 @@ export function opponentPossession(start:number,field:FieldRules,random:()=>numb
       plays.push({down,spot,kind:'punt',yards:gain,result:'punt'});spot+=gain;
       return finish('punt');
     }
-    const kind=isNoRunZone(spot,field)||random()<.65?'pass':'run';
+    const kind=isNoRunZone(spot,field)||random()<1-profile.runPreference?'pass':'run';
     const roll=random();
     let yards=0, result:OpponentPlay['result'];
     if(kind==='pass'){
-      if(roll<.075){plays.push({down,spot,kind,yards:0,result:'interception'});return finish('interception');}
-      if(roll<.32)result='incomplete';
-      else {result='complete';yards=3+Math.floor(random()*19);}
+      if(roll<Math.max(.035,Math.min(.17,.075/profile.pass))){plays.push({down,spot,kind,yards:0,result:'interception'});return finish('interception');}
+      if(roll<Math.max(.12,Math.min(.57,.32/profile.pass)))result='incomplete';
+      else {result='complete';yards=Math.max(1,Math.round((3+Math.floor(random()*19))*profile.pass));}
     }else{
-      result='run';yards=roll<.15?-2:2+Math.floor(random()*11);
+      result='run';yards=roll<Math.max(.06,Math.min(.35,.15/profile.run))?-2:Math.max(1,Math.round((2+Math.floor(random()*11))*profile.run));
     }
     const next=Math.max(1,Math.min(field.length,spot+yards));
     if(next>=field.length){plays.push({down,spot,kind,yards:next-spot,result:'touchdown'});spot=field.length;return finish('touchdown',6);}
