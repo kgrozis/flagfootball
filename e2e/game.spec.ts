@@ -85,3 +85,84 @@ test('play live defense, pick coverage, switch defenders, and finish a defensive
   await expect(page.locator('#result')).toBeVisible({timeout:18000});
   expect(errors).toEqual([]);
 });
+
+test('select an exhibition matchup and difficulty; render the chosen teams',async({page})=>{
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/');
+  await page.getByRole('button',{name:'Exhibition',exact:true}).click();
+  await expect(page.locator('#team-select option')).toHaveCount(16);await expect(page.locator('#away-select option')).toHaveCount(16);
+  await expect(page.locator('#difficulty-select option')).toHaveCount(4);
+  await page.locator('#team-select').selectOption('grizzlies');
+  await page.locator('#away-select').selectOption('twisters');
+  await page.locator('#difficulty-select').selectOption('legend');
+  await expect(page.locator('#team-preview')).toContainText('Chicago Grizzlies');
+  await page.getByRole('button',{name:'Start exhibition'}).click();
+  await expect(page.locator('#home-name')).toHaveText('CHICAGO GRIZZLIES');
+  await expect(page.locator('#away-name')).toHaveText('IOWA TWISTERS');
+  await expect(page.locator('#game-difficulty')).toHaveText('LEGEND');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button',{name:'Snap ball'}).click();
+  await expect(page.locator('#phase')).toHaveText('BALL LIVE');
+  expect(errors).toEqual([]);
+});
+
+test('create a season, show 16 teams and 10 games, and resume the saved season after reload',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Season',exact:true}).click();
+  await expect(page.locator('#setup-title')).toHaveText('Start your season');
+  await page.locator('#team-select').selectOption('sharks');
+  await page.locator('#difficulty-select').selectOption('rookie');
+  await page.getByRole('button',{name:'Start season'}).click();
+  await expect(page.locator('#season-title')).toHaveText('Miami Sharks season');
+  await expect(page.locator('#standings-body tr')).toHaveCount(16);
+  await expect(page.locator('#season-schedule .schedule-row')).toHaveCount(10);
+  await expect(page.locator('#season-stage')).toHaveText('WEEK 1 / 10');
+  const matchup=await page.locator('#season-matchup').textContent();
+  await page.reload();await page.getByRole('button',{name:'Season',exact:true}).click();
+  await expect(page.locator('#season-matchup')).toHaveText(matchup!);
+  await expect(page.locator('#season-subtitle')).toContainText('Rookie');
+  await page.getByRole('button',{name:'Play next game'}).click();
+  await expect(page.locator('#home-name')).toHaveText('MIAMI SHARKS');
+  await expect(page.locator('#game-format')).toHaveText('WEEK 1');
+  await expect(page.locator('#game-difficulty')).toHaveText('ROOKIE');
+  await expect(page.locator('canvas')).toBeVisible();
+});
+
+test('season dashboard fits a narrow viewport',async({page})=>{
+  await page.setViewportSize({width:390,height:844});await page.goto('/');
+  await page.getByRole('button',{name:'Season',exact:true}).click();
+  await page.getByRole('button',{name:'Start season'}).click();
+  await expect(page.locator('#standings-body tr')).toHaveCount(16);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(page.getByRole('button',{name:'Play next game'})).toBeVisible();
+});
+
+test('finish a season match through gameplay, save its result, and advance the week',async({page})=>{
+  test.setTimeout(90000);
+  await page.clock.install();
+  await page.goto('/');
+  await page.getByRole('button',{name:'Season',exact:true}).click();
+  await page.getByRole('button',{name:'Start season'}).click();
+  await page.getByRole('button',{name:'Play next game'}).click();
+  await page.locator('#defense-mode').selectOption('simulate');
+  // Play five complete drives using real keyboard/input and accelerated browser time.
+  for(let i=0;i<60;i++){
+    const phase=await page.locator('#phase').textContent();
+    if(phase==='FINAL')break;
+    if(phase==='OPPONENT DRIVE'){await page.locator('#action').click();continue;}
+    if(phase==='PLAY COMPLETE'){await page.locator('#result-next').click();continue;}
+    if(phase==='PRE-SNAP'){
+      const optionalPunt=await page.locator('#punt').isVisible(),mandatoryPunt=(await page.locator('#action').textContent())?.includes('Punt ball');
+      if(optionalPunt||mandatoryPunt){await page.locator(optionalPunt?'#punt':'#action').click();await page.clock.runFor(2000);}
+      else{await page.locator('#action').click();await page.keyboard.down('w');await page.clock.runFor(2600);await page.keyboard.up('w');}
+    }else await page.clock.runFor(1000);
+  }
+  await expect(page.locator('#phase')).toHaveText('FINAL');
+  await page.locator('#result-next').click();
+  await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 10');
+  await expect(page.locator('.schedule-row').first().locator('.schedule-score')).toHaveText(/^[WLT] [0-9]+–[0-9]+$/);
+  const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('retro-flag-season-v1')!));
+  expect(save.stats.games).toBe(1);expect(save.fixtures.filter((f:{score:unknown})=>f.score)).toHaveLength(8);
+  await page.reload();await page.getByRole('button',{name:'Season',exact:true}).click();
+  await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 10');
+});

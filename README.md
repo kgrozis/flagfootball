@@ -1,8 +1,8 @@
 # Retro Flag 🏈
 
-**v0.3.0 — Playable Defense & Extra Points**
+**v0.4.0 — Season Mode**
 
-An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations. Built as a father-son project.
+An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 16 original teams, a full league season, and four difficulty levels. Built as a father-son project.
 
 ## Play locally
 
@@ -11,13 +11,35 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# To play the v0.3 feature branch before it merges:
-git switch --track origin/feature/retro-flag-v0.3
+# To play the v0.4 feature branch before it merges:
+git switch --track origin/feature/retro-flag-v0.4
 npm ci
 npm run dev
 ```
 
 Open the URL printed by Vite (usually http://localhost:5173). Leave the server running while playing.
+
+## Exhibition, difficulty and teams
+
+The game opens in a familiar Lake City vs. Red Hawks exhibition on Pro. Select **Exhibition** in the header to choose either side from all 16 fictional teams and pick a difficulty. Teams have unique colors, passing, rushing, speed, coverage, and flag-pull ratings. An alternate jersey helps distinguish similar-colored opponents.
+
+| Difficulty | What changes |
+| --- | --- |
+| Rookie | Slower CPU reactions/reads, more forgiving flag-pull reach and timing, less accurate opposing QB |
+| Pro | Familiar v0.3 baseline with team rating differences |
+| All-Star | Tighter coverage, smarter CPU reads and play selection, tighter flag-pulling |
+| Legend | Fast CPU reads, aggressive coverage, precise manual defense |
+
+Ratings and difficulty affect live play and simulated opponent possessions. Changes to CPU movement speed are modest; timing, positioning and decisions matter.
+
+## Season mode
+
+1. Click **Season**, select your team and difficulty, then **Start season**. Difficulty is fixed for that season.
+2. Play ten distinct regular-season opponents. Every week has eight games, and the other seven are simulated automatically when your result is recorded.
+3. Follow the standings, schedule, cumulative statistics and scores. Regular-season games may tie. Teams are ranked by wins plus half a win per tie, then point differential, points scored and stable team ID.
+4. The top twelve teams qualify for the playoffs. Seeds 1–4 get a **first-round bye**. Wild Card: #5 vs. #12, #6 vs. #11, #7 vs. #10, #8 vs. #9. Surviving teams are reseeded each round (highest vs lowest remaining seed). Four quarterfinals, two semifinals and a championship follow.
+5. A tied playoff game continues with extra pairs of possessions, each team starting at its own five, until there is a winner. CPU-only ties use a simulated conversion shootout. If you fail to qualify or are eliminated, you can still simulate through the championship.
+6. Completed games and the league schedule are saved automatically in your browser. Click Season after returning to the game to resume. Unfinished games restart at their opening snap; saves are not synced across browsers/computers. New Season replaces the current season after confirmation.
 
 ## Offense
 
@@ -30,12 +52,12 @@ Open the URL printed by Vite (usually http://localhost:5173). Leave the server r
 
 ## Defense
 
-After your drive, the Red Hawks take possession and attack toward the left. Choose **Man Coverage**, **Cover Two**, or **Blitz** before each snap, then press **Space** or **Start defense**. The computer picks and executes its own offensive plays, following the same rules as Lake City.
+After your drive, the opponent takes possession and attacks toward the left. Choose **Man Coverage**, **Cover Two**, or **Blitz** before each snap, then press **Space** or **Start defense**. The computer picks and executes its own offensive plays, following the same rules as Lake City.
 
 | Input | Action |
 | --- | --- |
 | WASD / arrows | Move your selected blue defender (screen-relative field directions). |
-| Tab / 1–5 | Cycle or select a defender; you can also click a blue player or a defender button. |
+| Tab / 1–5 | Cycle or select a defender; you can also click one of your defenders or a defender button. |
 | Space | Pull the flag when near the runner, or contest a pass when the ball is airborne. |
 | E | Contest an airborne pass. Get into the passing lane near the descending ball. |
 | Shift | Sprint once per play. |
@@ -53,11 +75,11 @@ Touchdowns are worth six points, followed by one conversion attempt:
 | 1 point (press 1) | Opponent's 5-yard line | Pass only |
 | 2 points (press 2) | Opponent's 10-yard line | Run or pass |
 
-Choose the attempt, choose a legal play, and snap. A successful try adds the chosen points; a failed try earns none. No retries or punts. Red Hawks also attempt conversions: the computer chooses the value and you defend the attempt (or it is simulated in Simulate mode).
+Choose the attempt, choose a legal play, and snap. A successful try adds the chosen points; a failed try earns none. No retries or punts. Your opponent also attempts conversions: the computer chooses the value and you defend the attempt (or it is simulated in Simulate mode).
 
 ## Game flow
 
-Each team gets five drives. Field position carries over after punts, turnovers and interceptions; following a score or punt touchback, the next team starts at its own five. Review the opponent's possession recap before returning to offense. Win by outscoring the Red Hawks. Touch controls are available on narrow/touch screens.
+Each team gets five drives. Field position carries over after punts, turnovers and interceptions; following a score or punt touchback, the next team starts at its own five. Review the opponent's possession recap before returning to offense. Win by outscoring the opponent. Touch controls are available on narrow/touch screens.
 
 ## Development
 
@@ -73,7 +95,10 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 
 | Path | Purpose |
 | --- | --- |
-| `src/simulation.ts` | Game rules, live possessions, conversions, player movement and CPU AI |
+| `src/simulation.ts` | Game rules, live possessions, conversions, ratings/difficulty, overtime, player movement and CPU AI |
+| `src/teams.ts` | Sixteen fictional teams, ratings, difficulty profiles and jersey contrast |
+| `src/season.ts` | Schedule, league simulation, standings, playoff seeding and versioned saves |
+| `src/league-ui.ts` | Match setup, season dashboard, results and browser save/resume |
 | `src/opponent.ts` | Rules-aware simulated opponent possessions |
 | `src/coverage.ts` | Pass breakup and interception probability |
 | `src/projection.ts` | World-to-screen diagonal camera transform |
@@ -83,8 +108,8 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 | `e2e/` | Browser tests |
 | `docs/GAME_DESIGN.md` | Design and playtesting roadmap |
 
-## v0.3 scope
+## v0.4 scope
 
-Simplified arcade rules on a 60-yard field. Punts are animated; punts and interceptions end the possession immediately without a return. Coverage and CPU play-calling are tunable arcade mechanics, not real-world statistics. No multiplayer, franchise mode, controller mapping, real player/team licensing, sound, or saved progress yet. All graphics are drawn procedurally; all teams and plays are original.
+Simplified arcade rules on a 60-yard field. Punts are animated; punts and interceptions end the possession immediately without a return. Coverage and CPU play-calling are tunable arcade mechanics, not real-world statistics. One saved season per browser; no in-progress match saves, player rosters, multiplayer, franchise management, controller mapping, real player/team licensing, sound or cloud sync yet. Difficulty and team ratings are first-pass arcade tuning parameters, not final competitive balance. All graphics are drawn procedurally; all teams and plays are original.
 
 Contributions should be made on feature branches and reviewed in pull requests. See [AGENTS.md](AGENTS.md).

@@ -2,13 +2,13 @@
 
 ## Objective
 
-Outscore the Red Hawks across five offensive drives per team. The game should feel immediately playable while rewarding good route selection, timing and movement.
+Outscore the opponent across five offensive drives per team (with extra possession pairs for a tied user playoff game). The game should feel immediately playable while rewarding good route selection, timing and movement.
 
 ## Visual identity
 
-An original pixel-style sports game with an oblique 2.5D football field. Navy and gold Lake City uniforms versus coral Red Hawks. Small visible flags and shadows identify the athletes. The entire 60-yard field remains visible by the creators' choice.
+An original pixel-style sports game with an oblique 2.5D football field. The classic navy and gold Lake City uniforms and coral Red Hawks are joined by 14 other fictional teams with distinctive uniforms and endzones. Small visible flags and shadows identify the athletes. The entire 60-yard field remains visible by the creators' choice.
 
-## v0.3 rules and playbooks
+## v0.4 rules and playbooks
 
 - Playbook: choose between downs. Crossfire (crossing routes), Sideline Flood (width), Jet Stream (deep routes), Inside Handoff (middle), Left Sweep (upper sideline), Right Sweep (lower sideline). Pass cards use yellow route art; the rush runner has a green path. Handoff is automatic on snap.
 - The QB can move behind and up to the line of scrimmage but never run beyond it. Non-QB ball carriers can advance the ball.
@@ -18,9 +18,19 @@ An original pixel-style sports game with an oblique 2.5D football field. Navy an
 - Pass-only zones: scrimmage yards 25–29 and 55–59. Handoffs are unavailable, and a pass must reach at least the line of scrimmage; yards after the catch are legal. Punts remain permitted when otherwise legal. Run selection resets to a pass when entering a no-run zone.
 - Punts travel visibly downfield up to 35 yards, with a touchback if the kick reaches the end zone; the challenge records the punt and transfers possession to Red Hawks at the resulting field position (own five on a touchback).
 - One juke per play. Out of bounds or flag pull ends a play; touchdown is six points. The challenge consists of five drives each. The player can control defense during Red Hawks possessions (default), or choose Simulate while on offense to skip them. Following a score the opponent starts at its own five; following a turnover it starts at the mirrored spot of the turnover. Punt and interception returns are not yet playable. The possession recap displays the opponent’s start location, play-by-play, outcome, conversion and score. The player wins by outscoring the opponent.
-- On defense: the field direction reverses; the user controls one of five blue defenders at a time. Choose Man Coverage, Cover Two or Blitz before the snap. Switch with Tab, 1–5 or a click. Movement is screen-relative. The selected defender must manually pull the flag with Space near the carrier (short reach and timing window), or contest a low pass with Space/E; manual contesting improves the coverage roll. Four AI teammates automatically pursue and cover. Shift gives one brief sprint. The CPU selects its own legal run/pass/punt and targets open receivers.
+- On defense: the field direction reverses; the user controls one of five defenders on the selected team at a time. Choose Man Coverage, Cover Two or Blitz before the snap. Switch with Tab, 1–5 or a click. Movement is screen-relative. The selected defender must manually pull the flag with Space near the carrier (short reach and timing window), or contest a low pass with Space/E; manual contesting improves the coverage roll. Four AI teammates automatically pursue and cover. Shift gives one brief sprint. The CPU selects its own legal run/pass/punt and targets open receivers.
 - After any touchdown, there is one conversion play. **One point** from the opponent's five: pass only. **Two points** from the opponent's ten: pass or run. No punt or retry. QB restrictions still apply. A touchdown during the try adds only the selected conversion value, not another six points. CPU chooses its try automatically, playable or simulated according to the selected defensive mode.
-- The scoreboard records points, drives, touchdowns, completions/attempts, rushing yards, opponent pass breakups/interceptions, punts, plays, conversions made/attempted, and Lake City defensive flag pulls, pass breakups and interceptions.
+- The scoreboard records points, drives, touchdowns, completions/attempts, rushing yards, opponent pass breakups/interceptions, punts, plays, conversions made/attempted, and player-team defensive flag pulls, pass breakups and interceptions.
+
+## Season & difficulty (v0.4)
+
+- 16 original teams with 5 ratings on an 80-neutral scale: passing affects throw flight and catch tolerance; rushing and speed affect ball-carrier and route movement; coverage affects contest probabilities; flag rating affects reach. In CPU simulations, offensive ratings are compared against opposing defensive ratings.
+- Four difficulty profiles (Rookie, Pro, All-Star, Legend). Adjust the CPU's reaction delay, throw timing and target selection, CPU accuracy, coverage rolls, pursuit, flag reach, and the player's flag/contest input windows. All-Star/Legend adapt run/pass tendencies to the chosen defensive formation and yards to go. No changes to legal formations or field rules. Pro with the two original default teams closely matches v0.3.
+- Ten rounds of a shuffled round-robin schedule: 16 teams, 8 matchups a week, 80 total games, no repeat opponents. Player plays 1 match per week, and the other 7 are simulated with the same field/possession rules and conversions. CPU-vs-CPU games don't depend on the user's difficulty setting. Scores may tie during regular season.
+- Standings sort by wins plus half a tie, then point differential, points scored, team ID. The top 12 qualify; 1–4 get Wild Card byes. Seed 5 plays 12, 6 plays 11, 7 plays 10, 8 plays 9. Highest seed plays lowest remaining seed in each subsequent round. Four Wild Card games + four quarterfinals + two semifinals + championship = 11 playoff games. User games tied after five drives each get paired overtime possessions from own five until a winner. CPU-only ties use a simulated conversion shootout, with a bounded fallback.
+- Local browser storage contains the versioned schedule, difficulty, scores, seeds, bracket and player statistics. Results save once at final score, not during the game. No account/cloud sync. A new season replaces the old one on confirmation; a corrupted/incompatible save is rejected with a message.
+- Every player can pick any team and opponent for standalone exhibitions; season settings cannot change midseason. Teams use color-aware alternate jerseys for readability.
+- Game architecture retains a pure simulation and new pure league model. Exhibition mode opens immediately on default settings; menu/dashboard screens pause gameplay, and season results are recorded once when the simulation reaches the final phase.
 
 ## Architecture
 
@@ -33,11 +43,13 @@ Simulation (yard coordinates and time) -> projection (oblique screen coordinates
 3. Are the pass-only strips, disabled run plays, mandatory punt and optional punt obvious?
 4. Is the diagonal field readable at phone size?
 5. Is live defense fun and challenging? Can you switch and pull flags easily? Are the three formations meaningfully different? Is one point easier than two?
+6. Does Rookie feel approachable? Does Legend reward smarter decisions rather than feel unfair? Are team ratings noticeable?
+7. Does the 10-game season feel the right length and is the playoff bracket easy to follow?
 
 ## Next proposed releases (not committed features)
 
 - v0.3 (implemented): playable defensive possessions, conversions, and three defensive formations.
-- v0.4 candidates: live punt/interception returns, difficulty tuning, custom teams/player names, original sound effects and animations.
-- Later releases: season mode, local head-to-head multiplayer and a playbook editor.
+- v0.4 (implemented): 16 teams, four difficulties, 10-game season, 12-team playoffs, browser save/resume.
+- Later releases: live punt/interception returns, roster and player progression, original sound effects, local head-to-head multiplayer and a playbook editor.
 
 Decisions belong to the project creators: playtest each release together and prioritize the next feature in GitHub Issues.
