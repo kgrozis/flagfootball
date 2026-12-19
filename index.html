@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#101b24" />
+  <title>Retro Flag | Five-Drive Challenge</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">⚑</span><div><h1>RETRO<span>FLAG</span></h1><p>5-on-5 arcade football</p></div></div>
+      <div class="version">V0.1 <span>•</span> FIRST SEASON</div>
+      <button id="restart" class="outline" type="button">↻ New game</button>
+    </header>
+    <section class="scoreboard" aria-label="Scoreboard">
+      <div class="score-team"><span class="team-dot blue"></span><div><small>YOUR TEAM</small><strong>LAKE CITY</strong></div><b id="score">00</b></div>
+      <div class="game-status"><small id="drive">DRIVE 1 / 5</small><strong id="down">1ST &amp; 25</strong><span id="spot">OWN 5 YD</span></div>
+      <div class="score-team opponent"><div><small>DEFENSE</small><strong>RED HAWKS</strong></div><span class="team-dot red"></span></div>
+    </section>
+    <section class="arena" aria-label="Football game">
+      <div id="game" aria-label="Diagonal football field"></div>
+      <div class="arena-top"><span class="live-dot"></span><span id="phase">PRE-SNAP</span><span class="arena-divider"></span><span>LAKESIDE PARK</span></div>
+      <div class="arena-bottom"><span class="legend"><i class="los"></i> Line of scrimmage</span><span class="legend"><i class="first"></i> First down / goal</span><span class="legend"><i class="control"></i> Your player</span></div>
+      <div id="result" class="result" role="status" hidden><div class="result-kicker" id="result-label">PLAY COMPLETE</div><h2 id="result-title"></h2><p id="result-detail"></p><button id="result-next" class="primary">Next play <kbd>SPACE</kbd></button></div>
+    </section>
+    <section class="play-panel">
+      <div class="panel-heading"><div><div class="eyebrow" id="panel-label">PLAYBOOK</div><h2 id="panel-title">Choose your play</h2></div><button id="action" class="primary">Snap ball <kbd>SPACE</kbd></button></div>
+      <div id="playbook" class="playbook"></div>
+      <div id="passing" class="passing" hidden></div>
+      <p id="hint" class="hint" aria-live="polite">Choose a play, then snap. Read the defense and pass to an open receiver.</p>
+    </section>
+    <section class="bottom-panel">
+      <div class="controls"><div class="eyebrow">CONTROLS</div><div class="keys"><span><kbd>W A S D</kbd> / <kbd>↑ ← ↓ →</kbd> Move</span><span><kbd>1–4</kbd> Pass</span><span><kbd>SHIFT</kbd> Juke once per play</span></div>
+      <div class="touch-controls" aria-label="Touch movement"><button data-move="up" aria-label="Move up">↑</button><div><button data-move="left" aria-label="Move left">←</button><button data-move="down" aria-label="Move down">↓</button><button data-move="right" aria-label="Move right">→</button></div></div></div>
+      <div class="stats"><div><span>TOUCHDOWNS</span><b id="tds">0</b></div><div><span>PASSING</span><b id="passing-stat">0 / 0</b></div><div><span>PLAYS</span><b id="plays">0</b></div></div>
+    </section>
+    <footer>RETRO FLAG <span>•</span> An original father-son game <span>•</span> Built for the love of football</footer>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
