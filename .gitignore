@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Retro Flag / Node, Vite and Playwright
+node_modules/
+dist/
+.vite/
+*.local
+playwright-report/
+test-results/
+.DS_Store
