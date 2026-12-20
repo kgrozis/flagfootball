@@ -249,14 +249,18 @@ test('high-resolution canvas still supports clicking receivers',async({page})=>{
   await page.goto('/');
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.getByRole('button',{name:'Snap ball'}).click();
-  const box=await page.locator('canvas').boundingBox();
-  // Resolve receiver position through the live adaptive camera.
-  const camera=await page.locator('#game').evaluate(e=>{
-    const d=(e as HTMLElement).dataset;return {x:Number(d.cameraX),y:Number(d.cameraY),zoom:Number(d.cameraZoom),receivers:JSON.parse(d.receivers!) as {id:number;x:number;y:number}[]};
+  // Clicking the snap button scrolls the page below the field on short viewports.
+  // Bring the actual canvas into view, then read the displayed camera and bounds together.
+  await page.locator('canvas').scrollIntoViewIfNeeded();
+  const {x,y,visible}=await page.locator('#game').evaluate(e=>{
+    const d=(e as HTMLElement).dataset,box=e.querySelector('canvas')!.getBoundingClientRect();
+    const receiver=JSON.parse(d.receivers!)[0] as {x:number;y:number};
+    const x=box.x+(.5+(receiver.x-Number(d.cameraX))*Number(d.cameraZoom)/1650)*box.width;
+    const y=box.y+(.5+(receiver.y-23-Number(d.cameraY))*Number(d.cameraZoom)/855)*box.height;
+    return {x,y,visible:x>=0&&x<window.innerWidth&&y>=0&&y<window.innerHeight};
   });
-  const receiver=camera.receivers[0]!;
-  await page.mouse.click(box!.x+(.5+(receiver.x-camera.x)*camera.zoom/1650)*box!.width,
-    box!.y+(.5+(receiver.y-23-camera.y)*camera.zoom/855)*box!.height);
+  expect(visible).toBe(true);
+  await page.mouse.click(x,y);
   await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
 });
 
