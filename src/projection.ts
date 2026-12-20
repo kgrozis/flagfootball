@@ -6,5 +6,5 @@ export function unprojectVector(p:Point):Point{
   const det=7*3.8+23*24;
   return {x:(3.8*p.x-24*p.y)/det,y:(23*p.x+7*p.y)/det};
 }
-/** 570 logical pixels / 23 pixels per yard: about 25 yards, including sideline shear. */
+/** Field-centered focus for the close tracking view; adaptive framing lives in camera.ts. */
 export function cameraCenter(spot:number):Point{return project({x:Math.min(64,Math.max(-4,spot)),y:14});}

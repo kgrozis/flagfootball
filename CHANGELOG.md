@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- Adaptive passing camera keeps the quarterback, all receivers, defenders and airborne ball in frame; eases back in after the catch or handoff.
+- Receiver labels and click targeting adapt to zoom, and the minimap and weather effects follow the actual viewport.
+- Regression tests for all team pass routes, mirrored defense, long routes and clicking a receiver at wide zoom.
+
 ## 0.7.0
 
 - 24 teams, 120 regular-season fixtures, all-team bracket with eight first-round byes, 22 bowls and championship; all 24 stadiums and playbooks.

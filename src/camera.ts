@@ -1,0 +1,69 @@
+import { FIELD, type Point, type Simulation } from './simulation';
+import { cameraCenter, project } from './projection';
+
+export type CameraFrame = Point & { zoom: number };
+export type Viewport = { width: number; height: number };
+export type Bounds = { left: number; right: number; top: number; bottom: number };
+export const CLOSE_ZOOM = 1.5;
+export const GAME_VIEWPORT: Viewport = { width: 1650, height: 855 };
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+// Include the entire pixel sprite (feet, flag, active ring) and space for receiver badges.
+const playerBounds = (p: Point): Bounds => ({ left: p.x-28, right: p.x+28, top: p.y-85, bottom: p.y+14 });
+const ballBounds = (p: Point, height = 0): Bounds => ({ left: p.x-8, right: p.x+8, top: p.y-height-8, bottom: p.y+8 });
+function union(bounds: Bounds[]): Bounds {
+  return {
+    left: Math.min(...bounds.map(b => b.left)), right: Math.max(...bounds.map(b => b.right)),
+    top: Math.min(...bounds.map(b => b.top)), bottom: Math.max(...bounds.map(b => b.bottom))
+  };
+}
+export const projectMatch = (p: Point, onDefense: boolean): Point =>
+  project({ x: onDefense ? FIELD.length-p.x : p.x, y: p.y });
+
+export function cameraSubjects(sim: Simulation): { bounds: Bounds; preferred: Point } {
+  const at = (p: Point) => projectMatch(p, sim.onDefense);
+  const pre = sim.phase==='ready'||sim.phase==='strategy'||sim.phase==='conversion';
+  const wide = pre || !!sim.flight || (sim.phase==='live' && sim.play.kind==='pass' && sim.carrier===0);
+  const subjects = (wide ? [...sim.offense, ...sim.defense] : [sim.controlledPlayer, sim.offense[sim.carrier]!])
+    .map(p => playerBounds(at(p)));
+  subjects.push(ballBounds(at(sim.ball), sim.flight ? sim.ballHeight : 0));
+  if (sim.flight) subjects.push(ballBounds(at(sim.flight.to)));
+  const bounds = union(subjects);
+  // Keep the passing pocket and receivers together. After a catch or handoff,
+  // return to the close, field-centered view around the ball / selected defender.
+  const focus = sim.onDefense ? sim.controlledPlayer.x : sim.ball.x;
+  const preferred = wide
+    ? { x: (bounds.left+bounds.right)/2, y: (bounds.top+bounds.bottom)/2 }
+    : cameraCenter(sim.onDefense ? FIELD.length-focus : focus);
+  return { bounds, preferred };
+}
+
+// Zoom out as soon as needed to avoid clipping. Ease the zoom back in and pan
+// smoothly, but constrain the center so required subjects never leave the safe area.
+export function fitCamera(bounds: Bounds, preferred: Point, previous: CameraFrame, dt: number,
+  viewport = GAME_VIEWPORT, snap = false): CameraFrame {
+  const usableWidth = viewport.width * .87;
+  const usableHeight = viewport.height * .73;
+  const targetZoom = Math.min(CLOSE_ZOOM, usableWidth/Math.max(1, bounds.right-bounds.left),
+    usableHeight/Math.max(1, bounds.bottom-bounds.top));
+  const zoom = snap || targetZoom <= previous.zoom ? targetZoom
+    : previous.zoom+(targetZoom-previous.zoom)*(1-Math.exp(-dt/400));
+  const smooth = snap ? 1 : 1-Math.exp(-dt/140);
+  const hw = usableWidth/(2*zoom), hh = usableHeight/(2*zoom);
+  return {
+    x: clamp(previous.x+(preferred.x-previous.x)*smooth, bounds.right-hw, bounds.left+hw),
+    y: clamp(previous.y+(preferred.y-previous.y)*smooth, bounds.bottom-hh, bounds.top+hh),
+    zoom
+  };
+}
+
+/** Visible portion of the 60-yard field centerline, in screen order. */
+export function cameraWindow(frame: CameraFrame, viewport = GAME_VIEWPORT): { start: number; width: number } {
+  const start = project({ x: 0, y: FIELD.width/2 });
+  const finish = project({ x: FIELD.length, y: FIELD.width/2 });
+  const yd = (start.y-finish.y)/FIELD.length;
+  const center = (start.y-frame.y)/yd;
+  const half = viewport.height/(2*frame.zoom*yd);
+  const low = clamp(center-half, 0, FIELD.length), high = clamp(center+half, 0, FIELD.length);
+  return { start: low/FIELD.length*100, width: (high-low)/FIELD.length*100 };
+}

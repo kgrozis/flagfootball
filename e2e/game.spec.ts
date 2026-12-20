@@ -250,22 +250,62 @@ test('high-resolution canvas still supports clicking receivers',async({page})=>{
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.getByRole('button',{name:'Snap ball'}).click();
   const box=await page.locator('canvas').boundingBox();
-  // Map receiver 1 through the tracking camera's actual world center.
-  const camera=await page.locator('#game').evaluate(e=>({x:Number((e as HTMLElement).dataset.cameraX),y:Number((e as HTMLElement).dataset.cameraY)}));
-  const px=550+(5.2-30)*7+(4-14)*24,py=1000-(5.2+7)*23+(4-14)*3.8;
-  await page.mouse.click(box!.x+(px-camera.x+550)/1100*box!.width,
-    box!.y+(py-23-camera.y+285)/570*box!.height);
+  // Resolve receiver position through the live adaptive camera.
+  const camera=await page.locator('#game').evaluate(e=>{
+    const d=(e as HTMLElement).dataset;return {x:Number(d.cameraX),y:Number(d.cameraY),zoom:Number(d.cameraZoom),receivers:JSON.parse(d.receivers!) as {id:number;x:number;y:number}[]};
+  });
+  const receiver=camera.receivers[0]!;
+  await page.mouse.click(box!.x+(.5+(receiver.x-camera.x)*camera.zoom/1650)*box!.width,
+    box!.y+(.5+(receiver.y-23-camera.y)*camera.zoom/855)*box!.height);
   await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
 });
 
 
 test('scrolling camera follows a runner and keeps the field mini-map visible',async({page})=>{
-  await page.goto('/');await page.getByRole('button',{name:'Start game',exact:true}).click();
+  await page.goto('/');
+  await page.getByRole('button',{name:'Exhibition',exact:true}).click();
+  await page.locator('#difficulty-select').selectOption('rookie');
+  await page.getByRole('button',{name:'Start exhibition'}).click();
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
   await expect(page.locator('#mini-field')).toBeVisible();
-  await page.getByRole('button',{name:/Inside Handoff/}).click();
+  await page.getByRole('button',{name:/Left Sweep/}).click();
   await page.getByRole('button',{name:'Snap ball'}).click();
+  // Move outside the rush lane while the camera settles on the handed-off ball.
+  await page.keyboard.down('a');await page.waitForTimeout(400);await page.keyboard.up('a');
   const start=Number(await page.locator('#game').getAttribute('data-camera-y'));
-  await page.keyboard.down('w');await page.keyboard.press('Shift');await page.waitForTimeout(1600);await page.keyboard.up('w');
-  const end=Number(await page.locator('#game').getAttribute('data-camera-y'));
-  expect(Math.abs(end-start)).toBeGreaterThan(50);
+  await page.keyboard.down('w');await page.keyboard.press('Shift');
+  try {
+    await expect.poll(async()=>start-Number(await page.locator('#game').getAttribute('data-camera-y')),{timeout:2200}).toBeGreaterThan(50);
+  } finally { await page.keyboard.up('w'); }
+});
+
+
+test('camera zooms out for deep receivers, keeps them visible and supports a distant click',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Exhibition',exact:true}).click();
+  await page.locator('#difficulty-select').selectOption('rookie');
+  await page.getByRole('button',{name:'Start exhibition'}).click();
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
+  await page.getByRole('button',{name:/Jet Stream/}).click();
+  const game=page.locator('#game');
+  const before=Number(await game.getAttribute('data-camera-zoom'));
+  await page.getByRole('button',{name:'Snap ball'}).click();
+  // The snap button sits below the canvas; ensure its upper edge is visible
+  // before using viewport coordinates to click a deep receiver.
+  await page.locator('canvas').scrollIntoViewIfNeeded();
+  await expect.poll(async()=>Number(await game.getAttribute('data-camera-zoom')),{timeout:3500}).toBeLessThan(before-.10);
+  const box=await page.locator('canvas').boundingBox();
+  const camera=await game.evaluate(e=>{
+    const d=(e as HTMLElement).dataset;return {x:Number(d.cameraX),y:Number(d.cameraY),zoom:Number(d.cameraZoom),receivers:JSON.parse(d.receivers!) as {id:number;x:number;y:number}[]};
+  });
+  for(const p of camera.receivers){
+    expect(Math.abs(p.x-camera.x)*camera.zoom).toBeLessThan(1650/2);
+    expect((p.y-85-camera.y)*camera.zoom).toBeGreaterThan(-855/2);
+    expect((p.y+14-camera.y)*camera.zoom).toBeLessThan(855/2);
+  }
+  await expect(page.locator('#phase')).toHaveText('BALL LIVE');
+  const deep=camera.receivers[0]!;
+  await page.mouse.click(box!.x+(.5+(deep.x-camera.x)*camera.zoom/1650)*box!.width,
+    box!.y+(.5+(deep.y-23-camera.y)*camera.zoom/855)*box!.height);
+  await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
 });

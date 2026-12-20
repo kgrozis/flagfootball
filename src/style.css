@@ -204,7 +204,7 @@
 /* v0.7 tracking camera and original halftime broadcast */
 #mini-field{position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:4px;font-size:9px;color:#ecedca;background:#152b33e8;padding:5px;border:1px solid #6d8e7c;pointer-events:none}
 #mini-field i{display:block;position:relative;width:95px;height:13px;background:repeating-linear-gradient(90deg,#397d4e 0 14px,#d8deb460 14px 15px);border:1px solid #c4dbc2}
-#mini-field i:before{content:'';position:absolute;left:var(--view,0%);width:35%;height:100%;border:1px solid #ffe387;background:#ffe38729;box-sizing:border-box}
+#mini-field i:before{content:'';position:absolute;left:var(--view,0%);width:var(--view-width,35%);height:100%;border:1px solid #ffe387;background:#ffe38729;box-sizing:border-box}
 #mini-field i:after{content:'';position:absolute;left:var(--ball,8%);top:3px;width:5px;height:5px;background:#fff5ae;border-radius:50%;box-shadow:0 0 3px #000}
 .hot-status{position:absolute;left:12px;top:37px;padding:4px 8px;background:#663017ee;color:#ffe29a;border:1px solid #ffa45b;font-size:11px;font-weight:bold;pointer-events:none;max-width:80%}
 .play-notices{background:#503724;border:1px solid #f1b36b;padding:10px;color:#ffe2aa;font-weight:bold;font-size:12px}
