@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { createSeason,currentFixture,recordGame,simulateRound,readSeason,simulateMatch,type Season,standings } from '../src/season';
+import { createSeason as createLeagueSeason,currentFixture,recordGame,simulateRound,readSeason,simulateMatch,type Season,standings } from '../src/season';
 import { Simulation } from '../src/simulation';
 import { awardRaces, statLeaders, seasonBox, teamAwards, weeklyPlayers } from '../src/awards';
 import { rosterFor, overall } from '../src/rosters';
@@ -7,10 +7,12 @@ import { beginDraft,draftChoices,draftComplete,selectProspect,finishDraft,curren
 import { credit, type BoxScore } from '../src/player-stats';
 import { stadiumFor, STADIUMS } from '../src/stadiums';
 import { leagueDate } from '../src/match-day';
-import { TEAMS } from '../src/teams';
+import { TEAMS as ALL_TEAMS } from '../src/teams';
+const TEAMS=ALL_TEAMS.slice(0,24);
+const createSeason=(team:Parameters<typeof createLeagueSeason>[0],difficulty:Parameters<typeof createLeagueSeason>[1],random?:()=>number)=>createLeagueSeason(team,difficulty,random,24);
 const stats={touchdowns:2,completions:3,attempts:4,rushingYards:10,flags:3,interceptions:0,conversions:2};
 const seeded=()=>{let x=123;return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return .02+.96*x/4294967296;};};
-function finishSelections(s:Season){for(let i=0;i<5;i++){const d=s.draft!;expect(currentDraftTeam(d)).toBe(s.team);s=selectProspect(s,draftChoices(d,s.team)[0]!.id);}return s;}
+function finishSelections(s:Season){for(let i=0;i<(s.draft!.rounds??5);i++){const d=s.draft!;expect(currentDraftTeam(d)).toBe(s.team);s=selectProspect(s,draftChoices(d,s.team)[0]!.id);}return s;}
 describe('v0.6 individual stats and awards',()=>{
  it('records actual live passing, receiving and rushing TDs without counting conversions',()=>{
    const g=new Simulation(()=>.999,'play');
@@ -58,11 +60,11 @@ describe('draft and franchises',()=>{
  it('drafts in reverse standings order after the championship, advances year and preserves history',()=>{
    let s=createSeason('lake','pro',seeded());while(!s.finished){const f=currentFixture(s);s=f?recordGame(s,f.id,35,0,stats,seeded()):simulateRound(s,seeded());}
    const champion=s.champion,order=standings(s).map(r=>r.team).reverse();
-   s=beginDraft(s);expect(s.draft!.order).toEqual(order);expect(s.draft!.year).toBe(2028);s=finishSelections(s);expect(draftComplete(s.draft!)).toBe(true);
+   s=beginDraft(s);expect(s.draft!.order).toEqual([...ALL_TEAMS.slice(24).map(t=>t.id),...order]);expect(s.draft!.year).toBe(2028);s=finishSelections(s);expect(draftComplete(s.draft!)).toBe(true);
    s=finishDraft(s,seeded());expect(s.year).toBe(2028);expect(s.fixtures.every(f=>!f.score)).toBe(true);expect(s.history?.[0]?.champion).toBe(champion);expect(s.draftedYear).toBe(2028);expect(leagueDate(1,2028)).toBe('2028-09-03');
  });
  it('has twenty-four distinct stadium names, visual themes and field colors',()=>{
-   expect(Object.keys(STADIUMS)).toHaveLength(24);expect(new Set(TEAMS.map(t=>stadiumFor(t.id).name)).size).toBe(24);expect(new Set(TEAMS.map(t=>stadiumFor(t.id).style)).size).toBe(24);
+   expect(Object.keys(STADIUMS)).toHaveLength(42);expect(new Set(TEAMS.map(t=>stadiumFor(t.id).name)).size).toBe(24);expect(new Set(TEAMS.map(t=>stadiumFor(t.id).style)).size).toBe(24);
  });
 });
 

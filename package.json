@@ -1,22 +1,25 @@
 {
   "name": "retro-flag",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build --ssr src/online-host.ts --outDir dist-server",
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "start:online": "node dist-server/online-host.js"
   },
   "keywords": [],
   "type": "module",
   "dependencies": {
-    "phaser": "^3.90.0"
+    "phaser": "^3.90.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
     "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
     "typescript": "^5.9.3",
     "vite": "^7.2.2",
     "vitest": "^4.0.9"

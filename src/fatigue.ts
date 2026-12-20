@@ -1,4 +1,5 @@
 import type { Athlete, Roster } from './rosters';
+export const FATIGUE_WARNING=55;
 const attrs=['speed','passing','rushing','catching','coverage','flags'] as const;
 export class Fatigue {
   private readonly energy=new Map<string,number>();
@@ -10,6 +11,9 @@ export class Fatigue {
       this.energy.set(id,Math.max(30,Math.min(100,this.get(id)+delta)));
     }
   }
+  needsRest(id:string|undefined){return this.get(id)<FATIGUE_WARNING;}
+  snapshot(){return Object.fromEntries(this.energy);}
+  restore(entries:Record<string,number>){this.energy.clear();for(const [id,v] of Object.entries(entries))this.energy.set(id,v);}
   halftime(){for(const [id,energy] of this.energy)this.energy.set(id,Math.min(100,energy+22));}
   ratings(a:Athlete):Athlete{
     const loss=Math.floor((100-this.get(a.id))*.18);
@@ -18,9 +22,9 @@ export class Fatigue {
   }
 }
 /** Exchange just one starter and that unit's reserve, keeping player IDs unique. */
-export function swapReserve(r:Roster,unit:'offense'|'defense',slot:number):Roster|null{
+export function swapReserve(r:Roster,unit:'offense'|'defense',slot:number,reserveIndex=unit==='offense'?0:1):Roster|null{
   if(!Number.isInteger(slot)||slot<0||slot>=5)return null;
-  const reserves=[...(r.reserves??[])],index=unit==='offense'?0:1;
+  const reserves=[...(r.reserves??[])],index=reserveIndex;
   const starter=r[unit][slot],reserve=reserves[index];if(!starter||!reserve)return null;
   const side=[...r[unit]];side[slot]=reserve;reserves[index]=starter;
   return {...r,[unit]:side,reserves};

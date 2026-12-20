@@ -1,8 +1,8 @@
 # Retro Flag 🏈
 
-**v0.8.1 — Dynasty Edition / Visual Polish**
+**v0.9 — Rivalry Edition**
 
-An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 24 original teams, a full league season, and four difficulty levels. Built as a father-son project.
+An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 40 original teams, a full league season, and six difficulty levels. Built as a father-son project.
 
 ## Play locally
 
@@ -11,8 +11,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# Optional: to play the v0.8.1 feature branch before it merges:
-# git switch --track origin/feature/retro-flag-v0.8.1
+# Optional: to play the v0.9 feature branch before it merges:
+# git switch --track origin/feature/retro-flag-v0.9
 npm ci
 npm run dev
 ```
@@ -21,7 +21,7 @@ Open the URL printed by Vite (usually http://localhost:5173). Leave the server r
 
 ## Exhibition, difficulty and teams
 
-The game opens in a familiar Lake City vs. Red Hawks exhibition on Pro. Select **Exhibition** in the header to choose either side from all 24 fictional teams and pick a difficulty. Teams have unique colors, passing, rushing, speed, coverage, and flag-pull ratings. An alternate jersey helps distinguish similar-colored opponents.
+The game opens in a familiar Lake City vs. Red Hawks exhibition on Pro. Select **Exhibition** in the header to choose either side from all 40 fictional teams and pick a difficulty. Teams have unique colors, passing, rushing, speed, coverage, and flag-pull ratings. An alternate jersey helps distinguish similar-colored opponents.
 
 | Difficulty | What changes |
 | --- | --- |
@@ -29,10 +29,12 @@ The game opens in a familiar Lake City vs. Red Hawks exhibition on Pro. Select *
 | Pro | Faster pressure and stronger coverage than v0.7 |
 | All-Star | Tighter coverage, smarter CPU reads and play selection, tighter flag-pulling |
 | Legend | Fast CPU reads, aggressive coverage, precise manual defense |
+| Elite | Advanced anticipation and tighter coverage |
+| Hall of Fame | Most challenging CPU reactions and accuracy |
 
 Ratings and difficulty affect live play and simulated opponent possessions. Changes to CPU movement speed are modest; timing, positioning and decisions matter.
 
-## Rivalries
+## Classic league rivalries (legacy format)
 
 | Team | Permanent rival |
 | --- | --- |
@@ -51,14 +53,50 @@ Ratings and difficulty affect live play and simulated opponent possessions. Chan
 
 Each pairing is reciprocal. Rival games count as ordinary regular-season games (no extra scoring or boosts), with a rivalry rematch possible in the playoffs.
 
-## Season mode
+## Season mode — expanded v0.9
 
-1. Click **Season**, select your team and difficulty, then **Start season**. Difficulty is fixed for that season.
-2. Play fifteen regular-season games: your permanent rival in Weeks 1 and 15, your ten other conference opponents once, and three interconference games. Each team has seven or eight home games; the rival games reverse home and away. Existing 10-game saves finish their original schedule before expanding at the next offseason. Play the next game or select **Simulate week** to resolve all twelve games, including your own, with individual statistics and results.
-3. Follow the standings, schedule, cumulative statistics and scores. All new games resolve ties with overtime. Teams are ranked by wins plus half a win per tie, then point differential, points scored and stable team ID.
-4. All 24 teams qualify. Seeds 1–8 have a first-round bye. Seeds 9–24 play eight Wild Card bowls; the winners join the top eight for the Round of 16. Eight Round of 16 bowls, four quarterfinals, two semifinals, and the Retro Flag Championship follow. Highest remaining seed plays lowest each round.
-5. Exhibition, regular-season and playoff ties enter paired overtime. In OT1 and OT2 each offense starts at the opponent's 25; three downs, no punts, and the normal pass-only zones apply. OT2 requires a two-point try after a TD. OT3 onward uses one two-point attempt each from the opponent's ten until one team wins. CPU games use the same phases (bounded two-point fallback for extreme RNG). Eliminated teams can simulate the remaining rounds.
-6. Completed games and the league schedule are saved automatically in your browser. Click Season after returning to the game to resume. Unfinished games restart at their opening snap; saves are not synced across browsers/computers. New Season replaces the current season after confirmation.
+- **40 teams** in Atlantic and Continental conferences, four divisions of five in each. Each club plays 20 regular-season games over 21 weeks (10 home, 10 away), with one bye and two permanent divisional rivals played home and away. Rivalries have original names.
+- 32 championship qualifiers (16 per conference), five single-elimination rounds, conference champions and a neutral-site Retro Flag Championship. The remaining eight compete for the separate Comet Cup, a three-round tournament. Division titles follow regular-season standings. All postseason games after the Wild Card round are at neutral sites.
+- New season defaults to the expanded league. Existing 16- and 24-team seasons continue until their offseason, which expands to 40. The classic 24-team format is also available for a new season.
+- Staff: HC career rating, hireable OC/DC, season win goal, changing job security, chance of firing, offseason offers and trophy collection. Accept a new job after completing the season, before the draft. Coordinator ratings affect live offense and defense.
+- 25-player roster (10 starters plus 15 reserves), $180M fictional annual salary cap, 15-round draft with 600 picks and 1,050 prospects, injury reports, age-dependent injury risk and eight levels (minor, quarter, game, 1–2 games, 3–5, 6–10, season-ending, career-ending). First 80 eligible prospects displayed per draft position filter.
+- Simulate a week, including your bye, or play the next game. Weekly rankings, newspaper, awards, the All-Star exhibition, and existing dynasty features remain.
+
+## Timed football
+
+New exhibitions, expanded seasons, and online games use an 80 × 35-yard field (midfield 40) and four 3-minute quarters. Live play runs the clock; eligible inbounds plays also use a 10-second runoff. Paused play selection, timeouts and conversions do not consume clock. Finish the current play and any conversion before a quarter ends. Half two begins with away-side possession, halftime coaching and refreshed timeouts. A tie enters the existing paired-possession overtime. Classic matches retain the original 60-yard, five-drive format.
+
+Interceptions may be returned in regulation: the intercepting side controls the runner; move toward the opposite end zone, with flag pulls available to the former offense. A pick-six earns six points and a conversion try. Returns are not available during overtime or conversions. Weather affects passing, running and CPU play calls. Larger sprites, additional spectator terraces and touchdown celebration graphics improve the field presentation.
+
+
+## New in v0.9 — Rivalry Edition
+
+- **Smarter defense:** Pro, All-Star and Legend adapt coverage to your recent snaps, defend repeated runs or deep passes, lead moving ball carriers and track threats in their zones. Rookie remains more forgiving. Defenders still react to throws rather than seeing a future pass in advance.
+- **Receiver scramble drill:** once a receiver reaches the end of a designed pass route, they look for open field, avoid nearby defenders and other receivers, and keep moving until the QB releases the ball. On a thrown pass they follow the current route so the QB can lead them accurately.
+- **Coach timeouts:** call a timeout before a snap on offense or defense. Each team has two per half; the coach rises from the bottom and gives three phrases. Each call privately shuffles exactly one +5%, one neutral and one −5% rating effect. Choose a phrase to reveal the effect for the next three completed live plays, including conversion attempts. It applies to all six player ratings (bounded to 1–99); a new timeout replaces instead of stacking with the previous one. Declared punts and pre-snap fouls do not use up live-play effects. Halftime refreshes timeouts and clears the old effect; no additional overtime timeouts. Simulated opponent plays approximate the effect on pass/run success.
+- **Fatigue warning:** players below 55% stamina glow blue with a blue-bordered exclamation point above their head; the substitution list identifies tired starters too. Swap them with reserves before the next snap or at halftime.
+- **Audio:** original synthesized chiptune music and in-game cues for snaps, passes, catches, flags, turnovers, touchdowns, timeouts and the final score. Music and sound have separate on/off controls, remembered per browser. Audio starts after a user clicks or presses a key.
+- **Online play:** private two-player real-time exhibition rooms with all 40 teams, shared scores, human offense and defense, timeouts, fatigue, substitutions, penalties, conversions and overtime. Existing dynasty saves remain local and unchanged.
+
+### Playing online with two computers
+
+**On the same home network:**
+
+1. On one computer, run `npm ci` and `npm run dev` from the repository. Leave it running. The Vite server listens on the local network.
+2. Open the **Network** URL printed by Vite on both computers (for example, `http://192.168.1.10:5173`). If the network URL isn't shown, find the host's LAN IP in macOS System Settings → Network → Wi-Fi → Details. Do not use `localhost` on the second computer.
+3. Click **Online play** on the host, choose home and away teams and day/night, then **Create room**. Send the displayed invite link or eight-character code to the other player. They click **Online play**, enter the code, and **Join room** (the invite link pre-fills it).
+4. The host begins on offense and guest begins on defense. Both control their player simultaneously using the usual WASD/arrows, pass/switch keys, space and shift. The offense selects the play and snaps; the defense selects coverage, switches players with 1–5/Tab and pulls flags or contests passes. Control switches naturally when possession changes. Either player may advance a completed play/possession.
+5. Either team may call a timeout before a snap. Only that team chooses its coach message. Both clients wait while that choice is pending. The clock/ratings/score are shared by the server.
+
+**Across the internet:** run the Node app on a hosting service that supports WebSockets using:
+
+```sh
+npm ci
+npm run build
+npm run start:online
+```
+
+The server serves the built client and its same-origin WebSocket endpoint on port 4173 by default (or the hosting service's `PORT` environment variable). Configure HTTPS and WebSocket upgrades at the host, preserving the original Host header; both players use the same public HTTPS URL. GitHub Pages is static and supports only solo play. Online rooms require a live Node server; this release doesn't provision one on the public internet. Rooms are temporary and restricted to two players; disconnecting ends the match. There is no login, matchmaking, remote dynasty, persistent online save, online replay or reconnection yet. The match uses fixed Pro tuning and balanced strategies for both seats.
 
 ## New in v0.8.1 — Visual polish
 
@@ -186,6 +224,6 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 
 ## Earlier v0.6 scope (historical)
 
-Simplified arcade rules on a 60-yard field. Punts are declared, not kicked; interceptions end the possession without a return. Coverage and CPU play-calling are tunable arcade mechanics, not real-world statistics. One saved franchise per browser; no in-progress match saves, individual career totals, player aging or skill progression, multiplayer, franchise management, controller mapping, real player/team licensing, sound or cloud sync yet. Difficulty and team ratings are first-pass arcade tuning parameters, not final competitive balance. All graphics are drawn procedurally; all teams and plays are original.
+Original arcade rules; declared punts are not kicked. Classic games use 60 yards and possession-ending interceptions, whereas expanded games use 80 yards and regulation returns. Coverage, injuries, weather, coaching and CPU play calling use custom arcade formulas, not real-world statistics. One locally saved franchise per browser; no in-progress match saves, cloud sync, controller mapping, or multiplayer dynasty yet. Online exhibition requires a reachable Node host. All graphics, teams, music and plays are original. Difficulty and timing deserve continued playtesting.
 
 Contributions should be made on feature branches and reviewed in pull requests. See [AGENTS.md](AGENTS.md).

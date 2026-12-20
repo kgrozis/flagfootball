@@ -3,10 +3,10 @@ import { createSeason,currentFixture,recordGame } from '../src/season';
 
 test('render 24-team playoffs, show the first-round bye, and advance to Round of 16',async({page})=>{
   // A deterministic completed regular season is a saved-game fixture, not a production test hook.
-  let season=createSeason('lake','pro',()=>.95);
+  let season=createSeason('lake','pro',()=>.95,24);
   for(let i=0;i<15;i++)season=recordGame(season,currentFixture(season)!.id,35,0,{touchdowns:5,completions:10,attempts:12,rushingYards:45,flags:10,interceptions:1,conversions:5},()=>.95);
   await page.addInitScript(s=>localStorage.setItem('retro-flag-season-v1',JSON.stringify(s)),season);
-  await page.goto('/');await page.getByRole('button',{name:'Season',exact:true}).click();
+  await page.goto('/?classic=1');await page.getByRole('button',{name:'Season',exact:true}).click();
   await expect(page.locator('#season-stage')).toHaveText('WILD CARD');
   await expect(page.locator('#season-matchup')).toHaveText('First-round bye secured!');
   await expect(page.locator('.bracket-round').first().locator('.bracket-game')).toHaveCount(8);
@@ -22,10 +22,10 @@ test('render 24-team playoffs, show the first-round bye, and advance to Round of
 });
 
 test('All-Star Game uses selected conference rosters and saves an independent result',async({page})=>{
-  let season=createSeason('lake','pro',()=>.95);
+  let season=createSeason('lake','pro',()=>.95,24);
   for(let i=0;i<15;i++)season=recordGame(season,currentFixture(season)!.id,35,0,{touchdowns:5,completions:10,attempts:12,rushingYards:45,flags:10,interceptions:1,conversions:5},()=>.95);
   await page.addInitScript(s=>localStorage.setItem('retro-flag-season-v1',JSON.stringify(s)),season);
-  await page.goto('/');await page.getByRole('button',{name:'Season',exact:true}).click();
+  await page.goto('/?classic=1');await page.getByRole('button',{name:'Season',exact:true}).click();
   await expect(page.locator('#all-star-rosters .conference-card')).toHaveCount(2);
   await expect(page.locator('#all-star-rosters .power-row')).toHaveCount(24);
   await page.getByRole('button',{name:'Play All-Star Game'}).click();

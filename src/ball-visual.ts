@@ -13,6 +13,7 @@ export function carrierScale(zoom:number){return Math.min(MAX_CARRIER_SCALE,Math
 export function passScale(zoom:number){return Math.min(MAX_PASS_SCALE,Math.max(1,1.25/zoom));}
 
 export function visibleBallCarrier(sim:Simulation):Player|undefined {
+  if(sim.returning)return sim.defense[sim.returning.id];
   if(sim.phase==='ready'||sim.phase==='strategy')return sim.offense[CENTER_ID];
   if(sim.phase==='live'&&!sim.snapInProgress&&!sim.flight)return sim.offense[sim.carrier];
   return undefined;

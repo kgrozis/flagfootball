@@ -1,9 +1,9 @@
 import { describe,it,expect } from 'vitest';
 import { Simulation, FIELD } from '../src/simulation';
-import { TEAMS } from '../src/teams';
+import { TEAMS as ALL_TEAMS } from '../src/teams';
 import { rosterFor } from '../src/rosters';
 import { playbookFor } from '../src/playbooks';
-import { createSeason,currentFixture,recordGame } from '../src/season';
+import { createSeason as createLeagueSeason,currentFixture,recordGame } from '../src/season';
 import { completedWeeks,weeklyIssue } from '../src/news';
 
 describe('v0.5 team identity',()=>{
@@ -48,6 +48,8 @@ describe('v0.5 team identity',()=>{
 import { enforcePenalty, presnapPenalty, passPenalty, runPenalty } from '../src/penalties';
 import { leagueDate,fixtureWeather,formatGameDate,weatherFromRoll,WEATHER } from '../src/match-day';
 import { opponentPossession } from '../src/opponent';
+const TEAMS=ALL_TEAMS.slice(0,24);
+const createSeason=(team:Parameters<typeof createLeagueSeason>[0],difficulty:Parameters<typeof createLeagueSeason>[1],random?:()=>number)=>createLeagueSeason(team,difficulty,random,24);
 describe('NFL FLAG-inspired rare penalties',()=>{
   it('calls specified fouls below two percent per snap and below one percent per applicable live event',()=>{
     const rolls=Array.from({length:10000},(_,i)=>i/10000);

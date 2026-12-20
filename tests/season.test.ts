@@ -1,7 +1,11 @@
 import { describe,it,expect } from 'vitest';
-import { TEAMS,DIFFICULTIES,difficultyFor,getTeam,matchupColors,RIVALRY_PAIRS,rivalId,isRivalry } from '../src/teams';
+import { TEAMS as ALL_TEAMS,DIFFICULTIES,difficultyFor,getTeam,matchupColors,RIVALRY_PAIRS as ALL_RIVALRY_PAIRS,rivalId,isRivalry } from '../src/teams';
 import { Simulation,FIELD,MAX_DRIVES } from '../src/simulation';
-import { createSeason,makeSchedule,currentFixture,nextOpponent,recordGame,standings,simulateMatch,simulateRound,playoffSeed,readSeason,playerAlive,rosterSchedule,ROUND_NAMES,SEASON_WEEKS,PLAYOFF_TEAMS,PLAYOFF_GAME_NAMES,playoffGameName,type Season,type PlayerStats } from '../src/season';
+import { createSeason as createLeagueSeason,makeSchedule as scheduleFor,currentFixture,nextOpponent,recordGame,standings,simulateMatch,simulateRound,playoffSeed,readSeason,playerAlive,rosterSchedule,ROUND_NAMES,PLAYOFF_GAME_NAMES,playoffGameName,type Season,type PlayerStats } from '../src/season';
+const TEAMS=ALL_TEAMS.slice(0,24);
+const createSeason=(team:Parameters<typeof createLeagueSeason>[0],difficulty:Parameters<typeof createLeagueSeason>[1],random?:()=>number)=>createLeagueSeason(team,difficulty,random,24);
+const RIVALRY_PAIRS=ALL_RIVALRY_PAIRS.slice(0,12), SEASON_WEEKS=15, PLAYOFF_TEAMS=24;
+const makeSchedule=()=>scheduleFor(TEAMS.map(t=>t.id));
 const stats:Omit<PlayerStats,'games'>={touchdowns:2,completions:3,attempts:5,rushingYards:12,flags:2,interceptions:1,conversions:2};
 const seeded=(seed=123)=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 function play(s:Season,score=28,opp=7,random=seeded()):Season{return recordGame(s,currentFixture(s)!.id,score,opp,stats,random);}
@@ -96,7 +100,7 @@ describe('24-team league',()=>{
     let s=seasonToPlayoffs();s=simulateRound(s,seeded());
     for(let i=0;i<4;i++)s=play(s,21,7,seeded(i+1));
     const names=s.playoffs.map(f=>playoffGameName(f));
-    expect(names).toEqual(ROUND_NAMES.flatMap(round=>PLAYOFF_GAME_NAMES[round]));
+    expect(names).toEqual(ROUND_NAMES.flatMap(round=>round==='Wild Card'?PLAYOFF_GAME_NAMES[round].slice(0,8):PLAYOFF_GAME_NAMES[round]));
     expect(new Set(names).size).toBe(23);
     expect(names.slice(0,-1).every(name=>name?.endsWith('Bowl'))).toBe(true);
     expect(names.at(-1)).toBe('Retro Flag Championship');
@@ -128,8 +132,8 @@ describe('24-team league',()=>{
 });
 describe('difficulty settings and ratings',()=>{
   it('orders difficulty settings by progressively faster CPU reactions and less forgiving manual flag windows',()=>{
-    expect(DIFFICULTIES.map(x=>x.id)).toEqual(['rookie','pro','all-star','legend']);
-    for(let i=1;i<4;i++){expect(DIFFICULTIES[i]!.reaction).toBeLessThan(DIFFICULTIES[i-1]!.reaction);expect(DIFFICULTIES[i]!.flagWindow).toBeLessThan(DIFFICULTIES[i-1]!.flagWindow);expect(DIFFICULTIES[i]!.coverage).toBeGreaterThan(DIFFICULTIES[i-1]!.coverage);}
+    expect(DIFFICULTIES.map(x=>x.id)).toEqual(['rookie','pro','all-star','legend','elite','hall-of-fame']);
+    for(let i=1;i<DIFFICULTIES.length;i++){expect(DIFFICULTIES[i]!.reaction).toBeLessThan(DIFFICULTIES[i-1]!.reaction);expect(DIFFICULTIES[i]!.flagWindow).toBeLessThan(DIFFICULTIES[i-1]!.flagWindow);expect(DIFFICULTIES[i]!.coverage).toBeGreaterThan(DIFFICULTIES[i-1]!.coverage);}
     expect(new Simulation().difficulty.id).toBe('pro');
   });
   it('uses team movement and running ratings in live gameplay and retains them after restart',()=>{

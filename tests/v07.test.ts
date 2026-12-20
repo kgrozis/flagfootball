@@ -5,21 +5,25 @@ import { rosterFor, initialRosters, type Athlete } from '../src/rosters';
 import { rollInjury, availableRoster, recoverGame, recoverPlay, type Injury, type InjuryBook } from '../src/health';
 import { advanceAthlete, leagueLegacy, ageRosters, emptyLegacy } from '../src/legacy';
 import { credit, type BoxScore } from '../src/player-stats';
-import { createSeason, currentFixture, recordGame, readSeason, makeSchedule, simulateRound, leagueSize, type Season } from '../src/season';
+import { createSeason as createLeagueSeason, currentFixture, recordGame, readSeason, makeSchedule, simulateRound, leagueSize, type Season } from '../src/season';
 import { beginDraft, draftChoices, selectProspect, finishDraft } from '../src/draft';
-import { TEAMS } from '../src/teams';
+import { TEAMS as ALL_TEAMS } from '../src/teams';
 import { cameraCenter, project, unprojectVector } from '../src/projection';
+const TEAMS=ALL_TEAMS.slice(0,24);
+const createSeason=(team:Parameters<typeof createLeagueSeason>[0],difficulty:Parameters<typeof createLeagueSeason>[1],random?:()=>number)=>createLeagueSeason(team,difficulty,random,24);
 const stats={touchdowns:1,completions:2,attempts:3,rushingYards:10,flags:3,interceptions:0,conversions:1};
 const seeded=()=>{let n=19;return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};};
 const rolls=(...n:number[])=>()=>n.shift()??.99;
 describe('v0.7 health and momentum',()=>{
- it('has a per-play 0.3% injury threshold and all six duration levels',()=>{
-   const a=rosterFor('lake').offense[0]!,make=(r:number)=>rollInjury(rolls(0,0,r,0),[a],()=> 'lake')!;
+ it('has a per-play 0.3% injury threshold and all eight duration levels',()=>{
+   const a={...rosterFor('lake').offense[0]!,age:21},make=(r:number)=>rollInjury(rolls(0,0,r,0),[a],()=> 'lake')!;
    expect(rollInjury(()=>.003,[a],()=> 'lake')).toBeUndefined();
    expect(make(.1)).toMatchObject({severity:'minor',plays:1,remaining:0});
+   expect(make(.4)).toMatchObject({severity:'quarter',remaining:0});
+   expect(make(.98)).toMatchObject({severity:'severe',remaining:6});
    expect(make(.6)).toMatchObject({severity:'moderate',remaining:0,plays:999});
    expect(make(.9)).toMatchObject({severity:'significant',remaining:1});
-   expect(make(.96)).toMatchObject({severity:'major',remaining:4});
+   expect(make(.96)).toMatchObject({severity:'major',remaining:3});
    expect(make(.99)).toMatchObject({severity:'season',remaining:999});
    expect(make(.9995)).toMatchObject({severity:'career',remaining:999});
  });
@@ -29,7 +33,7 @@ describe('v0.7 health and momentum',()=>{
    const active=availableRoster('lake',undefined,book);
    expect(active.offense[0]!.id).toBe(r.reserves![0]!.id);expect(active.offense[0]!.position).toBe('QB');expect(active.offense[1]!.id).toContain('emergency');
    expect(new Set(active.offense.map(p=>p.id)).size).toBe(5);
-   for(let i=0;i<4;i++)book=recoverGame(book,['lake','hawks'],[]);
+   for(let i=0;i<injury.remaining;i++)book=recoverGame(book,['lake','hawks'],[]);
    expect(book[a.id]).toMatchObject({remaining:0,plays:0});expect(availableRoster('lake',undefined,book).offense[0]!.speed).toBe(a.speed-3);
    expect(recoverGame(book,['lake','hawks'],[])[a.id]).toBeUndefined();
    expect(recoverPlay({[a.id]:{...injury,remaining:0,plays:1,severity:'minor'}})[a.id]).toBeUndefined();
@@ -81,9 +85,9 @@ describe('v0.7 legacy and expansion',()=>{
    s=readSeason(JSON.stringify(s))!;expect(leagueSize(s)).toBe(16);
    while(!s.finished){const f=currentFixture(s);s=f?recordGame(s,f.id,35,0,stats,seeded()):simulateRound(s,seeded());}
    expect(s.seeds).toHaveLength(12);expect(s.playoffs).toHaveLength(11);
-   s=beginDraft(s);expect(s.draft!.order).toHaveLength(24);
-   for(let i=0;i<5;i++)s=selectProspect(s,draftChoices(s.draft!,s.team)[0]!.id);
-   s=finishDraft(s,seeded());expect(s.fixtures).toHaveLength(180);expect(s.legacy?.teams.lake?.titles).toBe(1);expect(readSeason(JSON.stringify(s))).not.toBeNull();
+   s=beginDraft(s);expect(s.draft!.order).toHaveLength(40);
+   for(let i=0;i<15;i++)s=selectProspect(s,draftChoices(s.draft!,s.team)[0]!.id);
+   s=finishDraft(s,seeded());expect(s.fixtures).toHaveLength(400);expect(s.legacy?.teams.lake?.titles).toBe(1);expect(readSeason(JSON.stringify(s))).not.toBeNull();
  });
  it('camera tracks the balanced diagonal view without modifying yard coordinates',()=>{
     const a=cameraCenter(5),b=cameraCenter(25);expect(a.y-b.y).toBeCloseTo(340,8);

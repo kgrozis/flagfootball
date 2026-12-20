@@ -3,11 +3,11 @@ import { overall, rosterFor, type Athlete, type Position, type Roster, type Rost
 import { impact, sumBox, type BoxScore } from './player-stats';
 import { simulateMatch, seasonWeeks, leagueSize, type Season } from './season';
 
-export function allStarEligible(s:Season){return leagueSize(s)===24&&s.fixtures.length===seasonWeeks(s)*12&&s.fixtures.every(f=>f.score)&&!s.draft;}
+export function allStarEligible(s:Season){return leagueSize(s)>=24&&s.fixtures.every(f=>f.score)&&!s.draft;}
 export function allStarRosters(s:Season):{atlantic:Roster;continental:Roster}{
   const box:BoxScore={};for(const f of s.fixtures)if(f.box)sumBox(box,f.box);
   const lineup=(index:number):Roster=>{
-    const candidates=conferenceTeams(index).flatMap(t=>{const r=rosterFor(t.id,s.rosters);return [...r.offense,...r.defense,...(r.reserves??[])];});
+    const candidates=conferenceTeams(index,leagueSize(s)).flatMap(t=>{const r=rosterFor(t.id,s.rosters);return [...r.offense,...r.defense,...(r.reserves??[])];});
     const picked=new Set<string>();
     const select=(position:Position):Athlete=>{
       const choices=candidates.filter(a=>a.position===position&&!picked.has(a.id));
@@ -21,7 +21,7 @@ export function allStarRosters(s:Season):{atlantic:Roster;continental:Roster}{
 }
 export function showcase(s:Season){
   const rosters=allStarRosters(s);
-  const isAtlantic=conferenceTeams(0).some(t=>t.id===s.team),home=conferenceTeams(0)[0]!.id,away=conferenceTeams(1)[0]!.id;
+  const isAtlantic=conferenceTeams(0,leagueSize(s)).some(t=>t.id===s.team),home=conferenceTeams(0,leagueSize(s))[0]!.id,away=conferenceTeams(1,leagueSize(s))[0]!.id;
   const book:RosterBook={[home]:rosters.atlantic,[away]:rosters.continental};
   return {home,away,book,isAtlantic,rosters,labels:CONFERENCES.map(c=>c.name+' All-Stars')};
 }

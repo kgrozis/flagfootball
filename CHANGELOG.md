@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.0 — Rivalry Edition
+
+- Expanded league: 40 teams, two conferences of four five-team divisions, 20 games plus a bye, two named divisional rivals each, 32 championship qualifiers and eight-team Comet Cup. Division/conference trophies and neutral postseason venues.
+- Four 3-minute quarters and 80×35-yard field, regulation interception returns and pick-sixes, six difficulty settings, weather-aware play selection, larger sprites, more spectators and celebration graphics.
+- HC/OC/DC careers, owner goals, job security, firing and offseason offers; 25-player rosters, 15-round draft, $180M expanded cap, age-weighted eight-level injuries, and injury reports.
+- The classic 24-team format remains playable; old saves expand in the offseason.
+
+- Adaptive defensive formations, zone threat tracking and predictive runner pursuit; receiver scramble drill continues routes into open space until the QB throws.
+- Original procedural chiptune music and gameplay sound cues, with independent saved mute controls.
+- Animated timeout coach: two per team per half, random +5%, neutral or −5% ratings for three completed plays.
+- Blue fatigue warning and exclamation point below 55% stamina, including replay sprites.
+- Private two-player WebSocket exhibition rooms, server-authoritative physics and scoring, separate movement/controls, team timeouts and substitutions. Node host command and LAN/internet deployment guide.
+- Model and two-browser regression tests; solo dynasty and rules retained.
+
 ## 0.8.1 — Visual Polish
 
 - Gold possession ring under the actual ball carrier, including the CPU; separate from the green selected-player ring.

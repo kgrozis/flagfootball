@@ -1,3 +1,4 @@
+import { TEAMS } from './teams';
 export type StadiumStyle='lakefront'|'brick'|'skyline'|'prairie'|'mountain'|'coastal'|'ranch'|'evergreen'|'space'|'harbor'|'desert'|'marina'|'timber'|'castle'|'music'|'northern'|'empire'|'foundry'|'pacific'|'dome'|'ridge'|'longleaf'|'winter'|'lantern';
 export interface Stadium {name:string;style:StadiumStyle;ground:number;track:number;wall:number;seats:number;grass:[number,number];roof:number;tiers:number;mark:string}
 const venue=(name:string,style:StadiumStyle,ground:number,track:number,wall:number,seats:number,grass:[number,number],roof:number,tiers:number,mark:string):Stadium=>({name,style,ground,track,wall,seats,grass,roof,tiers,mark});
@@ -27,4 +28,10 @@ export const STADIUMS:Record<string,Stadium>={
  frost:venue('Wintercrest Grounds','winter',0x344c67,0x7dabc2,0x3c5588,0x8cc8d5,[0x33795d,0x468e69],0xe7f7fa,4,'WIF'),
  beacons:venue('Gateway Lantern Field','lantern',0x653d4d,0x9c6f6d,0x76394e,0xe16e82,[0x3c824c,0x4d9b55],0xffd894,5,'STL')
 };
+// Expansion stadium palettes and architecture are derived from the original fictional clubs.
+const styles:StadiumStyle[]=['winter','coastal','castle','foundry','prairie','skyline','brick','winter','harbor','ridge','music','prairie','mountain','mountain','desert','ranch'];
+const venueNames=['Snowbelt Arena','Trident Harbor','Blackwing Stadium','Motorworks Field','Gold Rush Grounds','Meteor Landing','Falcon Hill','Cinderworks','Harpoon Point','Railroad Park','Rhythm Bowl','Cyclone Junction','Bighorn Valley','Salt Summit','Desert Dash','Bison Range'];
+TEAMS.slice(24).forEach((t,i)=>{const c=parseInt(t.color.slice(1),16),trim=parseInt(t.trim.slice(1),16);STADIUMS[t.id]=venue(venueNames[i]!,styles[i]!,0x233b48,c,0x314052,c,[0x31774b,0x3d8c57],trim,3+i%4,t.abbr);});
+STADIUMS['neutral']=venue('Champions Plaza','skyline',0x263440,0x748a98,0x3b4a61,0x566ca2,[0x2d8050,0x3b925e],0xffd77a,6,'RF');
+STADIUMS['consolation']=venue('Comet Bowl','dome',0x252f50,0x7167a7,0x353759,0x6860a4,[0x31774b,0x3d8c57],0xf2cb81,5,'CB');
 export function stadiumFor(id:string):Stadium{return STADIUMS[id]??STADIUMS.lake!;}
