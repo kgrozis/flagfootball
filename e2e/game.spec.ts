@@ -118,7 +118,7 @@ test('select an exhibition matchup and difficulty; render the chosen teams',asyn
   expect(errors).toEqual([]);
 });
 
-test('create a season, show 24 teams and 10 games, and resume the saved season after reload',async({page})=>{
+test('create a season, show 24 teams and 15 games, and resume the saved season after reload',async({page})=>{
   await page.goto('/');
   await page.getByRole('button',{name:'Season',exact:true}).click();
   await expect(page.locator('#setup-title')).toHaveText('Start your season');
@@ -127,12 +127,12 @@ test('create a season, show 24 teams and 10 games, and resume the saved season a
   await page.getByRole('button',{name:'Start season'}).click();
   await expect(page.locator('#season-title')).toHaveText('Miami Sharks season');
   await expect(page.locator('#standings-body tr')).toHaveCount(24);
-  await expect(page.locator('#season-schedule .schedule-row')).toHaveCount(10);
+  await expect(page.locator('#season-schedule .schedule-row')).toHaveCount(15);
   await expect(page.locator('#season-schedule .rivalry-game')).toHaveCount(2);
   await expect(page.locator('#season-schedule .schedule-row').first()).toContainText('Orlando Comets');
   await expect(page.locator('#season-schedule .schedule-row').last()).toContainText('Orlando Comets');
   await expect(page.locator('#rivalry-summary')).toContainText('Rival: Orlando Comets');
-  await expect(page.locator('#season-stage')).toHaveText('WEEK 1 / 10');
+  await expect(page.locator('#season-stage')).toHaveText('WEEK 1 / 15');
   const matchup=await page.locator('#season-matchup').textContent();
   await page.reload();await page.getByRole('button',{name:'Season',exact:true}).click();
   await expect(page.locator('#season-matchup')).toHaveText(matchup!);
@@ -177,14 +177,14 @@ test('finish a season match through gameplay, save its result, and advance the w
   }
   await expect(page.locator('#phase')).toHaveText('FINAL');
   await page.locator('#result-next').click();
-  await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 10');
+  await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 15');
   await expect(page.locator('.schedule-row').first().locator('.schedule-score')).toHaveText(/^[WLT] [0-9]+–[0-9]+$/);
   const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('retro-flag-season-v1')!));
   await expect(page.locator('#weekly-news')).toBeVisible();await expect(page.locator('#news-headline')).not.toBeEmpty();await expect(page.locator('.news-score')).toHaveCount(12);
   await expect(page.locator('#award-title')).toHaveText('Week 1 award favorites');await expect(page.locator('.award-card')).toHaveCount(10);await expect(page.locator('.leader-card')).toHaveCount(8);await expect(page.locator('#news-awards')).toContainText('Award watch');
   expect(save.stats.games).toBe(1);expect(save.fixtures.filter((f:{score:unknown})=>f.score)).toHaveLength(12);
   await page.reload();await page.getByRole('button',{name:'Season',exact:true}).click();
-  await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 10');
+  await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 15');
 });
 
 test('rare declared foul displays a yellow flag, yardage and loss of down',async({page})=>{
@@ -292,8 +292,12 @@ test('camera zooms out for deep receivers, keeps them visible and supports a dis
   await page.getByRole('button',{name:'Snap ball'}).click();
   // The snap button sits below the canvas; ensure its upper edge is visible
   // before using viewport coordinates to click a deep receiver.
-  await page.locator('canvas').scrollIntoViewIfNeeded();
-  await expect.poll(async()=>Number(await game.getAttribute('data-camera-zoom')),{timeout:3500}).toBeLessThan(before-.10);
+  await page.keyboard.down('s');
+  try {
+    await page.locator('canvas').scrollIntoViewIfNeeded();
+    // Drop back from the rush to give deep routes time to develop against v0.8 pressure.
+    await expect.poll(async()=>Number(await game.getAttribute('data-camera-zoom')),{timeout:1800,intervals:[50,100,100]}).toBeLessThan(before-.10);
+  } finally { await page.keyboard.up('s'); }
   const box=await page.locator('canvas').boundingBox();
   const camera=await game.evaluate(e=>{
     const d=(e as HTMLElement).dataset;return {x:Number(d.cameraX),y:Number(d.cameraY),zoom:Number(d.cameraZoom),receivers:JSON.parse(d.receivers!) as {id:number;x:number;y:number}[]};
@@ -308,4 +312,51 @@ test('camera zooms out for deep receivers, keeps them visible and supports a dis
   await page.mouse.click(box!.x+(.5+(deep.x-camera.x)*camera.zoom/1650)*box!.width,
     box!.y+(.5+(deep.y-23-camera.y)*camera.zoom/855)*box!.height);
   await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
+});
+
+test('dynasty front office, free agents, conference standings and weekly simulation persist',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Season',exact:true}).click();
+  await page.getByRole('button',{name:'Start season'}).click();
+  await page.locator('#front-office summary').click();
+  await expect(page.locator('#salary-cap')).toHaveText('$96M');
+  await page.locator('#transaction-type').selectOption('sign');
+  await page.locator('#trade-target').selectOption({index:0});
+  await page.getByRole('button',{name:'Sign free agent',exact:true}).click();
+  await expect(page.locator('#transaction-feedback')).toContainText('Signed');
+  await page.locator('#conference-section summary').click();
+  await expect(page.locator('#conference-standings .conference-card')).toHaveCount(6);
+  await page.getByRole('button',{name:'Simulate week'}).click();
+  await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 15');
+  await page.locator('#power-section summary').click();
+  await expect(page.locator('#power-rankings .power-row')).toHaveCount(24);
+  await page.reload();await page.getByRole('button',{name:'Season',exact:true}).click();
+  await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 15');
+  await page.locator('#front-office summary').click();
+  await expect(page.locator('#transaction-log')).toContainText('Signed');
+});
+test('night road game shows home momentum, substitutions, and a non-mutating instant replay',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('button',{name:'Exhibition',exact:true}).click();
+  await page.locator('#exhibition-location').selectOption('away');
+  await page.locator('#exhibition-time').selectOption('night');
+  await page.getByRole('button',{name:'Start exhibition'}).click();
+  await expect(page.locator('#game-kickoff')).toHaveText('NIGHT GAME');
+  await expect(page.locator('#user-location')).toContainText('AWAY');
+  await expect(page.locator('#crowd-label')).toContainText('Red Hawks');
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
+  await page.locator('#substitution-panel summary').click();
+  await page.locator('#substitution-rows .sub-row').nth(3).click();
+  await expect(page.locator('#substitution-feedback')).toContainText('Substitution made');
+  await page.getByRole('button',{name:/Left Sweep/}).click();
+  await page.getByRole('button',{name:'Snap ball'}).click();
+  await page.keyboard.down('a');
+  await expect(page.locator('#result')).toBeVisible({timeout:4000});await page.keyboard.up('a');
+  const score=await page.locator('#score').textContent(),spot=await page.locator('#spot').textContent();
+  await page.getByRole('button',{name:'Instant replay'}).click();
+  await expect(page.locator('#replay-banner')).toBeVisible();
+  await page.getByRole('button',{name:'Close replay'}).click();
+  await expect(page.locator('#result')).toBeVisible();
+  await expect(page.locator('#score')).toHaveText(score!);
+  await expect(page.locator('#spot')).toHaveText(spot!);
 });

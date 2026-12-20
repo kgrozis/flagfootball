@@ -27,9 +27,9 @@ export const PLAYS: Play[] = [
     [{x:7,y:5},{x:17,y:10}], [{x:2,y:3},{x:16,y:3}],
     [{x:9,y:18},{x:16,y:20}], [{x:12,y:24}],
   ] },
-  { name: 'Right Sweep', kind: 'run', runner: 3, runnerStartY: 19.5, description: 'Race around the lower edge', routes: [
+  { name: 'Right Sweep', kind: 'run', runner: 4, runnerStartY: 19.5, description: 'Race around the lower edge', routes: [
     [{x:12,y:4}], [{x:8,y:10},{x:16,y:5}],
-    [{x:2,y:25},{x:16,y:25}], [{x:7,y:23},{x:17,y:18}],
+    [{x:7,y:23},{x:17,y:18}], [{x:2,y:25},{x:16,y:25}],
   ] },
 ];
 

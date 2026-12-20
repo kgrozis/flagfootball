@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0 — Dynasty Edition
+
+- Atlantic and Continental conferences, three divisions each, 15 games per team / 180 regular-season games, 7–8 home dates, rival twice, all 24 playoff spots.
+- $96M annual salary cap, position-matched trades, free-agent replacement signings, releases, transaction ledger and offseason free-agent pool.
+- Simulate an entire week or playoff round with scores, individual statistics, injuries and news; weekly Elo-style power rankings and playable/simulatable conference All-Star Game.
+- True home/away labels, home-club momentum meter and three-play rating power-up; day/night exhibition choice, scheduled night games and floodlights.
+- Center snap-and-release from offensive slot 3; situational flag guarding; increased difficulty across every level.
+- Stamina-based rating effects, manual pre-snap and halftime substitution, CPU fatigue substitutions, replay last completed play without simulation mutation.
+- Rotated diagonal projection by another 15 degrees with adaptive camera, larger pixel sprites and contrasting exposed flag belts.
+- Legacy 10-week schedules and older 16-team saves continue to their offseason; existing records and stats are retained.
+
 ## 0.7.1
 
 - Adaptive passing camera keeps the quarterback, all receivers, defenders and airborne ball in frame; eases back in after the catch or handoff.

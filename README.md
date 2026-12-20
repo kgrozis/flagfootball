@@ -1,6 +1,6 @@
 # Retro Flag 🏈
 
-**v0.7.1 — Legacy Edition**
+**v0.8.0 — Dynasty Edition**
 
 An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 24 original teams, a full league season, and four difficulty levels. Built as a father-son project.
 
@@ -11,8 +11,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# Optional: to play the v0.7.1 feature branch before it merges:
-# git switch --track origin/feature/retro-flag-v0.7.1
+# Optional: to play the v0.8 feature branch before it merges:
+# git switch --track origin/feature/retro-flag-v0.8
 npm ci
 npm run dev
 ```
@@ -26,7 +26,7 @@ The game opens in a familiar Lake City vs. Red Hawks exhibition on Pro. Select *
 | Difficulty | What changes |
 | --- | --- |
 | Rookie | Slower CPU reactions/reads, more forgiving flag-pull reach and timing, less accurate opposing QB |
-| Pro | Familiar v0.3 baseline with team rating differences |
+| Pro | Faster pressure and stronger coverage than v0.7 |
 | All-Star | Tighter coverage, smarter CPU reads and play selection, tighter flag-pulling |
 | Legend | Fast CPU reads, aggressive coverage, precise manual defense |
 
@@ -54,13 +54,28 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 ## Season mode
 
 1. Click **Season**, select your team and difficulty, then **Start season**. Difficulty is fixed for that season.
-2. Play ten regular-season games: your permanent rival in Weeks 1 and 10, plus eight distinct non-rival opponents. The two rivalry games reverse designated home and away, and are highlighted on your schedule. Existing saved seasons retain their original schedules; start a new one to use this format. Every new 24-team season has twelve games per week, and the other eleven are simulated automatically when your result is recorded.
+2. Play fifteen regular-season games: your permanent rival in Weeks 1 and 15, your ten other conference opponents once, and three interconference games. Each team has seven or eight home games; the rival games reverse home and away. Existing 10-game saves finish their original schedule before expanding at the next offseason. Play the next game or select **Simulate week** to resolve all twelve games, including your own, with individual statistics and results.
 3. Follow the standings, schedule, cumulative statistics and scores. All new games resolve ties with overtime. Teams are ranked by wins plus half a win per tie, then point differential, points scored and stable team ID.
 4. All 24 teams qualify. Seeds 1–8 have a first-round bye. Seeds 9–24 play eight Wild Card bowls; the winners join the top eight for the Round of 16. Eight Round of 16 bowls, four quarterfinals, two semifinals, and the Retro Flag Championship follow. Highest remaining seed plays lowest each round.
 5. Exhibition, regular-season and playoff ties enter paired overtime. In OT1 and OT2 each offense starts at the opponent's 25; three downs, no punts, and the normal pass-only zones apply. OT2 requires a two-point try after a TD. OT3 onward uses one two-point attempt each from the opponent's ten until one team wins. CPU games use the same phases (bounded two-point fallback for extreme RNG). Eliminated teams can simulate the remaining rounds.
 6. Completed games and the league schedule are saved automatically in your browser. Click Season after returning to the game to resume. Unfinished games restart at their opening snap; saves are not synced across browsers/computers. New Season replaces the current season after confirmation.
 
-## New in v0.7 — Legacy Edition
+## New in v0.8 — Dynasty Edition
+
+- **Conferences and scheduling:** Atlantic and Continental conferences, three four-team divisions each, 180 regular-season games. Every team plays 15 games, all teams qualify for the existing postseason, and the first eight overall seeds still receive byes. Existing 10-game seasons and legacy 16-team brackets are preserved through their offseason.
+- **Front office:** a fictional $96M annual hard cap across all 12 rostered players. Annual salaries are based on ratings; rookies are cheaper. In the Dynasty front office select a player, a move and a target. Trades are same-position, one-for-one; the CPU rejects unusually lopsided offers and both teams must remain under the cap. Sign free agents in place of a same-position player, or release a player and fill the spot with a $1M replacement. Injured players cannot be moved; trades/signings close during the draft and playoffs. Released veterans return to the persistent free-agent pool, not the Hall of Fame. These are annual salary figures, not multi-year guaranteed contracts, and the CPU responds to trade proposals rather than initiating them.
+- **Simulate week / round:** resolve a whole week without playing, including your team's score and real simulated box score, injury events, standings, weekly news and award races. For playoff byes and elimination use the existing simulate-round action.
+- **Power rankings:** a weekly Elo-style rating responds to results, opponent strength, margin and venue; preseason starts with a small team-rating prior. Division standings and league-wide playoff seeds are visible separately.
+- **All-Star Game:** after the regular season, play or simulate an Atlantic vs. Continental exhibition using the best healthy available players by position, ranked from regular-season stats and overall rating. The outcome saves separately; it does not change league standings, career stats or playoff seeding.
+- **Center:** the FLEX in offensive slot 3 now aligns over the ball, snaps it to the QB, then releases as receiver 3. Run plays show a quick exchange from center to quarterback to runner, and the right sweep uses receiver 4.
+- **Fatigue and substitutions:** use **Manage substitutions & stamina** before a snap or at halftime. Swap any available starter with the unit's reserve; low stamina reduces all six attributes. Active players tire as plays develop; inactive players recover, and halftime restores 22 stamina. CPU clubs automatically rotate tired starters. Stamina resets after the match (injuries retain their existing recovery rules).
+- **Crowd momentum:** the actual stadium home team starts at 40/100. Positive plays raise the meter, negative plays lower it, and the defense benefits when the offense struggles. Reaching 100 boosts the home team's ratings by +6 (max 99) for three plays, then resets the meter to 35. It works for the CPU if you are away, alongside the individual on-fire system.
+- **Field and broadcast:** the yard projection rotates 15° further toward a diagonal while preserving adaptive zoom, larger crisp player sprites, contrasting hip flags and upright player labels. All four difficulty levels have been increased while retaining their progression. Flag guarding now has an additional situational chance during a juke near a defender; ordinary flag-guarding calls remain rare.
+- **Day/night and road games:** choose Home/Away and Day/Night in exhibition setup. Season schedules show home/away status, host venue and scheduled day/night kickoff. Night games have darker stadium grounds and original floodlight towers. The visiting club uses an alternate jersey when needed.
+- **Instant replay:** click Instant replay on a completed live play to watch the recorded players, ball and camera in slow motion. Close replay to return to the result; only the last live play is retained and no stats or game events are re-executed. Short or pre-snap penalty plays may have no replay.
+
+## v0.7 — Legacy Edition (historical)
+
 
 - **Scrolling camera:** a steep diagonal projection shows roughly 20–25 yards in the close running view. In v0.7.1 the camera automatically zooms out to keep the QB, all four receivers and defenders in view during pass routes and tracks the airborne ball and destination. After a catch or handoff it eases back into the close tracking view; receiver labels remain readable and the mini-map shows the changing view. Up/W advances toward the top, Down/S toward the bottom, A/D or left/right move across the field; on defense the attacking direction reverses. Pass by clicking or pressing receiver numbers. Player sprites, original venue art and local weather remain.
 - **24 clubs:** eight additional stadiums, playbooks, uniforms, 10 starters and two reserves per team. Ten regular games, reciprocal rivalries, 23 playoff games and 22 distinctive bowl titles. New five-round classes contain 280 prospects and 120 picks. Older 16-team seasons finish with their original 12-team bracket; the next offseason expands (an existing in-progress legacy draft finishes in its original format).
@@ -73,7 +88,7 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 
 ## v0.6 features (historical)
 
-- **Player stats and awards:** real pass attempts/completions, passing/rushing/receiving yards and touchdowns, catches, flags, breakups and interceptions from live plays and rules-aware CPU possession logs. Conversion attempts do not count toward individual regular-play stats. The Gazette now highlights weekly offensive/defensive standouts and award favorites. The season dashboard shows cumulative statistical leaders and the top three candidates for MVP, offensive/defensive player, QB, receiver, runner and rookie awards. Coach, best offense and best defense use team standings/scoring; championship MVP is chosen from the winning team's final-game box score. Regular-season awards are final after Week 10. Historical weeks never include later results. Ratings/award points are custom arcade formulas, not NFL voting.
+- **Player stats and awards:** real pass attempts/completions, passing/rushing/receiving yards and touchdowns, catches, flags, breakups and interceptions from live plays and rules-aware CPU possession logs. Conversion attempts do not count toward individual regular-play stats. The Gazette now highlights weekly offensive/defensive standouts and award favorites. The season dashboard shows cumulative statistical leaders and the top three candidates for MVP, offensive/defensive player, QB, receiver, runner and rookie awards. Coach, best offense and best defense use team standings/scoring; championship MVP is chosen from the winning team's final-game box score. Regular-season awards are final after the final scheduled week (Week 15 in v0.8). Historical weeks never include later results. Ratings/award points are custom arcade formulas, not NFL voting.
 - **Five-round draft:** an optional inaugural preseason draft before Week 1, and an offseason draft after the championship. The 16 teams draft 80 distinct players from a shared pool of 168 fictional prospects. Pick one player per round; CPU teams choose based on positional rating improvement. Offseason order is reverse regular-season standings. A rookie replaces the lowest-rated undrafted veteran at the same position, inherits the jersey number, and becomes an actual starter with individual ratings. Draft progress autosaves. Once all rounds are complete, begin the next season with your updated roster, advancing the calendar year and archiving the previous champion/record/awards. No trades, contracts, reserve players or player aging yet.
 - **Sixteen stadiums:** every team has a named custom venue with its own architectural silhouette, crowd/seating colors, turf, track and scoreboard. The scheduled home team hosts each season match (including bowls); in exhibitions your team hosts. A 1650 × 855 canvas replaces the old 1100 × 570 canvas while maintaining the same original diagonal geometry, responsive scaling, keyboard and click controls. Sharper antialiased text alongside original hand-authored 16-bit-style sprites with jersey digits and running frames, chunky painted yard numerals, club crests, colorful end-zone bands and a classic broadcast-inspired score display.
 - **Save compatibility:** the existing version-1 saves load with the original roster and 2027 calendar if these are missing. Historical v0.5 scores remain intact; individual player stats were not recorded before v0.6, so awards show how many games have box-score data rather than retroactively inventing player performances. Start a new season for complete award races.
@@ -147,8 +162,11 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 | `src/stadiums.ts` | Original team venues and visual themes |
 | `src/rosters.ts`, `src/playbooks.ts`, `src/coaching.ts` | Individual players, team playbooks, coaching strategies |
 | `src/match-day.ts`, `src/penalties.ts`, `src/news.ts` | Fictional match conditions/dates, penalty enforcement, weekly reports |
-| `src/teams.ts` | Sixteen fictional teams, ratings, difficulty profiles and jersey contrast |
+| `src/teams.ts` | Twenty-four fictional teams, ratings, difficulty profiles and jersey contrast |
 | `src/season.ts` | Schedule, league simulation, standings, playoff seeding and versioned saves |
+| `src/dynasty.ts` | Hard cap, free agents, trades, releases, transaction history |
+| `src/conferences.ts`, `src/allstar.ts` | Conference schedule, power rankings, all-star showcase |
+| `src/fatigue.ts`, `src/team-momentum.ts`, `src/replay.ts` | Match stamina, crowd power-ups and replay buffer |
 | `src/league-ui.ts` | Match setup, season dashboard, results and browser save/resume |
 | `src/opponent.ts` | Rules-aware simulated opponent possessions |
 | `src/coverage.ts` | Pass breakup and interception probability |

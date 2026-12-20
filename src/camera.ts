@@ -9,7 +9,7 @@ export const GAME_VIEWPORT: Viewport = { width: 1650, height: 855 };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 // Include the entire pixel sprite (feet, flag, active ring) and space for receiver badges.
-const playerBounds = (p: Point): Bounds => ({ left: p.x-28, right: p.x+28, top: p.y-85, bottom: p.y+14 });
+const playerBounds = (p: Point): Bounds => ({ left: p.x-33, right: p.x+33, top: p.y-90, bottom: p.y+14 });
 const ballBounds = (p: Point, height = 0): Bounds => ({ left: p.x-8, right: p.x+8, top: p.y-height-8, bottom: p.y+8 });
 function union(bounds: Bounds[]): Bounds {
   return {
@@ -64,6 +64,8 @@ export function cameraWindow(frame: CameraFrame, viewport = GAME_VIEWPORT): { st
   const yd = (start.y-finish.y)/FIELD.length;
   const center = (start.y-frame.y)/yd;
   const half = viewport.height/(2*frame.zoom*yd);
-  const low = clamp(center-half, 0, FIELD.length), high = clamp(center+half, 0, FIELD.length);
+  const xd=(finish.x-start.x)/FIELD.length;
+  const left=(frame.x-viewport.width/(2*frame.zoom)-start.x)/xd,right=(frame.x+viewport.width/(2*frame.zoom)-start.x)/xd;
+  const low=clamp(Math.max(center-half,Math.min(left,right)),0,FIELD.length),high=clamp(Math.min(center+half,Math.max(left,right)),low,FIELD.length);
   return { start: low/FIELD.length*100, width: (high-low)/FIELD.length*100 };
 }

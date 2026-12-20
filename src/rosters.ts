@@ -3,7 +3,7 @@ import { TEAMS, getTeam, type Team } from './teams';
 export type Position='QB'|'WR'|'RB'|'FLEX'|'RUSH'|'CB'|'S';
 export interface Athlete {
   id:string; name:string; number:number; position:Position;
-  rookieYear?:number; age?:number; potential?:number;
+  rookieYear?:number; age?:number; potential?:number; salary?:number;
   speed:number; passing:number; rushing:number; catching:number; coverage:number; flags:number;
 }
 export interface Roster { offense:readonly Athlete[]; defense:readonly Athlete[]; reserves?:readonly Athlete[] }

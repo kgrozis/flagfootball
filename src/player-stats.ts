@@ -12,7 +12,7 @@ export function credit(box:BoxScore,a:Athlete|undefined,team:string,stats:Partia
   for(const k of STAT_KEYS)row[k]+=stats[k]??0;
 }
 export function sumBox(target:BoxScore,box:BoxScore){
-  for(const row of Object.values(box)){const current=target[row.id]??(target[row.id]={...row,...zero()});for(const k of STAT_KEYS)current[k]+=row[k];}
+  for(const row of Object.values(box)){const current=target[row.id]??(target[row.id]={...row,...zero()});current.team=row.team;for(const k of STAT_KEYS)current[k]+=row[k];}
 }
 /** Separate deterministic selection from game RNG, so attribution cannot change a game's score. */
 function select(players:readonly Athlete[],rating:(a:Athlete)=>number,seed:number):Athlete{

@@ -1,6 +1,6 @@
-import { standings, type Season, type Fixture } from './season';
+import { seasonWeeks, standings, type Season, type Fixture } from './season';
 import { sumBox, impact, type BoxScore, type PlayerLine } from './player-stats';
-export function seasonBox(s:Season,week=10):BoxScore{
+export function seasonBox(s:Season,week=seasonWeeks(s)):BoxScore{
   const box:BoxScore={};for(const f of s.fixtures)if(f.week<=week&&f.score&&f.box)sumBox(box,f.box);return box;
 }
 const sum=(p:PlayerLine)=>p.recTD+p.rushTD;
@@ -16,10 +16,10 @@ export const AWARDS=[
   {title:'Running Back of the Year',eligible:(p:PlayerLine)=>p.rushes>0,score:(p:PlayerLine)=>p.rushYards*.12+p.rushTD*6},
   {title:'Rookie of the Year',eligible:(p:PlayerLine,year:number)=>p.rookieYear===year,score:impact},
 ] as const;
-export function awardRaces(s:Season,week=10):AwardRace[]{
+export function awardRaces(s:Season,week=seasonWeeks(s)):AwardRace[]{
   const rows=Object.values(seasonBox(s,week));return AWARDS.map(a=>({title:a.title,candidates:rows.filter(p=>a.eligible(p,s.year??2027)).map(player=>({player,score:Math.round(a.score(player)*10)/10})).filter(r=>r.score>0).sort((a,b)=>b.score-a.score||a.player.id.localeCompare(b.player.id)).slice(0,3)}));
 }
-export function statLeaders(s:Season,week=10){
+export function statLeaders(s:Season,week=seasonWeeks(s)){
   const rows=Object.values(seasonBox(s,week));
   const cats=[['Passing yards','passYards'],['Passing TDs','passTD'],['Rushing yards','rushYards'],['Receiving yards','recYards'],['Receptions','catches'],['Flag pulls','flags'],['Pass breakups','breakups'],['Interceptions','picks']] as const;
   return cats.map(([title,key])=>({title,players:[...rows].filter(p=>p[key]>0).sort((a,b)=>b[key]-a[key]||a.id.localeCompare(b.id)).slice(0,3).map(p=>({player:p,value:p[key]}))}));
@@ -30,7 +30,7 @@ export function championshipMVP(f:Fixture|undefined){
 }
 
 /** Award race team leaders, based on recorded results rather than player box scores. */
-export function teamAwards(s:Season,week=10){
+export function teamAwards(s:Season,week=seasonWeeks(s)){
   const rows=standings({...s,fixtures:s.fixtures.filter(f=>f.week<=week)});
   return [
     {title:'Coach of the Year',team:rows[0]!.team,detail:rows[0]!.wins+' wins · '+(rows[0]!.pf-rows[0]!.pa)+' point differential'},

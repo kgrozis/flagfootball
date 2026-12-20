@@ -18,7 +18,7 @@ export function presnapPenalty(roll:number):PenaltyId|null{
 export function passPenalty(roll:number):PenaltyId|null{
   return roll<.003?'offensive-interference':roll<.006?'defensive-interference':roll<.008?'illegal-flag-pull':null;
 }
-export function runPenalty(roll:number):PenaltyId|null{return roll<.008?'flag-guarding':null;}
+export function runPenalty(roll:number,guarding=false):PenaltyId|null{return roll<(guarding?.045:.008)?'flag-guarding':null;}
 export function enforcePenalty(id:PenaltyId,spot:number,down:number,target:number,length:number,midfield:number,foulSpot=spot){
   const p=PENALTIES[id],base=Math.max(1,Math.min(length-1,Math.round(p.spot?foulSpot:spot)));
   const defense=p.side==='defense',distance=defense?length-base:base;
