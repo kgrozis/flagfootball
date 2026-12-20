@@ -1,3 +1,4 @@
+import { lineToGain } from './field-rules';
 import { PENALTIES, enforcePenalty, presnapPenalty, passPenalty, runPenalty } from './penalties';
 /** Fast, rules-aware computer possessions between the player's drives. */
 export interface FieldRules { length: number; midfield: number; start: number }
@@ -22,10 +23,10 @@ export interface PossessionProfile { pass:number; run:number; runPreference:numb
 export function opponentPossession(start:number,field:FieldRules,random:()=>number,profile:PossessionProfile={pass:1,run:1,runPreference:.35}):OpponentDrive {
   let spot=Math.min(field.length-1,Math.max(1,Math.round(start)));
   const initial=spot, plays:OpponentPlay[]=[];
-  let target=spot>=field.midfield?field.length:field.midfield, down=1;
+  let target=lineToGain(spot,field.length), down=1, secondSeries=spot>=field.midfield;
   const finish=(result:OpponentDrive['result'],points=0):OpponentDrive=>({start:initial,end:spot,points,result,plays});
-  for(let i=0;i<9;i++){
-    const inSecondSeries=target===field.length;
+  for(let i=0;i<24;i++){
+    const inSecondSeries=secondSeries;
     // The opponent has the same down, no-run and optional/mandatory punt rules.
     if(down===4&&(inSecondSeries||(target-spot>12&&random()<.55))){
       if(profile.noPunt)return finish('turnover');
@@ -38,7 +39,7 @@ export function opponentPossession(start:number,field:FieldRules,random:()=>numb
       if(foul){
         const p=PENALTIES[foul],enforced=enforcePenalty(foul,spot,down,target,field.length,field.midfield,spot+3);
         plays.push({down,spot,kind,yards:enforced.yards,result:'penalty',penalty:p.label+' · '+p.side});
-        spot=enforced.spot;down=enforced.down;target=enforced.target;if(enforced.driveEnded)return finish('turnover');continue;
+        spot=enforced.spot;secondSeries=secondSeries||spot>=field.midfield;down=enforced.down;target=enforced.target;if(enforced.driveEnded)return finish('turnover');continue;
       }
     }
     const roll=random(),factor=profile.playModifier?.(plays.length)??1,pass=profile.pass*factor,run=profile.run*factor;
@@ -53,8 +54,8 @@ export function opponentPossession(start:number,field:FieldRules,random:()=>numb
     if(spot+yards<=0){plays.push({down,spot,kind,yards:-spot,result:'safety'});spot=0;return finish('safety');}
     const next=Math.max(1,Math.min(field.length,spot+yards));
     if(next>=field.length){plays.push({down,spot,kind,yards:next-spot,result:'touchdown'});spot=field.length;return finish('touchdown',6);}
-    plays.push({down,spot,kind,yards:next-spot,result});spot=next;
-    if(spot>=target){target=field.length;down=1;}
+    plays.push({down,spot,kind,yards:next-spot,result});spot=next;secondSeries=secondSeries||spot>=field.midfield;
+    if(spot>=target){target=lineToGain(spot,field.length);down=1;}
     else down++;
     if(down>4)return finish('turnover');
   }

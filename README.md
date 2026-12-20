@@ -1,8 +1,17 @@
 # Retro Flag 🏈
 
-**v0.9 — Rivalry Edition**
+**v1.0 — Commissioners Edition**
 
 An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 40 original teams, a full league season, and six difficulty levels. Built as a father-son project.
+
+## What's new in 1.0
+
+- **Commissioners Ryne and Kevin:** league masthead, expanded original playbooks, and pre-snap QB/defensive audibles.
+- **Star players:** each franchise's highest-rated starting athlete earns a positional ability. The primary skill gets +8 and a secondary skill +3 (cap 99) during play; printed roster ratings remain unchanged. Fast simulations use adjusted aggregate ratings.
+- **Game presentation:** original 32-bit-inspired sprites with finer fabric, face and flag detail; star badges, unique stadium branding, fan clubs and five crowd personalities. Winning seasons, current score and momentum influence crowd activity. A commentator appears for breakaways and scores, with speech when browser voice is available and sound is enabled.
+- **League creator:** open **Customize** to replace the branding of any existing franchise slot (the schedule, rivals, roster and playbook identity stay intact). Choose team name, abbreviation, uniform colors, stadium name, architecture, turf, grandstand tiers and fan club. Designs apply to new solo games; online rooms use standard teams so both peers see the same branding.
+- **League settings:** select 1–5 minute quarters, 16- or 32-team championship playoffs, optional bottom-eight Comet Cup, penalties and injuries. The classic format retains its five-drive structure and playoff size. Changes are saved with new seasons. Use **Export save** and **Import save** in Customize to move a dynasty and its designs between computers; only completed season progress is saved, not a live match.
+- **Rules & challenge:** 20 yards per first down in both field formats; stronger Elite CPU with more precise throws, closer coverage, quicker pursuit and tighter user input windows. Hall of Fame remains the hardest setting.
 
 ## Play locally
 
@@ -11,8 +20,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# Optional: to play the v0.9 feature branch before it merges:
-# git switch --track origin/feature/retro-flag-v0.9
+# Optional: to play the v1.0 feature branch before it merges:
+# git switch --track origin/feature/retro-flag-v1.0
 npm ci
 npm run dev
 ```
@@ -29,7 +38,7 @@ The game opens in a familiar Lake City vs. Red Hawks exhibition on Pro. Select *
 | Pro | Faster pressure and stronger coverage than v0.7 |
 | All-Star | Tighter coverage, smarter CPU reads and play selection, tighter flag-pulling |
 | Legend | Fast CPU reads, aggressive coverage, precise manual defense |
-| Elite | Advanced anticipation and tighter coverage |
+| Elite | Faster reads, stronger coverage, tougher flag/contest timing and improved CPU accuracy |
 | Hall of Fame | Most challenging CPU reactions and accuracy |
 
 Ratings and difficulty affect live play and simulated opponent possessions. Changes to CPU movement speed are modest; timing, positioning and decisions matter.
@@ -56,7 +65,7 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 ## Season mode — expanded v0.9
 
 - **40 teams** in Atlantic and Continental conferences, four divisions of five in each. Each club plays 20 regular-season games over 21 weeks (10 home, 10 away), with one bye and two permanent divisional rivals played home and away. Rivalries have original names.
-- 32 championship qualifiers (16 per conference), five single-elimination rounds, conference champions and a neutral-site Retro Flag Championship. The remaining eight compete for the separate Comet Cup, a three-round tournament. Division titles follow regular-season standings. All postseason games after the Wild Card round are at neutral sites.
+- By default, 32 championship qualifiers (16 per conference), five single-elimination rounds, conference champions and a neutral-site Retro Flag Championship. The bottom eight compete for the separate Comet Cup, a three-round tournament. In 1.0, select 16 or 32 qualifiers and optionally disable the Comet Cup at season creation. Division titles follow regular-season standings. All postseason games after the opening round are at neutral sites.
 - New season defaults to the expanded league. Existing 16- and 24-team seasons continue until their offseason, which expands to 40. The classic 24-team format is also available for a new season.
 - Staff: HC career rating, hireable OC/DC, season win goal, changing job security, chance of firing, offseason offers and trophy collection. Accept a new job after completing the season, before the draft. Coordinator ratings affect live offense and defense.
 - 25-player roster (10 starters plus 15 reserves), $180M fictional annual salary cap, 15-round draft with 600 picks and 1,050 prospects, injury reports, age-dependent injury risk and eight levels (minor, quarter, game, 1–2 games, 3–5, 6–10, season-ending, career-ending). First 80 eligible prospects displayed per draft position filter.
@@ -64,7 +73,7 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 
 ## Timed football
 
-New exhibitions, expanded seasons, and online games use an 80 × 35-yard field (midfield 40) and four 3-minute quarters. Live play runs the clock; eligible inbounds plays also use a 10-second runoff. Paused play selection, timeouts and conversions do not consume clock. Finish the current play and any conversion before a quarter ends. Half two begins with away-side possession, halftime coaching and refreshed timeouts. A tie enters the existing paired-possession overtime. Classic matches retain the original 60-yard, five-drive format.
+New exhibitions, expanded seasons, and online games use an 80 × 35-yard field (midfield 40) and four quarters (3 minutes by default; 1–5 minutes configurable in solo games). Live play runs the clock; eligible inbounds plays also use a 10-second runoff. Paused play selection, timeouts and conversions do not consume clock. Finish the current play and any conversion before a quarter ends. Half two begins with away-side possession, halftime coaching and refreshed timeouts. A tie enters the existing paired-possession overtime. Classic matches retain the original 60-yard, five-drive format.
 
 Interceptions may be returned in regulation: the intercepting side controls the runner; move toward the opposite end zone, with flag pulls available to the former offense. A pick-six earns six points and a conversion try. Returns are not available during overtime or conversions. Weather affects passing, running and CPU play calls. Larger sprites, additional spectator terraces and touchdown celebration graphics improve the field presentation.
 
@@ -141,7 +150,7 @@ The server serves the built client and its same-origin WebSocket endpoint on por
 ## New in v0.5
 
 - Ten fictional athletes per team (five offensive and five defensive players), with jersey numbers, position-specific ratings and names in the live controls. Open **Team rosters** in a match or the roster on the team/season screen. Individual speed, passing, running, catching, coverage and flag-pull ratings affect play; team ratings still drive league simulation.
-- Six offensive plays and three defensive formations for every team. The original Lake City plays remain; each other team has its own names, route geometry and coverage alignments.
+- Twelve offensive plays and six defensive formations for every team in v1.0. The original Lake City plays remain; each other team has its own names, route geometry and coverage alignments.
 - Before kickoff and after two completed possessions per team, select an offensive and defensive strategy. Air Attack improves throw/route speed at a running cost; Ground Control boosts handoff movement at a passing cost. Pressure improves rush speed, Contain improves flag pulls, Ball Hawk improves pass coverage, with tradeoffs. Balanced is neutral. The CPU adjusts its coaching based on team strengths and score. There are still five possessions per team.
 - The **Flag Football Gazette** reports on completed weeks, including all eight scores, headlines, your team's result, and standings. Select an older issue to read the archive; it is derived from the saved game results.
 - The fictional league begins on September 5, 2027; games are a week apart (including playoffs). Exhibitions show the local date. Weather is simulated (clear, overcast, wind, rain, snow), stable per scheduled fixture; rain and snow affect traction and catching, wind affects throws. No live weather service.
@@ -150,16 +159,16 @@ The server serves the built client and its same-origin WebSocket endpoint on por
 
 ## Offense
 
-1. Choose a play between downs: three passes or three runs, unique to your team (Lake City retains its original playbook).
+1. Choose a play between downs: six passes or six runs, unique to your team. Press **Q** or **QB audible** before snapping to cycle to another legal play.
 2. Press **Space** or **Snap ball**. A run hands off immediately to the running back.
 3. Move with **WASD / arrow keys**; W/up advances downfield along the diagonal, S/down retreats and A/D move across the field. On pass plays, press **1–4**, click a receiver, or use the receiver buttons to throw. The QB cannot cross the line of scrimmage.
 4. Move the receiver after a catch. Press **Shift** or **Juke** for one short boost per play. Avoid defenders and stay in bounds.
-5. You have four downs to cross midfield, with an optional fourth-down punt. After reaching midfield, you have three downs to score, and must punt on fourth down. Press **P** or the punt button.
-6. The orange five-yard strips (yards 25–29 and 55–59) are pass-only zones. Handoffs are disabled; yards after a legal catch are allowed. Legal punts are still permitted.
+5. Gain 20 yards to earn a new first down (or reach the goal line if closer). Before midfield you have four downs with an optional fourth-down punt. Once you cross midfield on a drive, you have three downs per series and must punt on fourth down. Press **P** or the punt button.
+6. The orange five-yard strips (the five yards before midfield and the goal line) are pass-only zones. Handoffs are disabled; yards after a legal catch are allowed. Legal punts are still permitted.
 
 ## Defense
 
-After your drive, the opponent takes possession and attacks toward the left. Choose your team's man, zone, or blitz formation before each snap, then press **Space** or **Start defense**. The computer picks and executes its own offensive plays, following the same rules as Lake City.
+After your drive, the opponent takes possession and attacks toward the left. Choose one of your team's six man, zone, or blitz formations before each snap (or use **Q** to audible), then press **Space** or **Start defense**. The computer picks and executes its own offensive plays, following the same rules as Lake City.
 
 | Input | Action |
 | --- | --- |
@@ -169,7 +178,7 @@ After your drive, the opponent takes possession and attacks toward the left. Cho
 | E | Contest an airborne pass. Get into the passing lane near the descending ball. |
 | Shift | Sprint once per play. |
 
-A green ring identifies your selected defender. Your four teammates move and defend automatically. Flag pulling and pass contests by your selected defender require a timed input. Good positioning in front of the receiver increases interception odds; nearby defenders can knock down passes. A breakup consumes a down with no gain; an interception ends the possession.
+A green ring identifies your selected defender. Your four teammates move and defend automatically. Flag pulling and pass contests by your selected defender require a timed input. Good positioning in front of the receiver increases interception odds; nearby defenders can knock down passes. Assigned rushers may bat the pass down but cannot intercept. A breakup consumes a down with no gain; an interception changes possession after any return.
 
 If you'd rather only play offense, select **Defense: Simulate** before a snap on offense. The opponent's drive then resolves automatically with a recap. The default is **Play**.
 

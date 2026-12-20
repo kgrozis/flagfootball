@@ -1,3 +1,6 @@
+import { lineToGain } from './field-rules';
+import { stockTeam } from './customization';
+import { starFor,starRatings,starTeam,type Star } from './star-players';
 import { CrowdMomentum } from './team-momentum';
 import { Fatigue, swapReserve, FATIGUE_WARNING } from './fatigue';
 import { Momentum } from './momentum';
@@ -48,13 +51,31 @@ function advanceRoute(p: Player, dt: number,speed=8.8) {
 }
 export interface Flight { kind: 'pass'; from: Point; to: Point; receiver: number; elapsed: number; duration: number }
 export interface PlayResult { title: string; detail: string; yards: number; outcome: Outcome; driveEnded: boolean }
-export interface MatchSettings { home:string; away:string; difficulty:DifficultyId; playoff:boolean; coaching?:boolean; date?:string; weather?:WeatherId; penalties?:boolean; rosters?:RosterBook; venue?:string; injuries?:boolean; injuryBook?:InjuryBook; night?:boolean; homeLabel?:string; awayLabel?:string; multiplayer?:boolean; timed?:boolean; staff?:{hc:number;oc:number;dc:number}; cpuStaff?:{hc:number;oc:number;dc:number} }
+export interface MatchSettings { home:string; away:string; difficulty:DifficultyId; playoff:boolean; coaching?:boolean; date?:string; weather?:WeatherId; penalties?:boolean; rosters?:RosterBook; venue?:string; injuries?:boolean; injuryBook?:InjuryBook; night?:boolean; homeLabel?:string; awayLabel?:string; multiplayer?:boolean; timed?:boolean; quarterSeconds?:number; stars?:boolean; crowdSupport?:number; staff?:{hc:number;oc:number;dc:number}; cpuStaff?:{hc:number;oc:number;dc:number} }
 const DEFAULT_MATCH:MatchSettings={home:'lake',away:'hawks',difficulty:'pro',playoff:false};
 export class Simulation {
   readonly settings:MatchSettings;
   get timed(){return !!this.settings.timed;}
   get field(){return this.settings?.timed?BIG_FIELD:FIELD;}
   quarter=1;gameClock=QUARTER_SECONDS;
+  get quarterLength(){return this.settings.quarterSeconds??QUARTER_SECONDS;}
+  audibleMessage='';announcement='';private breakawayCalled=false;
+  readonly stars:Record<string,Star>={};
+  starOf(id:string){return this.stars[id]??starFor(id,this.settings.rosters);}
+  isStar(player:Player){const id=player.team==='home'?this.homeTeam.id:this.awayTeam.id;return this.starOf(id).athlete.id===player.athlete?.id;}
+  isRusher(id:number){return (this.activeDefensePlay.rushers??[0]).includes(id);}
+  audible(side:Side=this.possession){
+    if(this.phase!=='ready'||this.timeouts.pending)return false;
+    if(side===this.possession){if(!this.manualOffense)return false;const n=this.attackPlaybook.length;for(let i=1;i<n;i++){const index=(this.playIndex+i)%n;if(this.selectPlay(index)){this.audibleMessage='QB AUDIBLE · '+this.play.name;return true;}}}
+    else {if(!this.manualDefense)return false;const n=playbookFor(this.defendingTeam.id).defense.length;if(this.selectDefense((this.defensivePlayIndex+1)%n)){this.audibleMessage='DEFENSIVE AUDIBLE · '+this.activeDefensePlay.name;return true;}}
+    return false;
+  }
+  private breakaway(carrier:Player,yards:number,defenders:Player[],returning=false){
+    if(this.breakawayCalled||this.snapInProgress||yards<12)return;
+    const ahead=defenders.filter(d=>returning?d.x<=carrier.x+2:d.x>=carrier.x-2);
+    if(ahead.some(d=>distance(d,carrier)<6))return;
+    this.breakawayCalled=true;this.announcement=returning?'Picked off! He could go all the way!':yards>=25?'He’s in the open field — he could go all the way!':'He breaks free! Look at him go!';
+  }
   returning:{id:number;start:number;elapsed:number}|null=null;
   returnTouchdown=false;returnYards=0;
   get clockLabel(){const seconds=Math.ceil(this.gameClock);return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
@@ -65,12 +86,12 @@ export class Simulation {
     if(!this.timed||this.overtime||this.gameClock>0)return false;
     if(this.quarter===4){
       if(this.score!==this.opponentScore){this.phase='finished';return true;}
-      this.quarter=5;this.drive=MAX_DRIVES+1;this.possession='home';this.spot=this.field.length-25;this.target=this.field.length;this.down=1;this.playIndex=0;this.conversionPoints=null;this.preparePlay();return true;
+      this.quarter=5;this.drive=MAX_DRIVES+1;this.possession='home';this.spot=this.field.length-25;this.target=lineToGain(this.spot,this.field.length);this.secondSeries=true;this.down=1;this.playIndex=0;this.conversionPoints=null;this.preparePlay();return true;
     }
-    this.quarter++;this.gameClock=QUARTER_SECONDS;this.injuries=recoverQuarter(this.injuries);
+    this.quarter++;this.gameClock=this.quarterLength;this.injuries=recoverQuarter(this.injuries);
     if(this.quarter!==3)return false;
     this.timeouts.halftime();this.fatigue.halftime();this.halftimeScore={home:this.score,away:this.opponentScore};
-    this.possession='away';this.spot=this.field.start;this.target=this.field.midfield;this.down=1;this.conversionPoints=null;
+    this.possession='away';this.spot=this.field.start;this.target=lineToGain(this.spot,this.field.length);this.secondSeries=false;this.down=1;this.conversionPoints=null;
     this.opponentStart=this.spot;this.opponentStartScore=this.opponentScore;this.opponentPlays=[];this.opponentConversion=undefined;this.playIndex=0;
     this.preparePlay();if(this.settings.coaching)this.phase='strategy';else if(!this.multiplayer&&this.defenseMode==='simulate')this.startOpponent(this.field.start);
     return true;
@@ -120,7 +141,7 @@ export class Simulation {
     this.lineups[side==='home'?this.homeTeam.id:this.awayTeam.id]=next;this.lineUp();return true;
   }
   private power(a:Athlete,team:string){
-    let tired=this.timeouts.ratings(this.fatigue.ratings(a),team===this.homeTeam.id?'home':'away');
+    let tired=this.timeouts.ratings(this.fatigue.ratings(this.settings.stars?starRatings(a,this.starOf(team)):a),team===this.homeTeam.id?'home':'away');
     const staff=team===this.homeTeam.id?this.settings.staff:this.settings.cpuStaff;
     if(staff){const offense=['QB','WR','RB','FLEX'].includes(a.position);for(const key of ['speed','passing','rushing','catching','coverage','flags'] as const)tired={...tired,[key]:Math.min(99,Math.max(1,tired[key]+(staff.hc-75)*.035+((offense?staff.oc:staff.dc)-75)*.07))};}
     if(this.neutral||team!==this.stadiumHome.id||!this.crowd.powered)return tired;
@@ -191,7 +212,8 @@ export class Simulation {
   playIndex = 0;
   spot = this.field.start;
   down = 1;
-  target = this.field.midfield;
+  target = lineToGain(this.field.start,this.field.length);
+  secondSeries=false;
   drive = 1;
   score = 0;
   opponentScore = 0;
@@ -243,10 +265,12 @@ export class Simulation {
   hasThrown = false;
 
   constructor(private readonly random: () => number = Math.random, defenseMode: DefenseMode = 'play', settings:Partial<MatchSettings>={}) {
-    this.settings={...DEFAULT_MATCH,...settings};this.target=this.field.midfield;if(this.settings.timed&&!this.settings.rosters){this.settings.rosters=Object.fromEntries([this.settings.home,this.settings.away].map(id=>[id,expandRoster(rosterFor(id),id)]));}
+    this.settings={...DEFAULT_MATCH,...settings};this.gameClock=this.quarterLength;this.target=lineToGain(this.field.start,this.field.length);if(this.settings.timed&&!this.settings.rosters){this.settings.rosters=Object.fromEntries([this.settings.home,this.settings.away].map(id=>[id,expandRoster(rosterFor(id),id)]));}
     this.injuries=JSON.parse(JSON.stringify(this.settings.injuryBook??{}));
-    this.homeTeam=rosterTeam(this.settings.home,this.settings.rosters);this.awayTeam=rosterTeam(this.settings.away,this.settings.rosters);if(this.settings.homeLabel)this.homeTeam={...this.homeTeam,name:this.settings.homeLabel};if(this.settings.awayLabel)this.awayTeam={...this.awayTeam,name:this.settings.awayLabel};
+    this.homeTeam=rosterTeam(this.settings.home,this.settings.rosters);this.awayTeam=rosterTeam(this.settings.away,this.settings.rosters);if(this.settings.multiplayer){this.homeTeam={...this.homeTeam,...stockTeam(this.settings.home),ratings:this.homeTeam.ratings};this.awayTeam={...this.awayTeam,...stockTeam(this.settings.away),ratings:this.awayTeam.ratings};}if(this.settings.homeLabel)this.homeTeam={...this.homeTeam,name:this.settings.homeLabel};if(this.settings.awayLabel)this.awayTeam={...this.awayTeam,name:this.settings.awayLabel};
     this.difficulty=difficultyFor(this.settings.difficulty);
+    this.stars[this.homeTeam.id]=starFor(this.homeTeam.id,this.settings.rosters);this.stars[this.awayTeam.id]=starFor(this.awayTeam.id,this.settings.rosters);
+    if(!this.neutral&&this.settings.crowdSupport!==undefined)this.crowd.value=Math.max(15,Math.min(85,Math.round(25+this.settings.crowdSupport*50)));
     this.defenseMode=defenseMode; this.lineUp();if(this.settings.coaching)this.phase='strategy';
   }
   get onDefense(){return this.possession==='away';}
@@ -266,7 +290,7 @@ export class Simulation {
   }
   selectDefense(index:number){
     if(!this.manualDefense||this.phase!=='ready'||!playbookFor(this.defendingTeam.id).defense[index]||this.cpuPunt||this.timeouts.pending)return false;
-    this.defensivePlayIndex=index;this.lineUp();return true;
+    const changed=this.defensivePlayIndex!==index;this.defensivePlayIndex=index;this.lineUp();if(changed)this.audibleMessage='DEFENSIVE AUDIBLE · '+this.activeDefensePlay.name;return true;
   }
   pullFlag(){
     if(!this.manualDefense||this.phase!=='live')return false;
@@ -282,13 +306,13 @@ export class Simulation {
     if(this.phase!=='conversion'||(points!==1&&points!==2)||(points===1&&this.mandatoryTwo))return false;
     this.conversionPoints=points;
     this.spot=this.field.length-(points===1?5:10);
-    this.target=this.field.length; this.down=1;this.playIndex=0;
+    this.target=this.field.length; this.secondSeries=true; this.down=1;this.playIndex=0;
     if(!this.manualOffense)this.chooseCpuPlay();
     this.result=null;this.phase='ready';this.lineUp();return true;
   }
   /** Run restrictions follow the ball spot at the snap, not the runner's location. */
   get noRunZone() { return this.conversionPoints===1 || isNoRunZone(this.spot,this.field); }
-  get maxOffensiveDowns() { return this.target === this.field.length ? 3 : 4; }
+  get maxOffensiveDowns() { return this.secondSeries||this.spot>=this.field.midfield ? 3 : 4; }
   get canPunt() { return this.phase === 'ready' && !this.overtime && this.conversionPoints===null && this.down === 4; }
   get mustPunt() { return this.canPunt && this.maxOffensiveDowns === 3; }
   private legalPlay(index:number){
@@ -319,10 +343,11 @@ export class Simulation {
   get ballHeight() { return this.flight ? Math.sin(Math.PI * clamp(this.flight.elapsed / this.flight.duration, 0, 1)) * 52 : 13; }
   selectPlay(index: number) {
     if (!this.canSelectPlay(index)) return false;
-    this.playIndex = index; this.lineUp(); return true;
+    const changed=this.playIndex!==index;this.playIndex = index; this.lineUp();if(changed)this.audibleMessage='QB AUDIBLE · '+this.play.name;return true;
   }
   lineUp() {
     this.adaptiveDefense=defensiveCall(this.playHistory,this.cpuDefenseIndex,this.target-this.spot,this.difficulty.id);
+    if(this.settings.stars&&this.difficulty.strategic&&this.playHistory.length%2===1)this.adaptiveDefense=[4,3,5][this.adaptiveDefense]??this.adaptiveDefense;
     const cpu=this.lineups[this.awayTeam.id]??rosterFor(this.awayTeam.id,this.settings.rosters);
     let rested=cpu;if(!this.multiplayer)for(const [unit,i] of [['offense',0],['defense',1]] as const){
       const slot=rested[unit].map((a,k)=>({a,k,energy:this.fatigue.get(a.id)})).filter(x=>!this.injuries[x.a.id]&&x.energy<FATIGUE_WARNING).sort((a,b)=>a.energy-b.energy)[0];
@@ -347,7 +372,7 @@ export class Simulation {
     this.defense = formation.lanes.map((y,i)=>make(i,defend,Math.min(this.field.length+3,this.spot+formation.offsets[i]!),y*scale));
     // Keep the pre-snap defenders distinct if multiple deep positions are clipped by the end zone.
     this.pullWindow=0;this.contestWindow=0;
-    this.returning=null;this.carrier = 0; this.elapsed = 0; this.snapElapsed=0; this.flight = null; this.catchGrace = 0;
+    this.audibleMessage='';this.announcement='';this.breakawayCalled=false;this.returning=null;this.carrier = 0; this.elapsed = 0; this.snapElapsed=0; this.flight = null; this.catchGrace = 0;
     this.boost = 0; this.boostUsed = false;this.defenseBoost=0;this.defenseBoostUsed=false; this.guardChecked=false; this.hasThrown = false; this.deadBall = null; this.contests.clear(); this.attemptedDefenders.clear();
   }
   snap() {
@@ -486,12 +511,12 @@ export class Simulation {
         }
       } else if (this.carrier !== 0 || carrier.x >= this.spot) {
         aim = pursuitTarget(carrier,previousCarrier,d,dt,this.difficulty.id,this.carrier!==0,this.field.width); speed = this.play.kind === "run" ? 7.1 : 8.0;
-      } else if (d.id === 0 || (this.activeDefenseIndex===2&&d.id===1)) {
+      } else if (this.isRusher(d.id)) {
         aim = this.elapsed < (this.manualDefense?.7:.7+this.difficulty.reaction-.22) ? { x: this.spot + 6, y: this.field.width/2 } : carrier;
         speed = 7.8;
       } else {
         const receiver = this.offense[d.id]!;
-        if(this.activeDefenseIndex===1){
+        if(this.activeDefensePlay.scheme==='zone'){
           const lane=this.activeDefensePlay.lanes[d.id]!*this.field.width/28,depth=this.activeDefensePlay.offsets[d.id]!;
           const threat=zoneThreat(this.offense.slice(1),lane,this.spot+depth)??receiver;
           aim={x:Math.min(this.field.length+4,Math.max(this.spot+depth,threat.x+1.6)),y:clamp(threat.y,lane-5,lane+5)};
@@ -517,6 +542,7 @@ export class Simulation {
       return;
     }
     if (carrier.y < 0 || carrier.y > this.field.width) { carrier.y = clamp(carrier.y, 0, this.field.width); this.end('out', carrier.x); return; }
+    if(this.carrier!==0)this.breakaway(carrier,carrier.x-this.spot,this.defense);
     if (carrier.x >= this.field.length) { this.end('touchdown', this.field.length); return; }
     if (this.elapsed >= 15) { this.end('timeout', carrier.x); return; }
     if(this.settings.penalties&&this.manualOffense&&this.carrier!==0&&this.boost>0&&!this.guardChecked&&this.defense.some(d=>distance(d,carrier)<2.2)){
@@ -553,7 +579,8 @@ export class Simulation {
     candidates.sort((a,b)=>b.chance.breakup-a.chance.breakup);
     for (const candidate of candidates) {
       this.attemptedDefenders.add(candidate.id);
-      const outcome = resolveCoverage(candidate.chance,this.random());
+      // Rushers may bat a pass down, but cannot intercept it. Applies to blitz assignments too.
+      const outcome = resolveCoverage(this.isRusher(candidate.id)?{...candidate.chance,interception:0}:candidate.chance,this.random());
       if (!outcome) continue;
       if(this.settings.penalties){const penalty=passPenalty(this.random());if(penalty){this.callPenalty(penalty,ball.x);return true;}}
       this.deadBall = {...ball};
@@ -583,11 +610,11 @@ export class Simulation {
       if(this.manualOffense&&p.id===this.carrier){const m=Math.max(1,Math.hypot(movement.x,movement.y));p.x+=movement.x/m*10*dt;p.y=clamp(p.y+movement.y/m*10*dt,0,this.field.width);}
       else toward(p,r,8.1*this.weather.speed*ratingFactor(p.athlete?.speed??80),dt);
     }
-    const td=r.x<=0;const pulled=this.catchGrace<=0&&this.offense.some(p=>distance(p,r)<(this.manualOffense&&p.id===this.carrier?(this.pullWindow>0?1.8:0):1.12));
+    this.breakaway(r,ret.start-r.x,this.offense,true);const td=r.x<=0;const pulled=this.catchGrace<=0&&this.offense.some(p=>distance(p,r)<(this.manualOffense&&p.id===this.carrier?(this.pullWindow>0?1.8:0):1.12));
     if(td||pulled||r.y<=0||r.y>=this.field.width||ret.elapsed>=12){
       this.returnYards=Math.max(0,Math.round(ret.start-r.x));this.deadBall={x:clamp(r.x,0,this.field.length),y:clamp(r.y,0,this.field.width)};this.returning=null;this.returnTouchdown=td;
       this.end('interception',this.spot);
-      if(td){if(this.onDefense){this.score+=6;this.touchdowns++;}else this.opponentScore+=6;this.result!.title='PICK SIX!';this.result!.detail=this.returnYards+'-yard interception return · +6 points';}
+      if(td){if(this.onDefense){this.score+=6;this.touchdowns++;}else this.opponentScore+=6;this.announcement='Pick six! He took it all the way!';this.result!.title='PICK SIX!';this.result!.detail=this.returnYards+'-yard interception return · +6 points';}
       else {this.result!.title='Interception returned!';this.result!.detail=this.returnYards+' return yards · Possession changes at the flag spot';}
     }
   }
@@ -608,7 +635,7 @@ export class Simulation {
     const enforced=enforcePenalty(id,old,down,this.target,this.field.length,this.field.midfield,foulSpot);
     if(this.flight&&!this.onDefense&&this.conversionPoints===null)this.attempts=Math.max(0,this.attempts-1);
     this.flight=null;this.deadBall=null;
-    this.spot=enforced.spot;this.down=enforced.down;this.target=enforced.target;
+    this.spot=enforced.spot;this.down=enforced.down;this.target=this.conversionPoints!==null?this.field.length:enforced.target;this.secondSeries=this.secondSeries||old>=this.field.midfield||this.spot>=this.field.midfield;
     const conversion=this.conversionPoints!==null;
     if(conversion&&offense&&!this.onDefense&&this.phase==='ready')this.conversionAttempts++;
     if(conversion&&offense&&this.onDefense)this.opponentConversion={attempt:this.conversionPoints!,success:false};
@@ -653,6 +680,7 @@ export class Simulation {
     let detail = yards >= 0 ? '+' + yards + ' yards' : yards + ' yards';
     let driveEnded = false;
     if (outcome === 'touchdown') {
+      this.announcement='Touchdown! What a play!';
       if(this.onDefense)this.opponentScore+=6;else{this.score+=6;this.touchdowns++;}driveEnded=true;detail='+6 points · Conversion attempt next';
     } else if(outcome==='safety'){
       if(this.onDefense){this.score+=2;this.safeties++;}else{this.opponentScore+=2;this.opponentSafeties++;}driveEnded=true;detail='+2 points to '+this.defendingTeam.name+' · New possession at own 5';
@@ -662,9 +690,9 @@ export class Simulation {
       driveEnded = true; detail = 'No kick · Receiving team starts at its own 5-yard line';
 
     } else if (newSpot >= this.target && !failedPass) {
-      this.spot = newSpot; this.target = this.field.length; this.down = 1; title += ' — First down!'; detail += ' · Three downs to score';
+      this.secondSeries=this.secondSeries||this.spot>=this.field.midfield||newSpot>=this.field.midfield;this.spot = newSpot; this.target = lineToGain(newSpot,this.field.length); this.down = 1; title += ' — First down!'; detail += ' · '+this.maxOffensiveDowns+' downs to gain ' +(this.target===this.field.length?'the goal line':'20 yards');
     } else {
-      if (!failedPass) this.spot = newSpot;
+      if (!failedPass) {this.secondSeries=this.secondSeries||this.spot>=this.field.midfield||newSpot>=this.field.midfield;this.spot = newSpot;}
       else detail = outcome === 'defended' ? 'Defender broke up the throw · No gain' : 'No gain';
       this.down++;
       if (this.down > (this.overtime?this.maxOffensiveDowns:4)) { driveEnded = true; title += ' — Turnover on downs'; }
@@ -688,16 +716,16 @@ export class Simulation {
     return {x:1,y:carrier.y<2?.6:carrier.y>this.field.width-2?-.6:lane*this.difficulty.cpuAvoidance};
   }
   private chooseCpuPlay(readCoverage=false){
-    if(!readCoverage)this.cpuPunt=!this.overtime&&this.conversionPoints===null&&this.down===4&&(this.target===this.field.length||(this.target-this.spot>12&&this.random()<.55));
+    if(!readCoverage)this.cpuPunt=!this.overtime&&this.conversionPoints===null&&this.down===4&&(this.maxOffensiveDowns===3||(this.target-this.spot>12&&this.random()<.55));
     const canRun=!this.noRunZone;
     let runChance=.4+(this.settings.weather==='rain'||this.settings.weather==='snow'?.12:this.settings.weather==='windy'?.08:0)+(this.cpuOffenseStrategy==='ground'?.18:this.cpuOffenseStrategy==='air'?-.18:0)+(this.awayTeam.ratings.rushing-this.awayTeam.ratings.passing)*.007;
     if(readCoverage){
-      if(this.defensivePlayIndex===1)runChance+=.18;
-      if(this.defensivePlayIndex===2)runChance-=.1;
+      if(this.activeDefensePlay.scheme==='zone')runChance+=.18;
+      if(this.activeDefensePlay.scheme==='blitz')runChance-=.1;
       if(this.target-this.spot>12)runChance-=.15;
     }
     const useRun=canRun&&this.random()<clamp(runChance,.15,.7);
-    this.playIndex=(useRun?3:0)+Math.min(2,Math.floor(this.random()*3));
+    const calls=this.attackPlaybook.map((p,i)=>({p,i})).filter(({p})=>p.kind===(useRun?'run':'pass'));this.playIndex=calls[Math.min(calls.length-1,Math.floor(this.random()*calls.length))]!.i;
     this.cpuThrowTime=this.difficulty.cpuThrowMin+this.random()*this.difficulty.cpuThrowRange;
   }
   private turnoverStart(result:PlayResult){
@@ -732,10 +760,10 @@ export class Simulation {
     start=this.overtime?(this.overtimeRound>=3?this.field.length-10:this.field.length-25):clamp(Math.round(start),1,this.field.length-1);
     this.conversionPoints=null;this.possession='away';this.opponentStart=start;this.opponentStartScore=this.opponentScore;
     this.opponentPlays=[];this.opponentConversion=undefined;
-    if(this.multiplayer){this.playIndex=0;this.defensivePlayIndex=0;}this.spot=start;this.down=1;this.target=start>=this.field.midfield?this.field.length:this.field.midfield;if(this.overtimeRound>=3)this.conversionPoints=2;
+    if(this.multiplayer){this.playIndex=0;this.defensivePlayIndex=0;}this.spot=start;this.down=1;this.target=lineToGain(start,this.field.length);this.secondSeries=start>=this.field.midfield;if(this.overtimeRound>=3){this.conversionPoints=2;this.target=this.field.length;}
     if(!this.multiplayer&&this.defenseMode==='simulate'){
       this.playIndex=0;this.lineUp();
-      const profile=possessionProfile(this.awayTeam,this.homeTeam,this.difficulty.simulation);
+      const profile=possessionProfile(this.settings.stars?starTeam(this.awayTeam.id,this.settings.rosters,this.starOf(this.awayTeam.id)):this.awayTeam,this.settings.stars?starTeam(this.homeTeam.id,this.settings.rosters,this.starOf(this.homeTeam.id)):this.homeTeam,this.difficulty.simulation);
       profile.pass*=this.attackStrategy.pass/this.defendStrategy.coverage*this.weather.catching;profile.run*=this.attackStrategy.run/this.defendStrategy.flags*this.weather.speed;profile.penalties=this.settings.penalties;profile.noPunt=this.overtime;
       if(!this.neutral&&this.crowd.powered){const boost=this.awayTeam.id===this.stadiumHome.id?1.06:1/1.06;profile.pass*=boost;profile.run*=boost;}
       const motivation=(i:number)=>{const a=this.timeouts.teams.away,h=this.timeouts.teams.home;return (1+(i<a.plays?a.effect:0)/100)/(1+(i<h.plays?h.effect:0)/100);};
@@ -767,12 +795,12 @@ export class Simulation {
     if(this.advancePeriod())return;
     if((!this.timed||this.overtime)&&this.drive>=MAX_DRIVES&&this.score!==this.opponentScore){this.phase='finished';return;}
     this.drive++;this.possession='home';this.conversionPoints=null;this.down=1;
-    this.spot=this.overtime?(this.overtimeRound>=3?this.field.length-10:this.field.length-25):Math.round(this.nextDriveStart);if(this.overtimeRound>=3)this.conversionPoints=2;this.target=this.spot>=this.field.midfield?this.field.length:this.field.midfield;
+    this.spot=this.overtime?(this.overtimeRound>=3?this.field.length-10:this.field.length-25):Math.round(this.nextDriveStart);if(this.overtimeRound>=3){this.conversionPoints=2;this.target=this.field.length;}this.target=lineToGain(this.spot,this.field.length);this.secondSeries=this.spot>=this.field.midfield;
     this.playIndex=0;this.preparePlay();if(!this.timed&&this.drive===3){this.timeouts.halftime();this.fatigue.halftime();this.lineUp();this.halftimeScore={home:this.score,away:this.opponentScore};if(this.settings.coaching)this.phase='strategy';}
   }
   /** A server-owned presentation snapshot; never includes hidden timeout outcomes. */
   onlineSnapshot(){
-    const fields={quarter:this.quarter,gameClock:this.gameClock,returning:this.returning,returnYards:this.returnYards,returnTouchdown:this.returnTouchdown,offense:this.offense,defense:this.defense,phase:this.phase,playIndex:this.playIndex,spot:this.spot,down:this.down,target:this.target,drive:this.drive,score:this.score,opponentScore:this.opponentScore,possession:this.possession,defensivePlayIndex:this.defensivePlayIndex,selectedDefender:this.selectedDefender,defensiveFlags:this.defensiveFlags,defensivePicks:this.defensivePicks,defensiveBreakups:this.defensiveBreakups,conversionsMade:this.conversionsMade,conversionAttempts:this.conversionAttempts,conversionPoints:this.conversionPoints,opponentDrives:this.opponentDrives,lastOpponentDrive:this.lastOpponentDrive,touchdowns:this.touchdowns,plays:this.plays,completions:this.completions,attempts:this.attempts,deflections:this.deflections,interceptions:this.interceptions,rushes:this.rushes,rushingYards:this.rushingYards,punts:this.punts,homePenalties:this.homePenalties,awayPenalties:this.awayPenalties,safeties:this.safeties,opponentSafeties:this.opponentSafeties,deadBall:this.deadBall,carrier:this.carrier,elapsed:this.elapsed,snapElapsed:this.snapElapsed,flight:this.flight,result:this.result,catchGrace:this.catchGrace,boost:this.boost,boostUsed:this.boostUsed,defenseBoost:this.defenseBoost,defenseBoostUsed:this.defenseBoostUsed,hasThrown:this.hasThrown,injuries:this.injuries,injuryEvents:this.injuryEvents,playNotices:this.playNotices,halftimeScore:this.halftimeScore,lineups:this.lineups,offenseStrategy:this.offenseStrategy,defenseStrategy:this.defenseStrategy,cpuOffenseStrategy:this.cpuOffenseStrategy,cpuDefenseStrategy:this.cpuDefenseStrategy};
+    const fields={audibleMessage:this.audibleMessage,announcement:this.announcement,quarter:this.quarter,gameClock:this.gameClock,returning:this.returning,returnYards:this.returnYards,returnTouchdown:this.returnTouchdown,offense:this.offense,defense:this.defense,phase:this.phase,playIndex:this.playIndex,spot:this.spot,down:this.down,target:this.target,secondSeries:this.secondSeries,drive:this.drive,score:this.score,opponentScore:this.opponentScore,possession:this.possession,defensivePlayIndex:this.defensivePlayIndex,selectedDefender:this.selectedDefender,defensiveFlags:this.defensiveFlags,defensivePicks:this.defensivePicks,defensiveBreakups:this.defensiveBreakups,conversionsMade:this.conversionsMade,conversionAttempts:this.conversionAttempts,conversionPoints:this.conversionPoints,opponentDrives:this.opponentDrives,lastOpponentDrive:this.lastOpponentDrive,touchdowns:this.touchdowns,plays:this.plays,completions:this.completions,attempts:this.attempts,deflections:this.deflections,interceptions:this.interceptions,rushes:this.rushes,rushingYards:this.rushingYards,punts:this.punts,homePenalties:this.homePenalties,awayPenalties:this.awayPenalties,safeties:this.safeties,opponentSafeties:this.opponentSafeties,deadBall:this.deadBall,carrier:this.carrier,elapsed:this.elapsed,snapElapsed:this.snapElapsed,flight:this.flight,result:this.result,catchGrace:this.catchGrace,boost:this.boost,boostUsed:this.boostUsed,defenseBoost:this.defenseBoost,defenseBoostUsed:this.defenseBoostUsed,hasThrown:this.hasThrown,injuries:this.injuries,injuryEvents:this.injuryEvents,playNotices:this.playNotices,halftimeScore:this.halftimeScore,lineups:this.lineups,offenseStrategy:this.offenseStrategy,defenseStrategy:this.defenseStrategy,cpuOffenseStrategy:this.cpuOffenseStrategy,cpuDefenseStrategy:this.cpuDefenseStrategy};
     return {fields,box:this.box,fatigue:this.fatigue.snapshot(),hot:this.momentum.snapshot(),crowd:{value:this.crowd.value,powered:this.crowd.powered},timeouts:{teams:this.timeouts.teams,pending:this.timeouts.pending?{side:this.timeouts.pending.side,effects:[] as import('./timeouts').Effect[]}:null,last:this.timeouts.last}};
   }
   applyOnlineSnapshot(s:ReturnType<Simulation['onlineSnapshot']>){

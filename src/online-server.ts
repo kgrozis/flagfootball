@@ -44,7 +44,7 @@ export function attachMultiplayer(server:Server){
         if(rooms.size>=64)return error(ws,'Server is full. Try again soon.');
         if(!TEAMS.some(t=>t.id===m.home)||!TEAMS.some(t=>t.id===m.away)||m.home===m.away)return error(ws,'Choose two different teams.');
         let code:string;do{code=randomBytes(4).toString('hex').toUpperCase();}while(rooms.has(code));
-        const settings:MatchSettings={home:m.home,away:m.away,venue:m.home,difficulty:'pro',playoff:false,coaching:false,multiplayer:true,timed:true,penalties:true,injuries:true,date:exhibitionDate(),weather:weatherFromRoll(Math.random(),10),night:m.night===true};
+        const settings:MatchSettings={home:m.home,away:m.away,venue:m.home,difficulty:'pro',playoff:false,coaching:false,multiplayer:true,timed:true,stars:true,penalties:true,injuries:true,date:exhibitionDate(),weather:weatherFromRoll(Math.random(),10),night:m.night===true};
         const room:Room={code,settings,host:seat(ws,'home'),lastActivity:Date.now()};rooms.set(code,room);seatRooms.set(ws,room);send(ws,{type:'room',code,side:'home'});
       }else if(m.type==='join'){
         if(existing)return error(ws,'Already in a room.');

@@ -1,3 +1,4 @@
+import { DEFAULT_RULES,parseRules,type LeagueRules,clubDesign,currentDesigns,validateDesigns,parseDesign,saveDesigns,STYLES,FAN_TYPES } from './customization';
 import { CONFERENCES, conferencesFor, divisionOf, divisionRivals, rivalryName, powerRankings } from './conferences';
 import { SALARY_CAP, capFor, annualSalary, payroll, rosterPlayers, tradePlayer, signFreeAgent, releasePlayer, initialDynasty } from './dynasty';
 import { allStarEligible, showcase, simulateAllStar } from './allstar';
@@ -74,7 +75,51 @@ export class LeagueUI {
     select('draft-position').addEventListener('change',()=>this.renderDraft());
     byId('draft-start').addEventListener('click',()=>{if(!this.season)return;this.season=beginDraft(this.season);this.save();this.renderSeason();byId('draft-section').scrollIntoView({block:'start'});});
     byId('draft-finish').addEventListener('click',()=>{if(!this.season)return;this.season=finishDraft(this.season);this.activeFixtureId=null;this.activeRound=null;this.recorded=false;this.latestNewsWeek=0;this.latestAwardWeek=0;this.save();this.renderSeason();byId('season-hero').scrollIntoView({block:'start'});});
-    this.updateNav();
+    this.updateNav();this.setupCreator();
+    for(const id of ['playoff-teams','consolation-option','exhibition-format'])select(id).addEventListener('change',()=>this.filterSetupTeams());
+  }
+  private get rules():LeagueRules{
+    return {quarterMinutes:Number(select('quarter-minutes').value) as LeagueRules['quarterMinutes'],playoffTeams:Number(select('playoff-teams').value) as LeagueRules['playoffTeams'],consolation:select('consolation-option').value==='yes',penalties:select('penalty-option').value==='yes',injuries:select('injury-option').value==='yes'};
+  }
+  private refreshClubOptions(){
+    for(const id of ['team-select','away-select','trade-partner','custom-team'])for(const o of Array.from(select(id).options))if(TEAMS.some(t=>t.id===o.value))o.textContent=getTeam(o.value).name;
+    if(this.screen==='setup')this.refreshSetup();if(this.screen==='season')this.renderSeason();
+  }
+  private setupCreator(){
+    const dialog=byId<HTMLDialogElement>('customize-dialog'),team=select('custom-team'),input=(id:string)=>byId<HTMLInputElement>(id);
+    for(const t of TEAMS)team.append(new Option(t.name,t.id));
+    for(const style of STYLES)select('custom-style').append(new Option(style,style));
+    for(const fan of FAN_TYPES)select('custom-fans').append(new Option(fan,fan));
+    const preview=()=>{byId('custom-preview').style.setProperty('--custom-primary',input('custom-primary').value);byId('custom-preview').style.setProperty('--custom-trim',input('custom-trim').value);label('custom-preview-name',input('custom-name').value);};
+    const fill=()=>{const d=clubDesign(team.value);for(const [key,value] of Object.entries({'custom-name':d.name,'custom-abbr':d.abbr,'custom-primary':d.color,'custom-trim':d.trim,'custom-stadium':d.stadium,'custom-style':d.style,'custom-turf':d.turf,'custom-tiers':String(d.tiers),'custom-fans':d.fans,'custom-fan-name':d.fanName}))byId<HTMLInputElement|HTMLSelectElement>(key).value=value;preview();};
+    btn('customize-nav').addEventListener('click',()=>{if(this.screen==='game'&&!this.canLeave())return;team.value=this.season?.team??this.exhibition.home;fill();label('custom-status','');dialog.showModal();});
+    btn('customize-close').addEventListener('click',()=>dialog.close());team.addEventListener('change',fill);
+    for(const id of ['custom-name','custom-primary','custom-trim'])input(id).addEventListener('input',preview);
+    btn('custom-save').addEventListener('click',()=>{
+      const design=parseDesign({name:input('custom-name').value,abbr:input('custom-abbr').value.toUpperCase(),color:input('custom-primary').value,trim:input('custom-trim').value,stadium:input('custom-stadium').value,style:select('custom-style').value,turf:input('custom-turf').value,tiers:Number(select('custom-tiers').value),fans:select('custom-fans').value,fanName:input('custom-fan-name').value});
+      if(!design||!saveDesigns({...currentDesigns(),[team.value]:design})){label('custom-status','Use a unique team name and a unique 2–4 letter/number abbreviation. Check all fields.');return;}
+      this.refreshClubOptions();fill();label('custom-status','Club design saved. Play a new match to see your custom uniforms and stadium.');
+    });
+    btn('custom-reset').addEventListener('click',()=>{const all=currentDesigns();delete all[team.value];if(!saveDesigns(all)){label('custom-status','Reset would conflict with another renamed club. Change that club first.');return;}this.refreshClubOptions();fill();label('custom-status','Original design restored.');});
+    btn('save-export').addEventListener('click',()=>{
+      const data=JSON.stringify({format:'retro-flag-backup-v1',season:this.season,designs:currentDesigns()},null,2);
+      const url=URL.createObjectURL(new Blob([data],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='retro-flag-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);label('custom-status','Backup exported.');
+    });
+    input('save-import').addEventListener('change',async()=>{
+      const file=input('save-import').files?.[0];if(!file)return;
+      try{
+        if(file.size>15_000_000)throw Error('Backup exceeds 15 MB.');
+        const raw=JSON.parse(await file.text()),wrapped=raw?.format==='retro-flag-backup-v1',season=wrapped?raw.season:raw;
+        const next=season===null&&wrapped?null:readSeason(JSON.stringify(season)),d=wrapped?validateDesigns(raw.designs):currentDesigns();
+        if((season!==null&&!next)||!d||(!wrapped&&!next))throw Error('Invalid or incompatible save.');
+        if(!window.confirm('Replace the saved dynasty and club designs with this backup? Export your existing save first if needed.'))return;
+        if(!saveDesigns(d))throw Error('Invalid custom designs.');
+        this.season=next;this.activeFixtureId=null;this.activeRound=null;this.recorded=false;this.latestNewsWeek=0;this.latestAwardWeek=0;
+        if(next)this.save();else localStorage.removeItem(SEASON_KEY);
+        this.refreshClubOptions();dialog.close();if(next)this.show('season');else this.openSetup('season',true);
+      }catch(e){label('custom-status',e instanceof Error?e.message:'Unable to import backup.');}
+      finally{input('save-import').value='';}
+    });
   }
   get halftimeLeague(){
     if(!this.season||!this.seasonMatch)return 'Exhibition matchup · no league scoreboard.';
@@ -106,7 +151,8 @@ export class LeagueUI {
     const classic=this.setupMode==='season'&&select('season-format').value==='classic';
     for(const o of Array.from(select('team-select').options)){o.disabled=classic&&!TEAMS.slice(0,24).some(t=>t.id===o.value);o.hidden=o.disabled;}
     if(select('team-select').selectedOptions[0]?.disabled)select('team-select').value='lake';
-    label('format-games',classic?'15':'20');label('format-games-label',classic?'Games':'Games + 1 bye');label('format-playoffs',classic?'24':'32');label('format-consolation',classic?'0':'8');label('setup-season-rules',classic?'24 teams · 15 games · all-team playoffs':'40 teams · 20 games · 32 championship playoff teams');
+    const isSeason=this.setupMode==='season',playoffs=this.rules.playoffTeams;byId('playoffs-rule').hidden=!isSeason||classic;byId('consolation-rule').hidden=!isSeason||classic;select('quarter-minutes').disabled=classic||(!isSeason&&select('exhibition-format').value==='classic');
+    label('format-games',classic?'15':'20');label('format-games-label',classic?'Games':'Games + 1 bye');label('format-playoffs',classic?'24':String(playoffs));label('format-consolation',classic||!this.rules.consolation?'0':'8');label('setup-season-rules',classic?'24 teams · 15 games · all-team playoffs':'40 teams · 20 games · '+playoffs+' championship playoff teams');
   }
   private openSetup(mode:'exhibition'|'season',alreadyConfirmed=false){
     if(!alreadyConfirmed&&this.screen==='game'&&!this.canLeave())return;
@@ -134,9 +180,9 @@ export class LeagueUI {
   private startFromSetup(){
     const team=select('team-select').value,difficulty=select('difficulty-select').value as DifficultyId;
     if(this.setupMode==='season'){
-      this.season=createSeason(team,difficulty,Math.random,select('season-format').value==='classic'?24:40);this.latestNewsWeek=0;this.activeFixtureId=null;this.activeRound=null;this.recorded=false;this.save();this.show('season');
+      this.season=createSeason(team,difficulty,Math.random,select('season-format').value==='classic'?24:40,this.rules);this.latestNewsWeek=0;this.activeFixtureId=null;this.activeRound=null;this.recorded=false;this.save();this.show('season');
     }else{
-      this.exhibition={home:team,away:select('away-select').value,difficulty,playoff:false,venue:select('exhibition-location').value==='neutral'?'neutral':select('exhibition-location').value==='away'?select('away-select').value:team,timed:select('exhibition-format').value!=='classic',night:select('exhibition-time').value==='night'};this.activeFixtureId=null;this.activeRound=null;this.recorded=false;
+      this.exhibition={home:team,away:select('away-select').value,difficulty,playoff:false,venue:select('exhibition-location').value==='neutral'?'neutral':select('exhibition-location').value==='away'?select('away-select').value:team,timed:select('exhibition-format').value!=='classic',quarterSeconds:this.rules.quarterMinutes*60,penalties:this.rules.penalties,injuries:this.rules.injuries,night:select('exhibition-time').value==='night'};this.activeFixtureId=null;this.activeRound=null;this.recorded=false;
       this.startMatch(this.exhibition);this.show('game');
     }
   }
@@ -150,7 +196,7 @@ export class LeagueUI {
     const match=currentFixture(this.season);
     if(!match){this.season=simulateRound(this.season);this.save();this.renderSeason();return;}
     this.activeFixtureId=match.id;this.activeRound=match.round?(match.round==='Championship'?playoffGameName(match):match.round+' · '+playoffGameName(match)):'WEEK '+match.week+(leagueSize(this.season)===40?rivalryName(match.home,match.away)?' · '+rivalryName(match.home,match.away):'':isRivalry(match.home,match.away)?' · RIVALRY':'');this.recorded=false;
-    const settings:MatchSettings={home:this.season.team,away:other(match,this.season.team).id,difficulty:this.season.difficulty,playoff:!!match.round,date:leagueDate(match.week,this.season.year),weather:fixtureWeather(match.id,match.week,this.season.year),venue:leagueSize(this.season)===40&&!!match.round&&match.round!=='Wild Card'?(match.consolation?'consolation':'neutral'):match.home,timed:leagueSize(this.season)===40,staff:leagueSize(this.season)===40?staffRatings(this.season.career,this.season.team,this.season.year??2027):undefined,cpuStaff:leagueSize(this.season)===40?staffRatings(undefined,other(match,this.season.team).id,this.season.year??2027):undefined,night:fixtureNight(match.id,match.week,this.season.year),rosters:this.season.rosters,injuries:true,injuryBook:this.season.injuries};
+    const settings:MatchSettings={home:this.season.team,away:other(match,this.season.team).id,difficulty:this.season.difficulty,playoff:!!match.round,date:leagueDate(match.week,this.season.year),weather:fixtureWeather(match.id,match.week,this.season.year),venue:leagueSize(this.season)===40&&!!match.round&&match.round!==roundsFor(this.season)[0]?(match.consolation?'consolation':'neutral'):match.home,timed:leagueSize(this.season)===40,quarterSeconds:(this.season.rules?.quarterMinutes??3)*60,penalties:this.season.rules?.penalties??true,crowdSupport:(()=>{const row=standings(this.season!).find(r=>r.team===match.home)!;const n=row.wins+row.losses+row.ties;return n?(row.wins+row.ties*.5)/n:.5;})(),staff:leagueSize(this.season)===40?staffRatings(this.season.career,this.season.team,this.season.year??2027):undefined,cpuStaff:leagueSize(this.season)===40?staffRatings(undefined,other(match,this.season.team).id,this.season.year??2027):undefined,night:fixtureNight(match.id,match.week,this.season.year),rosters:this.season.rosters,injuries:this.season.rules?.injuries??true,injuryBook:this.season.injuries};
     this.startMatch(settings);this.show('game');
   }
   /** Called once when the live game reaches its final score, before the player can leave. */
@@ -172,7 +218,7 @@ export class LeagueUI {
   private startAllStar(){
     const s=this.season;if(!s||s.allStar||!allStarEligible(s))return;
     const m=showcase(s);this.activeFixtureId='all-star';this.activeRound='ALL-STAR GAME';this.recorded=false;
-    this.startMatch({home:m.isAtlantic?m.home:m.away,away:m.isAtlantic?m.away:m.home,homeLabel:m.labels[m.isAtlantic?0:1],awayLabel:m.labels[m.isAtlantic?1:0],rosters:m.book,difficulty:s.difficulty,playoff:false,venue:leagueSize(s)===40?'neutral':m.home,timed:leagueSize(s)===40,night:true,date:leagueDate(seasonWeeks(s)+1,s.year)});
+    this.startMatch({home:m.isAtlantic?m.home:m.away,away:m.isAtlantic?m.away:m.home,homeLabel:m.labels[m.isAtlantic?0:1],awayLabel:m.labels[m.isAtlantic?1:0],rosters:m.book,difficulty:s.difficulty,playoff:false,venue:leagueSize(s)===40?'neutral':m.home,timed:leagueSize(s)===40,quarterSeconds:(s.rules?.quarterMinutes??3)*60,penalties:s.rules?.penalties??true,injuries:s.rules?.injuries??true,night:true,date:leagueDate(seasonWeeks(s)+1,s.year)});
     this.show('game');
   }
   private renderTransactionChoices(){
@@ -309,7 +355,7 @@ export class LeagueUI {
     const s=this.season,team=getTeam(s.team),rows=standings(s),your=rows.find(r=>r.team===s.team)!;
     this.renderDynasty(s);this.renderCareer(s);
     renderRoster(byId('season-roster'),team.id,s.draft?.rosters??s.rosters,seasonBox(s),s.injuries);
-    label('playoff-format',leagueSize(s)===40?'32 qualify · 16 per conference · remaining 8 enter Comet Cup':(leagueSize(s)===24?'All 24 qualify':'Top 12 qualify')+' · seeds 1–'+byeCount(s)+' earn byes · Expansion begins next year');
+    label('playoff-format',leagueSize(s)===40?playoffCount(s)+' qualify · '+(playoffCount(s)/2)+' per conference'+(s.rules?.consolation===false?' · No Comet Cup':' · Bottom 8 enter Comet Cup'):(leagueSize(s)===24?'All 24 qualify':'Top 12 qualify')+' · seeds 1–'+byeCount(s)+' earn byes · Expansion begins next year');
     const legacy=s.draft?.legacy??leagueLegacy(s),content=byId('legacy-content');
     content.replaceChildren(element('h3','','Hall of Fame'));
     const hall=legacy.retired.filter(r=>r.hallOfFame);
@@ -345,7 +391,7 @@ export class LeagueUI {
     else if(next){
       const opp=getTeam(nextOpponent(s)!);
       label('season-matchup',(next.round?'#'+playoffSeed(s,s.team)+' ':'')+team.name+(next.home===s.team?' vs. ':' at ')+(next.round?'#'+playoffSeed(s,opp.id)+' ':'')+opp.name);
-      label('season-next-detail',(next.round?playoffGameName(next)+' · ':leagueSize(s)===40?rivalryName(next.home,next.away)?rivalryName(next.home,next.away)+' · ':'':isRivalry(next.home,next.away)?'Rivalry game · ':'')+formatGameDate(leagueDate(next.week,s.year))+' · '+(next.home===s.team?'HOME':'AWAY')+' · '+stadiumFor(leagueSize(s)===40&&!!next.round&&next.round!=='Wild Card'?(next.consolation?'consolation':'neutral'):next.home).name+' · '+(fixtureNight(next.id,next.week,s.year)?'Night game':'Day game')+' · '+WEATHER[fixtureWeather(next.id,next.week,s.year)].label+' · '+opp.style+(leagueSize(s)===40?' · 4 × 3-minute quarters':' · Five drives each')+' · Overtime if tied');
+      label('season-next-detail',(next.round?playoffGameName(next)+' · ':leagueSize(s)===40?rivalryName(next.home,next.away)?rivalryName(next.home,next.away)+' · ':'':isRivalry(next.home,next.away)?'Rivalry game · ':'')+formatGameDate(leagueDate(next.week,s.year))+' · '+(next.home===s.team?'HOME':'AWAY')+' · '+stadiumFor(leagueSize(s)===40&&!!next.round&&next.round!==roundsFor(s)[0]?(next.consolation?'consolation':'neutral'):next.home).name+' · '+(fixtureNight(next.id,next.week,s.year)?'Night game':'Day game')+' · '+WEATHER[fixtureWeather(next.id,next.week,s.year)].label+' · '+opp.style+(leagueSize(s)===40?' · 4 × '+(s.rules?.quarterMinutes??3)+'-minute quarters':' · Five drives each')+' · Overtime if tied');
       label('season-advance','Play next game');
     }else{
       const bye=playerAlive(s)&&s.round==='Wild Card'&&playoffSeed(s,s.team)<=byeCount(s);

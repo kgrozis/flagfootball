@@ -1,6 +1,6 @@
 import type { MatchSettings, Simulation, Point, Phase } from './simulation';
 import type { Side } from './timeouts';
-export type OnlineCommand={kind:'input';x:number;y:number}|{kind:'play'|'coverage'|'pass'|'switch'|'convert'|'phrase';index:number;phase:Phase}|{kind:'snap'|'punt'|'pull'|'contest'|'boost'|'continue'|'timeout';phase:Phase}|{kind:'sub';unit:'offense'|'defense';index:number;phase:Phase};
+export type OnlineCommand={kind:'input';x:number;y:number}|{kind:'play'|'coverage'|'pass'|'switch'|'convert'|'phrase';index:number;phase:Phase}|{kind:'snap'|'punt'|'pull'|'contest'|'boost'|'continue'|'timeout'|'audible';phase:Phase}|{kind:'sub';unit:'offense'|'defense';index:number;phase:Phase};
 export type ClientMessage={type:'create';home:string;away:string;night:boolean}|{type:'join';code:string}|{type:'command';command:OnlineCommand};
 export type ServerMessage={type:'room';code:string;side:Side}|{type:'start';settings:MatchSettings}|{type:'state';state:ReturnType<Simulation['onlineSnapshot']>}|{type:'error'|'closed';message:string};
 const clamp=(x:number)=>Math.max(-1,Math.min(1,x));
@@ -16,6 +16,7 @@ export function applyOnlineCommand(sim:Simulation,side:Side,c:OnlineCommand){
   if(c.kind==='phrase')return sim.chooseTimeout(c.index,side);
   if(sim.timeouts.pending)return false;
   switch(c.kind){
+    case 'audible':return sim.audible(side);
     case 'play':return offense&&sim.selectPlay(c.index);
     case 'coverage':return !offense&&sim.selectDefense(c.index);
     case 'snap':return offense&&sim.snap();

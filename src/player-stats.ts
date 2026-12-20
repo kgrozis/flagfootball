@@ -29,7 +29,7 @@ export function attributeDrive(box:BoxScore,drive:OpponentDrive,off:Roster,def:R
       const caught=p.result==='complete'||p.result==='touchdown'||p.result==='flag'||p.result==='out'||p.result==='timeout';
       credit(box,qb,attack,{attempts:1,completions:Number(caught),passYards:caught?p.yards:0,passTD:caught?td:0,thrownPicks:Number(p.result==='interception')});
       if(caught){const receiver=select(off.offense.slice(1),a=>a.catching*(a.position==='WR'?1.4:1),n+3);credit(box,receiver,attack,{catches:1,recYards:p.yards,recTD:td});}
-      if(p.result==='interception')credit(box,select(def.defense,a=>a.coverage,n+11),defend,{picks:1});
+      if(p.result==='interception')credit(box,select(def.defense.slice(1),a=>a.coverage,n+11),defend,{picks:1});
       else if(p.result==='defended')credit(box,select(def.defense,a=>a.coverage,n+9),defend,{breakups:1});
       else if(p.result==='complete'||p.result==='flag')credit(box,defender,defend,{flags:1});
     }else{

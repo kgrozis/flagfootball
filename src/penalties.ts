@@ -1,3 +1,4 @@
+import { lineToGain } from './field-rules';
 /** NFL FLAG official playing rules, section XVII (2025 revision linked from NFL FLAG's 2026 rules page).
  * Arcade calls are deliberately rare and always accepted. Whole-yard spots; no safeties.
  */
@@ -24,7 +25,7 @@ export function enforcePenalty(id:PenaltyId,spot:number,down:number,target:numbe
   const defense=p.side==='defense',distance=defense?length-base:base;
   const gain=Math.min(p.yards,Math.max(0,Math.floor(distance/2)));
   const nextSpot=Math.max(1,Math.min(length-1,base+(defense?gain:-gain)));
-  const nextTarget=target===length||nextSpot>=midfield?length:midfield;
+  const nextTarget=defense?lineToGain(nextSpot,length):target;
   const nextDown=defense?1:down+1;
   return {spot:nextSpot,down:nextDown,target:nextTarget,yards:nextSpot-spot,driveEnded:!defense&&nextDown>4};
 }

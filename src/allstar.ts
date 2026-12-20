@@ -27,6 +27,6 @@ export function showcase(s:Season){
 }
 export function simulateAllStar(s:Season,random:()=>number=Math.random):Season{
   if(!allStarEligible(s)||s.allStar)return s;
-  const m=showcase(s),score=simulateMatch(m.home,m.away,random,true,undefined,undefined,m.book);
+  const m=showcase(s),score=simulateMatch(m.home,m.away,random,true,undefined,undefined,m.book,1,undefined,undefined,leagueSize(s)===40,true,s.rules);
   return {...s,allStar:{atlantic:score.home,continental:score.away}};
 }
