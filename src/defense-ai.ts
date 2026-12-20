@@ -13,7 +13,7 @@ export function defensiveCall(history:readonly PlayRead[],base:number,yards:numb
 }
 /** A defender leads a moving runner rather than chasing the spot they just left. */
 export function pursuitTarget(carrier:Point,previous:Point,defender:Point,dt:number,level:DifficultyId,runner:boolean,width=28):Point{
-  const rate=level==='rookie'?.08:level==='pro'?.15:level==='all-star'?.24:level==='legend'?.32:level==='elite'?.39:.46;
+  const rate=level==='rookie'?.08:level==='pro'?.15:level==='all-star'?.24:level==='legend'?.32:level==='elite'?.43:.46;
   const distance=Math.hypot(carrier.x-defender.x,carrier.y-defender.y);
   const lead=runner&&distance>2.5?rate:0;
   const vx=clamp((carrier.x-previous.x)/Math.max(dt,.001),-12,12),vy=clamp((carrier.y-previous.y)/Math.max(dt,.001),-12,12);

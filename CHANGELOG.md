@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0 — Commissioners Edition
+
+- Flag League commissioners: Ryne and Kevin; original 32-bit-inspired player graphics, stadium/fan identity and crowd animation, and breakaway/score announcer.
+- Twelve offensive plays and six defensive formations per team, QB/defensive audibles before snap (Q), and assigned rushers cannot intercept.
+- Twenty yards per first down (goal-to-go inside 20); four downs before midfield, three after crossing, with existing punt/pass-only rules. Applied to live, online and simulated games.
+- Elite difficulty increased, with faster reads, coverage, accuracy, pursuit and narrower user timing windows; Hall of Fame remains hardest.
+- One rated star per team, positional ability bonuses, and corresponding simulation rating effects.
+- Custom team/uniform/stadium/fan branding for existing franchise slots; configurable solo quarter length, 16/32-team playoffs, Comet Cup, penalty and injury settings; portable JSON dynasty backup/import.
+- Existing saved dynasties and online exhibitions retained, standard online branding.
+
 ## 0.9.0 — Rivalry Edition
 
 - Expanded league: 40 teams, two conferences of four five-team divisions, 20 games plus a bye, two named divisional rivals each, 32 championship qualifiers and eight-team Comet Cup. Division/conference trophies and neutral postseason venues.

@@ -69,6 +69,6 @@ export function finishDraft(s:Season,random:()=>number=Math.random):Season{
   const past:FranchiseYear={year:s.year??2027,champion:s.champion!,record:row.wins+'–'+row.losses+(row.ties?'–'+row.ties:''),awards:awardRaces(s).flatMap(a=>a.candidates[0]?[{title:a.title,name:a.candidates[0].player.name,team:a.candidates[0].player.team}]:[]),picks:d.picks.filter(p=>p.team===s.team)};
   past.awards.push(...teamAwards(s).map(a=>({title:a.title,name:TEAMS.find(t=>t.id===a.team)!.name,team:a.team})));
   const legacy=d.legacy??leagueLegacy(s);
-  const next=createSeason(s.team,s.difficulty as DifficultyId,random,40);
+  const next=createSeason(s.team,s.difficulty as DifficultyId,random,40,s.rules);
   return {...next,year:d.year,career:newCareer(s.team,d.year,s.career),rosters:{...next.rosters,...Object.fromEntries(Object.entries(d.rosters).map(([id,r])=>[id,expandRoster(r,id)]))},legacy,dynasty:offseasonDynasty(s,d.rosters,d.year,new Set(legacy.retired.map(r=>r.id))),history:[...(s.history??[]),past],draftedYear:d.year};
 }

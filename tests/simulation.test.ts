@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Simulation, FIELD, MAX_DRIVES, PLAYS, distance } from '../src/simulation';
 import { project, unprojectVector } from '../src/projection';
+import { lineToGain } from '../src/field-rules';
 import { opponentPossession } from '../src/opponent';
 import { coverageChance, resolveCoverage } from '../src/coverage';
 const newGame = () => new Simulation(() => .999,'simulate');
@@ -14,9 +15,9 @@ function rushTo(g: Simulation,x:number,y=14) {
   g.catchGrace=0;g.step(1/120);
 }
 describe('Retro Flag v0.2 game rules',()=>{
-  it('starts at the five-yard line, five players per side, and has three pass and three run plays',()=>{
+  it('starts at the five-yard line, five players per side, and has six pass and six run plays',()=>{
     const g=newGame();expect(g.spot).toBe(FIELD.start);expect(g.offense).toHaveLength(5);expect(g.defense).toHaveLength(5);
-    expect(PLAYS.filter(p=>p.kind==='pass')).toHaveLength(3);expect(PLAYS.filter(p=>p.kind==='run')).toHaveLength(3);
+    expect(PLAYS.filter(p=>p.kind==='pass')).toHaveLength(6);expect(PLAYS.filter(p=>p.kind==='run')).toHaveLength(6);
     expect(g.selectPlay(2)).toBe(true);expect(g.play.name).toBe('Jet Stream');expect(g.phase).toBe('ready');
   });
   it('does not move before the snap and refuses passes before play',()=>{
@@ -41,12 +42,12 @@ describe('Retro Flag v0.2 game rules',()=>{
     expect(g.selectPlay(3)).toBe(false);g.nextPlay();expect(g.phase).toBe('ready');expect(g.selectPlay(3)).toBe(true);
   });
   it('earns exactly three offensive downs plus a mandatory punt down after midfield',()=>{
-    const g=newGame();rushTo(g,31);expect(g.down).toBe(1);expect(g.target).toBe(FIELD.length);expect(g.spot).toBe(31);
+    const g=newGame();rushTo(g,31);expect(g.down).toBe(1);expect(g.target).toBe(51);expect(g.spot).toBe(31);
     expect(g.maxOffensiveDowns).toBe(3);g.nextPlay();
     for(let down=1;down<=3;down++){g.snap();g.offense[g.carrier]!.y=-.1;g.step(1/120);g.nextPlay();}
     expect(g.down).toBe(4);expect(g.mustPunt).toBe(true);expect(g.snap()).toBe(false);expect(g.selectPlay(0)).toBe(false);
     g.action();expect(g.phase).toBe('result');step(g,2);expect(g.result?.outcome).toBe('punt');expect(g.result?.driveEnded).toBe(true);
-    expect(g.punts).toBe(1);g.nextPlay();expect(g.phase).toBe('opponent');g.nextDrive();expect(g.drive).toBe(2);expect(g.target).toBe(g.spot>=FIELD.midfield?FIELD.length:FIELD.midfield);
+    expect(g.punts).toBe(1);g.nextPlay();expect(g.phase).toBe('opponent');g.nextDrive();expect(g.drive).toBe(2);expect(g.target).toBe(lineToGain(g.spot,FIELD.length));
   });
   it('offers but does not require a punt on fourth down before midfield',()=>{
     const g=newGame();expect(g.punt()).toBe(false);
@@ -120,7 +121,7 @@ describe('pass defense geometry',()=>{
   it('intercepts a low throw in the passing lane before it reaches the target',()=>{
     const g=new Simulation(()=>0);g.snap();g.pass(1);
     const f=g.flight!;f.elapsed=f.duration*.90;const ball=g.ball;
-    Object.assign(g.defense[0]!,ball);Object.assign(g.offense[1]!,f.to,{waypoint:99});
+    for(const d of g.defense)Object.assign(d,{x:0,y:0});Object.assign(g.defense[2]!,ball);Object.assign(g.offense[1]!,f.to,{waypoint:99});
     // Hold the receiver beyond the contest so the defender has the inside angle.
     step(g,.4);expect(g.result?.outcome).toBe('interception');expect(g.interceptions).toBe(1);expect(g.result?.driveEnded).toBe(true);
   });
@@ -208,9 +209,9 @@ describe('v0.3 playable defense',()=>{
     for(let i=0;i<240&&g.phase==='live';i++)g.step(1/120);
     expect(g.phase).toBe('flight');
     const f=g.flight!;f.elapsed=f.duration*.9;
-    g.switchDefender(0);Object.assign(g.controlledPlayer,g.ball);
+    g.switchDefender(2);Object.assign(g.controlledPlayer,g.ball);
     Object.assign(g.offense[f.receiver]!,f.to,{waypoint:99});
-    for(const d of g.defense.slice(1))Object.assign(d,{x:0,y:0});
+    for(const d of g.defense)if(d.id!==2)Object.assign(d,{x:0,y:0});
     roll=0;expect(g.contest()).toBe(true);step(g,.4);
     expect(g.result?.outcome).toBe('interception');expect(g.defensivePicks).toBe(1);
     g.nextPlay();expect(g.phase).toBe('opponent');expect(g.lastOpponentDrive?.result).toBe('interception');

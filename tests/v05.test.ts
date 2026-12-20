@@ -19,7 +19,7 @@ describe('v0.5 team identity',()=>{
     const books=TEAMS.map(t=>playbookFor(t.id));
     expect(new Set(books.map(b=>JSON.stringify(b.offense.map(p=>p.routes)))).size).toBe(24);
     expect(new Set(books.map(b=>JSON.stringify(b.defense.map(p=>[p.offsets,p.lanes])))).size).toBe(24);
-    for(const b of books){expect(b.offense.map(p=>p.kind)).toEqual(['pass','pass','pass','run','run','run']);expect(b.defense).toHaveLength(3);}
+    for(const b of books){expect(b.offense.map(p=>p.kind)).toEqual(['pass','pass','pass','run','run','run','pass','pass','pass','run','run','run']);expect(b.defense).toHaveLength(6);}
     const g=new Simulation(()=>.99,'play',{home:'grizzlies',away:'twisters'});
     expect(g.play.name).toBe('Bear Claw');g.spot=26;g.lineUp();expect(g.selectPlay(3)).toBe(false);
     g.down=4;g.punt();g.nextPlay();expect(g.attackPlaybook).toBe(playbookFor('twisters').offense);expect(g.selectDefense(1)).toBe(true);expect(g.defensivePlay.name).toBe('Den Cover');
@@ -59,17 +59,17 @@ describe('NFL FLAG-inspired rare penalties',()=>{
   });
   it('enforces loss of down, defensive first down, half distance and spot fouls',()=>{
     expect(enforcePenalty('false-start',20,2,30,60,30)).toMatchObject({spot:15,down:3,target:30,yards:-5,driveEnded:false});
-    expect(enforcePenalty('offside',28,3,30,60,30)).toMatchObject({spot:33,down:1,target:60,yards:5});
+    expect(enforcePenalty('offside',28,3,30,60,30)).toMatchObject({spot:33,down:1,target:53,yards:5});
     expect(enforcePenalty('illegal-rush',56,2,60,60,30)).toMatchObject({spot:58,down:1,target:60});
     expect(enforcePenalty('flag-guarding',20,4,30,60,30,28)).toMatchObject({spot:23,down:5,driveEnded:true});
-    expect(enforcePenalty('defensive-interference',20,3,30,60,30,36)).toMatchObject({spot:36,down:1,target:60});
+    expect(enforcePenalty('defensive-interference',20,3,30,60,30,36)).toMatchObject({spot:36,down:1,target:56});
   });
   it('shows and enforces a penalty before gameplay while keeping QB and no-run rules',()=>{
     const g=new Simulation(()=>.001,'play',{penalties:true});g.spot=20;g.lineUp();expect(g.snap()).toBe(true);
     expect(g.phase).toBe('result');expect(g.result?.title).toContain('False start');expect(g.homePenalties).toBe(1);
     expect(g.spot).toBe(15);expect(g.down).toBe(2);expect(g.flight).toBeNull();g.nextPlay();expect(g.phase).toBe('ready');
     const d=new Simulation(()=>.010,'play',{penalties:true});d.spot=25;d.down=3;d.lineUp();d.snap();
-    expect(d.awayPenalties).toBe(1);expect(d.spot).toBe(30);expect(d.down).toBe(1);expect(d.target).toBe(60);
+    expect(d.awayPenalties).toBe(1);expect(d.spot).toBe(30);expect(d.down).toBe(1);expect(d.target).toBe(50);
   });
   it('replays a conversion after a defensive penalty; offensive loss of down ends the try',()=>{
     let roll=.99;const g=new Simulation(()=>roll,'simulate',{penalties:true});

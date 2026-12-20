@@ -6,7 +6,7 @@ test('load the game, choose a play, snap, pass, restart', async({page})=>{
   await page.goto('/?classic=1');await expect(page.getByRole('heading',{name:'RETROFLAG'})).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button',{name:'Start game',exact:true}).click();
-  await expect(page.locator('.play-card')).toHaveCount(6);
+  await expect(page.locator('.play-card')).toHaveCount(12);
   await page.getByRole('button',{name:/Jet Stream/}).click();
   await expect(page.getByRole('button',{name:/Jet Stream/})).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:'Snap ball'}).click();
@@ -61,7 +61,7 @@ test('touch layout fits narrow viewports and has controls',async({page})=>{
   await page.setViewportSize({width:390,height:844});await page.goto('/?classic=1');
   await expect(page.getByRole('button',{name:'Move up'})).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await expect(page.locator('.play-card')).toHaveCount(6);
+  await expect(page.locator('.play-card')).toHaveCount(12);
 });
 
 test('play live defense, pick coverage, switch defenders, and finish a defensive play',async({page})=>{
