@@ -360,3 +360,34 @@ test('night road game shows home momentum, substitutions, and a non-mutating ins
   await expect(page.locator('#score')).toHaveText(score!);
   await expect(page.locator('#spot')).toHaveText(spot!);
 });
+
+test('gold possession indicator follows a snap and catch, and oversized pass returns in replay',async({page})=>{
+  await page.goto('/');
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.getByRole('button',{name:'Exhibition',exact:true}).click();
+  await page.locator('#difficulty-select').selectOption('rookie');
+  await page.locator('#exhibition-time').selectOption('night');
+  await page.getByRole('button',{name:'Start exhibition'}).click();
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
+  const field=page.locator('#game');
+  await expect(field).toHaveAttribute('data-ball-carrier','home:3');
+  await page.getByRole('button',{name:/Jet Stream/}).click();
+  await page.getByRole('button',{name:'Snap ball'}).click();
+  await expect(field).toHaveAttribute('data-ball-carrier','home:0');
+  await page.keyboard.press('1');
+  await expect(field).toHaveAttribute('data-ball-visual','pass');
+  await expect(field).toHaveAttribute('data-ball-carrier','');
+  expect(Number(await field.getAttribute('data-ball-diameter'))).toBeGreaterThanOrEqual(36);
+  await expect(field).toHaveAttribute('data-ball-carrier','home:1',{timeout:2000});
+  await expect(page.locator('#passing-stat')).toHaveText('1 / 1');
+  await page.keyboard.down('a');
+  try{await expect(page.locator('#result')).toBeVisible({timeout:4000});}
+  finally{await page.keyboard.up('a');}
+  await page.getByRole('button',{name:'Instant replay'}).click();
+  await expect(field).toHaveAttribute('data-ball-visual','pass',{timeout:3000});
+  expect(Number(await field.getAttribute('data-ball-diameter'))).toBeGreaterThanOrEqual(36);
+  await page.getByRole('button',{name:'Close replay'}).click();
+  await expect(page.locator('#result')).toBeVisible();
+  await expect(page.locator('#passing-stat')).toHaveText('1 / 1');
+  expect(errors).toEqual([]);
+});

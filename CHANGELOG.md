@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1 — Visual Polish
+
+- Gold possession ring under the actual ball carrier, including the CPU; separate from the green selected-player ring.
+- Oversized, high-contrast laced football and short airborne motion trail, hand-height launch/catch, zoom-aware visuals and replay support.
+- Balanced 45-degree diamond projection with unchanged yard-space controls, pointer targeting and adaptive framing.
+- Camera bounds account for the larger ring, flight arc and trail; no changes to rules, ratings, or season saves.
+
 ## 0.8.0 — Dynasty Edition
 
 - Atlantic and Continental conferences, three divisions each, 15 games per team / 180 regular-season games, 7–8 home dates, rival twice, all 24 playoff spots.

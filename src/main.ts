@@ -10,6 +10,7 @@ import { project, cameraCenter, SIDELINE_ANGLE } from './projection';
 import { cameraSubjects, fitCamera, cameraWindow, CLOSE_ZOOM, type CameraFrame } from './camera';
 import { matchupColors } from './teams';
 import { ReplayBuffer } from './replay';
+import { ballVisual, carrierScale, passScale, visibleBallCarrier, CARRIER_RADIUS_X, CARRIER_RADIUS_Y, PASS_RADIUS_X, type BallVisual } from './ball-visual';
 import { LeagueUI } from './league-ui';
 import './style.css';
 
@@ -39,8 +40,7 @@ const screenX=(x:number)=>sim.onDefense?FIELD.length-x:x;
 const projectLive=(p:Point)=>project({x:screenX(p.x),y:p.y});
 const movement = () => {
   const screen={x:Number(keys.has('d')||keys.has('arrowright')||touch.has('right'))-Number(keys.has('a')||keys.has('arrowleft')||touch.has('left')),y:Number(keys.has('s')||keys.has('arrowdown')||touch.has('down'))-Number(keys.has('w')||keys.has('arrowup')||touch.has('up'))};
-  // Up/down travel along the field, left/right across its width. The gentle skew
-  // does not cause unwanted loss of yardage when moving laterally.
+  // Up/down travel along the field, left/right across its width, regardless of the diamond projection.
   return {x:(sim.onDefense?1:-1)*screen.y,y:screen.x};
 };
 function act() {
@@ -273,11 +273,13 @@ function sync(){
 }
 
 type ReplayActor={player:Player;active:boolean;holdsBall:boolean};
-type ReplayFrame={actors:ReplayActor[];ball:Point;height:number;showBall:boolean;onDefense:boolean;cam:CameraFrame;time:number};
+type ReplayFrame={actors:ReplayActor[];ball:BallVisual|undefined;onDefense:boolean;cam:CameraFrame;time:number};
 class FieldScene extends Phaser.Scene {
   private field!: Phaser.GameObjects.Graphics;
   private markers!: Phaser.GameObjects.Graphics;
   private actors!: Phaser.GameObjects.Graphics;
+  private possessionFx!: Phaser.GameObjects.Graphics;
+  private ballFx!: Phaser.GameObjects.Graphics;
   private labels: Phaser.GameObjects.Text[] = [];
   private weatherFx!:Phaser.GameObjects.Graphics;
   private timer = 0;
@@ -295,7 +297,7 @@ class FieldScene extends Phaser.Scene {
   create() {
     this.cameras.main.setZoom(this.frame.zoom).centerOn(this.frame.x,this.frame.y);
     this.field = this.add.graphics().setDepth(-2); this.paintField();
-    this.markers = this.add.graphics(); this.actors = this.add.graphics();this.weatherFx=this.add.graphics().setDepth(5);
+    this.markers = this.add.graphics(); this.possessionFx=this.add.graphics();this.actors = this.add.graphics();this.weatherFx=this.add.graphics().setDepth(5);this.ballFx=this.add.graphics().setDepth(6);
     for (let i=0;i<5;i++) this.labels.push(this.add.text(0,0,i ? String(i) : 'QB',{fontFamily:'Arial Black, Arial, sans-serif',fontSize:'12px',fontStyle:'bold',color:'#172631',backgroundColor:'#f2df96',padding:{x:5,y:2}}).setOrigin(.5,1).setDepth(4));
     this.input.on('pointerdown',(pointer: Phaser.Input.Pointer) => {
       if(replayActive||!league.inGame||(!sim.defenseCanAct&&!sim.canPass))return;
@@ -458,12 +460,13 @@ class FieldScene extends Phaser.Scene {
       const p=project(previous);g.fillStyle(sim.play.runner===player.id?0xb0f4a6:0xffef94);g.fillCircle(p.x,p.y,3);
     }
   }
-  private drawPlayer(player:Player,time:number,replay?:{active:boolean;holdsBall:boolean;onDefense:boolean}){
+  private drawPlayer(player:Player,time:number,replay?:{active:boolean;holdsBall:boolean;onDefense:boolean;zoom:number}){
     const g=this.actors,p=replay?project({x:replay.onDefense?FIELD.length-player.x:player.x,y:player.y}):projectLive(player),x=Math.round(p.x),y=Math.round(p.y);
     const home=player.team==='home';
     const c=hex(home?colors.home:colors.away), shade=darken(c,.55),trim=hex(home?sim.homeTeam.trim:sim.awayTeam.trim);
     const active=replay?.active??(player===sim.controlledPlayer&&(sim.phase==='live'||sim.phase==='ready'||(sim.onDefense&&sim.phase==='flight')));
-    const holdsBall=replay?.holdsBall??((sim.phase==='ready'?player===sim.offense[CENTER_ID]:player===sim.offense[sim.carrier]&&sim.phase==='live'&&!sim.snapInProgress));
+    const holdsBall=replay?.holdsBall??(player===visibleBallCarrier(sim));
+    if(holdsBall)this.drawPossessionRing(x,y,replay?.zoom??this.frame.zoom);
     const frame=player.running?Math.floor(time/82)%4:0;
     const shadeSkin=skin[(player.id+(home?0:2))%5]!;
     const palette:Record<string,number>={O:0x17262c,H:[0x2f2423,0x553827,0x8f633b,0x1b252b,0x49353c][(player.id+(home?0:1))%5]!,S:shadeSkin,L:lighten(shadeSkin,.34),J:lighten(c,.28),C:c,D:shade,T:trim,F:0xffdf54,Q:0x8d9c99,P:0xe5e6d4,W:0xf7f2dd};
@@ -473,9 +476,9 @@ class FieldScene extends Phaser.Scene {
       g.lineStyle(3,0xffae49,.95);g.strokeEllipse(x,y+2,47,18);
       for(let i=0;i<5;i++){const dx=(i-2)*7,dy=(Math.floor(time/100)+i*3)%8;g.fillStyle(i%2?0xffdd71:0xff783d,.9);g.fillRect(x+dx-2,y-8-dy,4,7);}
     }
-    if(active){
-      g.lineStyle(2.6,sim.boost>0?0xfde879:0xb6ff8e);g.strokeEllipse(x,y+1,41,15);
-      g.fillStyle(sim.boost>0?0xfde879:0xb6ff8e);g.fillTriangle(x-4,y+9,x+4,y+9,x,y+5);
+    if(active&&!holdsBall){
+      g.lineStyle(2.6,0xb6ff8e);g.strokeEllipse(x,y+1,41,15);
+      g.fillStyle(0xb6ff8e);g.fillTriangle(x-4,y+9,x+4,y+9,x,y+5);
       if(sim.boost>0){g.fillRect(x-18,y-5,7,2);g.fillRect(x-23,y-1,7,2);}
     }
     const left=x-7.5*cell,top=y-(rows.length-1)*cell;
@@ -501,26 +504,61 @@ class FieldScene extends Phaser.Scene {
       g.fillStyle(0xffebce);g.fillRect(bx,y-26,1,5);
     }
   }
-  private drawBall(p:Point,h:number){
-    this.actors.fillStyle(0x19352c,.4);this.actors.fillEllipse(p.x,p.y,9,4);
-    this.actors.fillStyle(0x3d281b);this.actors.fillEllipse(p.x,p.y-h,14,9);
-    this.actors.fillStyle(0xc58852);this.actors.fillEllipse(p.x,p.y-h,11,6);
-    this.actors.lineStyle(1,0xf7e8ba);this.actors.lineBetween(p.x-2,p.y-h-2,p.x+2,p.y-h+2);
+  private drawPossessionRing(x:number,y:number,zoom:number){
+    // An outlined gold disc below the player's feet; separate from the green control ring.
+    const g=this.possessionFx,k=carrierScale(zoom),w=2*CARRIER_RADIUS_X*k,h=2*CARRIER_RADIUS_Y*k;
+    g.fillStyle(0xffd84c,.21);g.fillEllipse(x,y+2,w,h);
+    g.lineStyle(8*k,0x20261c,.98);g.strokeEllipse(x,y+2,w,h);
+    g.lineStyle(4.5*k,0xffc52f);g.strokeEllipse(x,y+2,w,h);
+    g.lineStyle(1.3*k,0xfff8c6);g.strokeEllipse(x,y+2,w-1.5*k,h-1.5*k);
+  }
+  private drawBall(ball:BallVisual,zoom:number){
+    const g=this.ballFx,{ground,center,kind,trail,angle}=ball,airborne=kind==='pass';
+    const scale=airborne?passScale(zoom):1;
+    const radius=airborne?PASS_RADIUS_X*scale:9,halfHeight=radius*.56;
+    g.fillStyle(0x10251f,.55);g.fillEllipse(ground.x,ground.y,airborne?24*scale:12,airborne?9*scale:5);
+    if(airborne){
+      // Bright, fading motion beads along the actual arc, including in replays.
+      trail.forEach((p,i)=>{
+        const f=(i+1)/(trail.length+1);
+        g.fillStyle(0xffdc6b,.14+f*.31);g.fillCircle(p.x,p.y,(2+f*3)*scale);
+      });
+      g.fillStyle(0xffe88b,.24);g.fillCircle(center.x,center.y,radius+5*scale);
+    }
+    // Rotate a pointed, laced leather football along the throw rather than a tiny brown dot.
+    const cos=Math.cos(angle),sin=Math.sin(angle);
+    const at=(x:number,y:number)=>({x:center.x+x*cos-y*sin,y:center.y+x*sin+y*cos});
+    const points=[at(-radius,0),at(-radius*.58,-halfHeight*.77),at(0,-halfHeight),at(radius*.58,-halfHeight*.77),at(radius,0),at(radius*.58,halfHeight*.77),at(0,halfHeight),at(-radius*.58,halfHeight*.77)];
+    g.fillStyle(0x91481e);g.fillPoints(points,true);
+    g.fillStyle(0xca8440);g.fillPoints([at(-radius*.83,0),at(-radius*.58,-halfHeight*.77),at(0,-halfHeight),at(radius*.58,-halfHeight*.77),at(radius*.83,0),at(0,halfHeight*.3)],true);
+    g.lineStyle(airborne?3.5*scale:2,0x392218);g.strokePoints(points,true,true);
+    g.lineStyle(airborne?1.7*scale:1,0xffefc5);g.strokePoints(points,true,true);
+    const seam=(x1:number,y1:number,x2:number,y2:number,width:number)=>{const a=at(x1,y1),b=at(x2,y2);g.lineStyle(width,0xfff6de);g.lineBetween(a.x,a.y,b.x,b.y);};
+    seam(-radius*.36,-halfHeight*.1,radius*.36,-halfHeight*.1,airborne?2*scale:1);
+    for(const f of [-.24,0,.24])seam(radius*f,-halfHeight*.39,radius*f,halfHeight*.2,airborne?1.5*scale:1);
   }
   private snapshot(time:number){
-    const actors=[...sim.offense,...sim.defense].map(p=>({player:{...p,athlete:p.athlete?{...p.athlete}:undefined},active:p===sim.controlledPlayer,holdsBall:p===sim.offense[sim.carrier]&&sim.phase==='live'&&!sim.snapInProgress}));
-    this.recorder.add({actors,ball:{...sim.ball},height:sim.flight?sim.ballHeight:sim.snapInProgress?18:3,showBall:!!sim.flight||!!sim.deadBall||sim.snapInProgress,onDefense:sim.onDefense,cam:{...this.frame},time});
+    const holder=visibleBallCarrier(sim);
+    const actors=[...sim.offense,...sim.defense].map(p=>({player:{...p,athlete:p.athlete?{...p.athlete}:undefined},active:p===sim.controlledPlayer&&(sim.phase==='live'||sim.phase==='ready'||(sim.onDefense&&sim.phase==='flight')),holdsBall:p===holder}));
+    this.recorder.add({actors,ball:ballVisual(sim,projectLive),onDefense:sim.onDefense,cam:{...this.frame},time});
   }
   private renderReplay(delta:number){
     const frame=this.recorder.at(this.replayTime/75);if(!frame){replayActive=false;return;}
     const cam=this.cameras.main;cam.setZoom(frame.cam.zoom).centerOn(frame.cam.x,frame.cam.y);
-    this.markers.clear();this.actors.clear();this.weatherFx.clear();this.labels.forEach(l=>l.setVisible(false));
+    this.markers.clear();this.actors.clear();this.possessionFx.clear();this.ballFx.clear();this.weatherFx.clear();this.labels.forEach(l=>l.setVisible(false));
     const at=(p:Point)=>project({x:frame.onDefense?FIELD.length-p.x:p.x,y:p.y});
     const actors=[...frame.actors].sort((a,b)=>at(a.player).y-at(b.player).y);
-    for(const actor of actors)this.drawPlayer(actor.player,frame.time,{...actor,onDefense:frame.onDefense});
-    if(frame.showBall)this.drawBall(at(frame.ball),frame.height);
+    for(const actor of actors)this.drawPlayer(actor.player,frame.time,{...actor,onDefense:frame.onDefense,zoom:frame.cam.zoom});
+    if(frame.ball)this.drawBall(frame.ball,frame.cam.zoom);
+    this.reportBallVisual(frame.actors.find(a=>a.holdsBall)?.player,frame.ball,frame.cam.zoom);
     this.replayTime+=delta*.8;
     if(this.replayTime/75>=this.recorder.length+6){replayActive=false;sync();}
+  }
+  private reportBallVisual(holder:Player|undefined,ball:BallVisual|undefined,zoom:number){
+    const data=get('game').dataset;
+    data.ballCarrier=holder?holder.team+':'+holder.id:'';
+    data.ballVisual=ball?.kind??(holder?'held':'none');
+    data.ballDiameter=ball?.kind==='pass'?String(2*PASS_RADIUS_X*passScale(zoom)):'0';
   }
   update(time:number,delta:number){
     if(!league.inGame)return;
@@ -548,7 +586,9 @@ class FieldScene extends Phaser.Scene {
     const game=get('game');
     game.dataset.cameraX=String(this.frame.x);game.dataset.cameraY=String(this.frame.y);game.dataset.cameraZoom=String(this.frame.zoom);
     game.dataset.receivers=JSON.stringify(sim.offense.slice(1).map(p=>({id:p.id,...projectLive(p)})));
-    this.drawRoutes(); this.actors.clear();
+    const visual=ballVisual(sim,projectLive);
+    this.reportBallVisual(visibleBallCarrier(sim),visual,this.frame.zoom);
+    this.drawRoutes(); this.actors.clear();this.possessionFx.clear();this.ballFx.clear();
     const players=[...sim.offense,...sim.defense].sort((a,b)=>projectLive(a).y-projectLive(b).y);
     for(const p of players)this.drawPlayer(p,time);
     for(const p of sim.onDefense?sim.defense:sim.offense){
@@ -558,7 +598,7 @@ class FieldScene extends Phaser.Scene {
       label.setVisible(sim.onDefense?sim.defenseCanAct&&!sim.opponentWillPunt:(sim.phase==='ready'&&!sim.mustPunt)||(sim.phase==='live'&&sim.carrier===0));
       label.setBackgroundColor(sim.onDefense?(p.id===sim.selectedDefender?'#b7f4a3':'#a2c8f5'):p.id===0||sim.play.runner===p.id?'#b7f4a3':'#f2df96');
     }
-    if(sim.flight||sim.deadBall||sim.snapInProgress)this.drawBall(projectLive(sim.ball),sim.flight?sim.ballHeight:sim.snapInProgress?18:3);
+    if(visual)this.drawBall(visual,this.frame.zoom);
     this.weatherFx.clear();
     const weather=sim.settings.weather;
     if(weather==='rain'||weather==='snow'||weather==='windy'){
