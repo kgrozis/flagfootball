@@ -94,6 +94,7 @@ export class LeagueUI {
     if(screen==='season')this.renderSeason();
     if(screen==='game'){this.onShowGame();requestAnimationFrame(()=>this.onShowGame());}
   }
+  openOnlineMatch(settings:MatchSettings){this.activeFixtureId=null;this.activeRound=null;this.recorded=false;this.startMatch(settings);this.show('game');}
   openExhibition(){this.openSetup('exhibition');}
   openSeason(){
     if(this.screen==='game'&&!this.canLeave())return;

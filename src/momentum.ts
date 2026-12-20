@@ -6,6 +6,8 @@ export class Momentum {
   private previous:BoxScore={};
   activated:string[]=[];
   isHot(id:string|undefined){return !!id&&(this.durations[id]??0)>0;}
+  snapshot(){return {...this.durations};}
+  restore(durations:Record<string,number>){this.durations={...durations};}
   get hotIds(){return Object.keys(this.durations).filter(id=>this.isHot(id));}
   finishPlay(box:BoxScore){
     this.activated=[];

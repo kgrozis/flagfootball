@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 — Rivalry Edition
+
+- Adaptive defensive formations, zone threat tracking and predictive runner pursuit; receiver scramble drill continues routes into open space until the QB throws.
+- Original procedural chiptune music and gameplay sound cues, with independent saved mute controls.
+- Animated timeout coach: two per team per half, random +5%, neutral or −5% ratings for three completed plays.
+- Blue fatigue warning and exclamation point below 55% stamina, including replay sprites.
+- Private two-player WebSocket exhibition rooms, server-authoritative physics and scoring, separate movement/controls, team timeouts and substitutions. Node host command and LAN/internet deployment guide.
+- Model and two-browser regression tests; solo dynasty and rules retained.
+
 ## 0.8.1 — Visual Polish
 
 - Gold possession ring under the actual ball carrier, including the CPU; separate from the green selected-player ring.

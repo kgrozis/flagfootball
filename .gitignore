@@ -230,3 +230,6 @@ dist/
 playwright-report/
 test-results/
 .DS_Store
+
+# Compiled multiplayer server
+dist-server/

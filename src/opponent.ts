@@ -18,7 +18,7 @@ export function isNoRunZone(spot:number,field:FieldRules) {
 export function fieldPosition(spot:number,field:FieldRules) {
   return spot===field.midfield?'midfield':spot<field.midfield?'own '+spot:'opponent '+(field.length-spot);
 }
-export interface PossessionProfile { pass:number; run:number; runPreference:number; penalties?:boolean; noPunt?:boolean }
+export interface PossessionProfile { pass:number; run:number; runPreference:number; penalties?:boolean; noPunt?:boolean; playModifier?:(index:number)=>number }
 export function opponentPossession(start:number,field:FieldRules,random:()=>number,profile:PossessionProfile={pass:1,run:1,runPreference:.35}):OpponentDrive {
   let spot=Math.min(field.length-1,Math.max(1,Math.round(start)));
   const initial=spot, plays:OpponentPlay[]=[];
@@ -41,14 +41,14 @@ export function opponentPossession(start:number,field:FieldRules,random:()=>numb
         spot=enforced.spot;down=enforced.down;target=enforced.target;if(enforced.driveEnded)return finish('turnover');continue;
       }
     }
-    const roll=random();
+    const roll=random(),factor=profile.playModifier?.(plays.length)??1,pass=profile.pass*factor,run=profile.run*factor;
     let yards=0, result:OpponentPlay['result'];
     if(kind==='pass'){
-      if(roll<Math.max(.035,Math.min(.17,.075/profile.pass))){plays.push({down,spot,kind,yards:0,result:'interception'});return finish('interception');}
-      if(roll<Math.max(.12,Math.min(.57,.32/profile.pass)))result='incomplete';
-      else {result='complete';yards=Math.max(1,Math.round((3+Math.floor(random()*19))*profile.pass));}
+      if(roll<Math.max(.035,Math.min(.17,.075/pass))){plays.push({down,spot,kind,yards:0,result:'interception'});return finish('interception');}
+      if(roll<Math.max(.12,Math.min(.57,.32/pass)))result='incomplete';
+      else {result='complete';yards=Math.max(1,Math.round((3+Math.floor(random()*19))*pass));}
     }else{
-      result='run';yards=roll<Math.max(.06,Math.min(.35,.15/profile.run))?-2:Math.max(1,Math.round((2+Math.floor(random()*11))*profile.run));
+      result='run';yards=roll<Math.max(.06,Math.min(.35,.15/run))?-2:Math.max(1,Math.round((2+Math.floor(random()*11))*run));
     }
     if(spot+yards<=0){plays.push({down,spot,kind,yards:-spot,result:'safety'});spot=0;return finish('safety');}
     const next=Math.max(1,Math.min(field.length,spot+yards));

@@ -25,7 +25,7 @@ export function cameraSubjects(sim: Simulation): { bounds: Bounds; preferred: Po
   const at = (p: Point) => projectMatch(p, sim.onDefense);
   const pre = sim.phase==='ready'||sim.phase==='strategy'||sim.phase==='conversion';
   const wide = pre || !!sim.flight || (sim.phase==='live' && sim.play.kind==='pass' && sim.carrier===0);
-  const subjects = (wide ? [...sim.offense, ...sim.defense] : [sim.controlledPlayer, sim.offense[sim.carrier]!])
+  const subjects = (wide ? [...sim.offense, ...sim.defense] : [sim.multiplayer?sim.defense[sim.selectedDefender]!:sim.controlledPlayer, sim.offense[sim.carrier]!])
     .map(p => playerBounds(at(p)));
   const holder=visibleBallCarrier(sim);
   if(holder){
@@ -41,7 +41,7 @@ export function cameraSubjects(sim: Simulation): { bounds: Bounds; preferred: Po
   const bounds = union(subjects);
   // Keep the passing pocket and receivers together. After a catch or handoff,
   // return to the close, field-centered view around the ball / selected defender.
-  const focus = sim.onDefense ? sim.controlledPlayer.x : sim.ball.x;
+  const focus = sim.onDefense&&!sim.multiplayer ? sim.controlledPlayer.x : sim.ball.x;
   const preferred = wide
     ? { x: (bounds.left+bounds.right)/2, y: (bounds.top+bounds.bottom)/2 }
     : cameraCenter(sim.onDefense ? FIELD.length-focus : focus);

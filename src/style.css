@@ -241,3 +241,26 @@
 /* Possession indicator matches the on-field gold ring. */
 .legend .carrier{width:13px;height:9px;border:2px solid #ffcf45;border-radius:50%;background:#ffcf4530;box-shadow:0 0 0 1px #192820}
 @media(max-width:700px){.legend .carrier{width:9px;height:6px;border-width:1px}.arena-bottom{padding:5px;gap:5px}}
+/* Game Day: audio, online lobby, fatigue and coaching feedback. */
+.game-toolbar{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end}
+.game-toolbar .outline{margin:0;white-space:nowrap;padding:6px 9px}
+.timeout-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#14273b;padding:8px 12px;border:1px solid #3e5468;border-top:0;color:#d4e2f3;font-size:12px}
+.timeout-bar .outline{margin:0}.timeout-bar #timeout-effect{margin-left:auto;font-weight:700;color:#ffdf7f}
+.legend .tired{height:8px;width:8px;border:2px solid #7ce2ff;border-radius:50%;background:#2086fa;box-shadow:0 0 4px #7ce2ff}
+.timeout-overlay{position:absolute;inset:0;background:#081525c9;z-index:12;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;padding:12px}
+.timeout-coach-panel{display:flex;align-items:end;justify-content:center;gap:14px;max-width:680px;max-height:100%;width:100%;animation:coach-rise .42s cubic-bezier(.19,.85,.34,1) both}
+@keyframes coach-rise{from{transform:translateY(110%)}to{transform:translateY(0)}}
+#coach-art{width:130px!important;height:auto!important;image-rendering:pixelated;max-height:220px;object-fit:contain;flex:none}
+.coach-speech{background:#14243c;border:2px solid #ffd66f;padding:14px;box-shadow:0 4px 0 #0b1221;border-radius:9px;flex:1;max-height:100%;overflow:auto}
+.coach-speech h2{font-size:20px;color:#ffe7a7;margin:4px 0}.coach-speech p{font-size:12px;margin:6px 0;color:#d3e2ed}
+#coach-phrases{display:grid;gap:6px}#coach-phrases button{padding:9px;text-align:left;background:#243b52;color:#f6f5dc;border:1px solid #6b94ac;border-radius:4px;cursor:pointer}#coach-phrases button:hover{background:#48647d;border-color:#ffd66f}
+#coach-outcome{font-weight:900;color:#ffde7b}
+.online-lobby{background:#15243a;color:#e9f0f8;border:1px solid #7890a6;border-radius:12px;padding:24px;width:min(640px,94vw);box-shadow:0 16px 60px #000a}
+.online-lobby::backdrop{background:#05131dcb}.online-lobby p{font-size:14px;line-height:1.5}
+.online-team-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.online-lobby label{display:grid;gap:4px;font-size:12px}.online-lobby input,.online-lobby select{background:#0c1927;border:1px solid #657d91;padding:9px;border-radius:5px;color:white;min-width:0;width:100%}.online-join{display:flex;align-items:end;gap:8px;margin-top:16px}.online-join label{flex:1}.online-join .outline{margin:0}
+#online-share{display:grid;gap:5px}.online-match-status{padding:7px 12px;background:#233f54;color:#d7edfc;font-size:12px;font-weight:700}
+@media(max-width:600px){#coach-art{width:55px!important}.timeout-coach-panel{gap:5px}.timeout-overlay{padding:4px}.coach-speech{padding:5px}.coach-speech h2{font-size:13px}.coach-speech p{font-size:9px;margin:2px 0}#coach-phrases{gap:3px}#coach-phrases button{font-size:9px;padding:4px}.online-team-grid{grid-template-columns:1fr}.timeout-bar{font-size:10px;gap:6px}.game-toolbar .outline{font-size:9px;padding:4px}.arena-bottom{gap:4px}}
+@media(prefers-reduced-motion:reduce){.timeout-coach-panel{animation:none}}
+.sub-row.needs-rest{border-color:#61bfff;box-shadow:inset 3px 0 #62c8ff;color:#bdeaff}
+@media(max-width:480px){.masthead{flex-wrap:wrap}.main-nav{margin:0;width:100%;justify-content:flex-start}.main-nav .outline{flex:1}.match-bar{flex-wrap:wrap}.game-toolbar{justify-content:flex-start}}

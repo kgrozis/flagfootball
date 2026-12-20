@@ -4,15 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#101b24" />
-  <title>Retro Flag | Season Mode</title>
+  <title>Retro Flag | Game Day</title>
 </head>
 <body>
   <main class="shell">
     <header class="masthead">
       <div class="brand"><span class="brand-mark" aria-hidden="true">⚑</span><div><h1>RETRO<span>FLAG</span></h1><p>5-on-5 arcade football</p></div></div>
-      <div class="version">V0.8.1</div>
-      <nav class="main-nav" aria-label="Game modes"><button id="exhibition-nav" class="outline" type="button">Exhibition</button><button id="season-nav" class="outline" type="button">Season</button></nav>
+      <div class="version">V0.9</div>
+      <nav class="main-nav" aria-label="Game modes"><button id="exhibition-nav" class="outline" type="button">Exhibition</button><button id="season-nav" class="outline" type="button">Season</button><button id="online-nav" class="outline" type="button">Online play</button></nav>
     </header>
+    <dialog id="online-lobby" class="online-lobby" aria-labelledby="online-title">
+      <div class="league-heading"><div><div class="eyebrow">PRIVATE MATCH</div><h2 id="online-title">Online multiplayer</h2></div><button id="online-close" class="outline" type="button">Close</button></div>
+      <p>Play a friend on another computer connected to this server. Create a private room and share its code or invite link.</p>
+      <div class="online-team-grid"><label>Host team <select id="online-home"></select></label><label>Guest team <select id="online-away"></select></label><label>Kickoff <select id="online-night"><option value="day">Day</option><option value="night">Night</option></select></label></div>
+      <button id="online-create" type="button" class="primary">Create room</button>
+      <form id="online-join-form" class="online-join"><label>Room code <input id="online-code" maxlength="8" autocomplete="off" placeholder="8 characters"></label><button class="outline" type="submit">Join room</button></form>
+      <p id="online-status" role="status">Choose teams to host, or enter a friend's code to join.</p><div id="online-share" hidden><label>Invite link <input id="online-invite" readonly></label><button id="online-copy" class="outline" type="button">Copy invite link</button></div>
+    </dialog>
     <section id="setup-screen" class="league-panel" hidden>
       <div class="league-heading"><div><div class="eyebrow" id="setup-kicker">EXHIBITION</div><h2 id="setup-title">Choose your matchup</h2><p id="setup-description">Pick your team, opponent and difficulty.</p></div><button id="setup-cancel" class="outline">Back</button></div>
       <div class="setup-grid">
@@ -59,18 +67,21 @@
       <p id="save-status" class="save-status" role="status"></p>
     </section>
     <div id="game-screen">
-    <div class="match-bar"><div><span id="game-format">EXHIBITION</span><span class="match-separator">·</span><span id="game-difficulty">PRO</span><span class="match-separator">·</span><span id="game-date"></span><span class="match-separator">·</span><span id="game-weather"></span><span class="match-separator">·</span><span id="game-venue"></span><span class="match-separator">·</span><span id="game-kickoff"></span></div><button id="restart" class="outline" type="button">↻ New game</button></div>
+    <div class="match-bar"><div><span id="game-format">EXHIBITION</span><span class="match-separator">·</span><span id="game-difficulty">PRO</span><span class="match-separator">·</span><span id="game-date"></span><span class="match-separator">·</span><span id="game-weather"></span><span class="match-separator">·</span><span id="game-venue"></span><span class="match-separator">·</span><span id="game-kickoff"></span></div><div class="game-toolbar"><button id="music-toggle" class="outline" type="button" aria-pressed="true">Music on</button><button id="sound-toggle" class="outline" type="button" aria-pressed="true">Sound on</button><button id="restart" class="outline" type="button">↻ New game</button></div></div>
     <section class="scoreboard" aria-label="Scoreboard">
       <div class="score-team"><span class="team-dot blue" id="home-dot"></span><div><small id="user-location">YOUR TEAM · HOME</small><strong id="home-name">LAKE CITY</strong></div><b id="score">00</b></div>
       <div class="game-status"><small id="drive">DRIVE 1 / 5</small><strong id="down">1ST &amp; 25</strong><span id="spot">OWN 5 YD</span></div>
       <div class="score-team opponent"><b id="opponent-score">00</b><div><small id="opponent-location">OPPONENT · AWAY</small><strong id="away-name">RED HAWKS</strong></div><span class="team-dot red" id="away-dot"></span></div>
     </section>
     <div id="crowd-momentum" class="crowd-momentum"><span id="crowd-label"></span><div class="crowd-track" role="meter" aria-label="Home team momentum" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><i id="crowd-fill"></i></div><strong id="crowd-value"></strong></div>
+    <div id="online-match-status" class="online-match-status" hidden></div>
+    <div class="timeout-bar"><button id="timeout-call" class="outline" type="button">Call timeout</button><span id="timeout-count">2 timeouts remaining</span><span id="timeout-effect" role="status"></span></div>
     <section class="arena" aria-label="Football game">
       <div id="game" aria-label="Diagonal football field"></div>
       <div class="arena-top"><span class="live-dot"></span><span id="phase">PRE-SNAP</span><span class="arena-divider"></span><span id="possession-label">LAKE CITY · OFFENSE</span></div>
-      <div id="mini-field" aria-label="Field position and camera window"><span>OWN</span><i></i><span>GOAL</span></div><div id="hot-status" class="hot-status" hidden></div><div class="arena-bottom"><span class="legend"><i class="los"></i> Line of scrimmage</span><span class="legend"><i class="first"></i> First down / goal</span><span class="legend"><i class="control"></i> Your player</span><span class="legend"><i class="carrier"></i> Ball carrier</span><span class="legend"><i class="no-run"></i> Pass-only zone</span></div>
+      <div id="mini-field" aria-label="Field position and camera window"><span>OWN</span><i></i><span>GOAL</span></div><div id="hot-status" class="hot-status" hidden></div><div class="arena-bottom"><span class="legend"><i class="los"></i> Line of scrimmage</span><span class="legend"><i class="first"></i> First down / goal</span><span class="legend"><i class="control"></i> Your player</span><span class="legend"><i class="carrier"></i> Ball carrier</span><span class="legend"><i class="tired"></i> Tired</span><span class="legend"><i class="no-run"></i> Pass-only zone</span></div>
       <div id="replay-banner" class="replay-banner" hidden><strong>▶ INSTANT REPLAY</strong><button id="replay-close" class="outline" type="button">Close replay</button></div>
+      <div id="timeout-overlay" class="timeout-overlay" hidden><div class="timeout-coach-panel" role="dialog" aria-modal="true" aria-labelledby="coach-title"><img id="coach-art" alt="Pixel-art coach"><div class="coach-speech"><div class="eyebrow">TEAM TIMEOUT</div><h2 id="coach-title">Coach's huddle</h2><p id="coach-prompt">Pick a motivational message. It could help, hurt, or have no effect!</p><div id="coach-phrases"></div><p id="coach-outcome" role="status"></p><button id="coach-dismiss" class="primary" type="button" hidden>Back to the field</button></div></div></div>
       <div id="result" class="result" role="status" hidden><div class="result-kicker" id="result-label">PLAY COMPLETE</div><h2 id="result-title"></h2><p id="result-detail"></p><button id="replay-start" class="outline" type="button" hidden>Instant replay</button><button id="result-next" class="primary">Next play <kbd>SPACE</kbd></button></div>
     </section>
     <section class="play-panel">
@@ -93,7 +104,7 @@
     <section class="bottom-panel">
       <div class="controls"><div class="eyebrow">CONTROLS</div><div class="keys"><span><kbd>W A S D</kbd> / <kbd>↑ ← ↓ →</kbd> Move</span><span id="offense-keys"><kbd>1–4</kbd> Pass · <kbd>SHIFT</kbd> Juke · <kbd>P</kbd> Punt</span><span id="defense-keys" hidden><kbd>1–5</kbd> / <kbd>TAB</kbd> Switch · <kbd>SPACE</kbd> Pull flag · <kbd>E</kbd> Defend pass · <kbd>SHIFT</kbd> Sprint</span></div>
       <div class="touch-controls" aria-label="Touch movement"><button data-move="up" aria-label="Move up">↑</button><div><button data-move="left" aria-label="Move left">←</button><button data-move="down" aria-label="Move down">↓</button><button data-move="right" aria-label="Move right">→</button></div></div></div>
-      <div class="stats"><div><span>TOUCHDOWNS</span><b id="tds">0</b></div><div><span>PASSING</span><b id="passing-stat">0 / 0</b></div><div><span>RUSH YDS</span><b id="rush-yards">0</b></div><div><span>PASS DEF / INT</span><b id="defense-stat">0 / 0</b></div><div><span>PUNTS</span><b id="punts">0</b></div><div><span>PENALTIES · US / THEM</span><b id="penalties">0 / 0</b></div><div><span>PLAYS</span><b id="plays">0</b></div><div><span>EXTRA POINTS</span><b id="conversion-stat">0 / 0</b></div><div><span>FLAGS / PBU / INT</span><b id="our-defense">0 / 0 / 0</b></div><div><span>SAFETIES · US / THEM</span><b id="safety-stat">0 / 0</b></div></div>
+      <div class="stats"><div id="online-stats-label" hidden><span>HOME TEAM STATS</span><b>•</b></div><div><span>TOUCHDOWNS</span><b id="tds">0</b></div><div><span>PASSING</span><b id="passing-stat">0 / 0</b></div><div><span>RUSH YDS</span><b id="rush-yards">0</b></div><div><span>PASS DEF / INT</span><b id="defense-stat">0 / 0</b></div><div><span>PUNTS</span><b id="punts">0</b></div><div><span>PENALTIES · US / THEM</span><b id="penalties">0 / 0</b></div><div><span>PLAYS</span><b id="plays">0</b></div><div><span>EXTRA POINTS</span><b id="conversion-stat">0 / 0</b></div><div><span>FLAGS / PBU / INT</span><b id="our-defense">0 / 0 / 0</b></div><div><span>SAFETIES · US / THEM</span><b id="safety-stat">0 / 0</b></div></div>
     </section>
     </div>
     <footer>RETRO FLAG <span>•</span> An original father-son game <span>•</span> Built for the love of football</footer>

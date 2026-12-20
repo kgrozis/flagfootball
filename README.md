@@ -1,6 +1,6 @@
 # Retro Flag 🏈
 
-**v0.8.1 — Dynasty Edition / Visual Polish**
+**v0.9 — Rivalry Edition**
 
 An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 24 original teams, a full league season, and four difficulty levels. Built as a father-son project.
 
@@ -11,8 +11,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# Optional: to play the v0.8.1 feature branch before it merges:
-# git switch --track origin/feature/retro-flag-v0.8.1
+# Optional: to play the v0.9 feature branch before it merges:
+# git switch --track origin/feature/retro-flag-v0.9
 npm ci
 npm run dev
 ```
@@ -59,6 +59,35 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 4. All 24 teams qualify. Seeds 1–8 have a first-round bye. Seeds 9–24 play eight Wild Card bowls; the winners join the top eight for the Round of 16. Eight Round of 16 bowls, four quarterfinals, two semifinals, and the Retro Flag Championship follow. Highest remaining seed plays lowest each round.
 5. Exhibition, regular-season and playoff ties enter paired overtime. In OT1 and OT2 each offense starts at the opponent's 25; three downs, no punts, and the normal pass-only zones apply. OT2 requires a two-point try after a TD. OT3 onward uses one two-point attempt each from the opponent's ten until one team wins. CPU games use the same phases (bounded two-point fallback for extreme RNG). Eliminated teams can simulate the remaining rounds.
 6. Completed games and the league schedule are saved automatically in your browser. Click Season after returning to the game to resume. Unfinished games restart at their opening snap; saves are not synced across browsers/computers. New Season replaces the current season after confirmation.
+
+## New in v0.9 — Rivalry Edition
+
+- **Smarter defense:** Pro, All-Star and Legend adapt coverage to your recent snaps, defend repeated runs or deep passes, lead moving ball carriers and track threats in their zones. Rookie remains more forgiving. Defenders still react to throws rather than seeing a future pass in advance.
+- **Receiver scramble drill:** once a receiver reaches the end of a designed pass route, they look for open field, avoid nearby defenders and other receivers, and keep moving until the QB releases the ball. On a thrown pass they follow the current route so the QB can lead them accurately.
+- **Coach timeouts:** call a timeout before a snap on offense or defense. Each team has two per half; the coach rises from the bottom and gives three phrases. Each call privately shuffles exactly one +5%, one neutral and one −5% rating effect. Choose a phrase to reveal the effect for the next three completed live plays, including conversion attempts. It applies to all six player ratings (bounded to 1–99); a new timeout replaces instead of stacking with the previous one. Declared punts and pre-snap fouls do not use up live-play effects. Halftime refreshes timeouts and clears the old effect; no additional overtime timeouts. Simulated opponent plays approximate the effect on pass/run success.
+- **Fatigue warning:** players below 55% stamina glow blue with a blue-bordered exclamation point above their head; the substitution list identifies tired starters too. Swap them with reserves before the next snap or at halftime.
+- **Audio:** original synthesized chiptune music and in-game cues for snaps, passes, catches, flags, turnovers, touchdowns, timeouts and the final score. Music and sound have separate on/off controls, remembered per browser. Audio starts after a user clicks or presses a key.
+- **Online play:** private two-player real-time exhibition rooms with the original 24 teams, shared scores, human offense and defense, timeouts, fatigue, substitutions, penalties, conversions and overtime. Existing dynasty saves remain local and unchanged.
+
+### Playing online with two computers
+
+**On the same home network:**
+
+1. On one computer, run `npm ci` and `npm run dev` from the repository. Leave it running. The Vite server listens on the local network.
+2. Open the **Network** URL printed by Vite on both computers (for example, `http://192.168.1.10:5173`). If the network URL isn't shown, find the host's LAN IP in macOS System Settings → Network → Wi-Fi → Details. Do not use `localhost` on the second computer.
+3. Click **Online play** on the host, choose home and away teams and day/night, then **Create room**. Send the displayed invite link or eight-character code to the other player. They click **Online play**, enter the code, and **Join room** (the invite link pre-fills it).
+4. The host begins on offense and guest begins on defense. Both control their player simultaneously using the usual WASD/arrows, pass/switch keys, space and shift. The offense selects the play and snaps; the defense selects coverage, switches players with 1–5/Tab and pulls flags or contests passes. Control switches naturally when possession changes. Either player may advance a completed play/possession.
+5. Either team may call a timeout before a snap. Only that team chooses its coach message. Both clients wait while that choice is pending. The clock/ratings/score are shared by the server.
+
+**Across the internet:** run the Node app on a hosting service that supports WebSockets using:
+
+```sh
+npm ci
+npm run build
+npm run start:online
+```
+
+The server serves the built client and its same-origin WebSocket endpoint on port 4173 by default (or the hosting service's `PORT` environment variable). Configure HTTPS and WebSocket upgrades at the host, preserving the original Host header; both players use the same public HTTPS URL. GitHub Pages is static and supports only solo play. Online rooms require a live Node server; this release doesn't provision one on the public internet. Rooms are temporary and restricted to two players; disconnecting ends the match. There is no login, matchmaking, remote dynasty, persistent online save, online replay or reconnection yet. The match uses fixed Pro tuning and balanced strategies for both seats.
 
 ## New in v0.8.1 — Visual polish
 
