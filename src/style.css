@@ -238,3 +238,6 @@
 .replay-banner{position:absolute;top:40px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;padding:8px;background:#122030ec;border:1px solid #e0bc68;color:#ffde88;z-index:5;font-size:12px}.replay-banner[hidden]{display:none}
 #replay-start{margin:4px 8px 4px 0}
 @media(max-width:600px){.conference-grid,.power-grid,.transaction-form{grid-template-columns:1fr}#substitution-rows{grid-template-columns:1fr}.cap-overview strong{font-size:16px}.crowd-momentum{font-size:8px;gap:5px;padding:6px}.season-buttons{justify-content:flex-start}}
+/* Possession indicator matches the on-field gold ring. */
+.legend .carrier{width:13px;height:9px;border:2px solid #ffcf45;border-radius:50%;background:#ffcf4530;box-shadow:0 0 0 1px #192820}
+@media(max-width:700px){.legend .carrier{width:9px;height:6px;border-width:1px}.arena-bottom{padding:5px;gap:5px}}

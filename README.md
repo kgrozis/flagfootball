@@ -1,6 +1,6 @@
 # Retro Flag 🏈
 
-**v0.8.0 — Dynasty Edition**
+**v0.8.1 — Dynasty Edition / Visual Polish**
 
 An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 24 original teams, a full league season, and four difficulty levels. Built as a father-son project.
 
@@ -11,8 +11,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# Optional: to play the v0.8 feature branch before it merges:
-# git switch --track origin/feature/retro-flag-v0.8
+# Optional: to play the v0.8.1 feature branch before it merges:
+# git switch --track origin/feature/retro-flag-v0.8.1
 npm ci
 npm run dev
 ```
@@ -60,7 +60,14 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 5. Exhibition, regular-season and playoff ties enter paired overtime. In OT1 and OT2 each offense starts at the opponent's 25; three downs, no punts, and the normal pass-only zones apply. OT2 requires a two-point try after a TD. OT3 onward uses one two-point attempt each from the opponent's ten until one team wins. CPU games use the same phases (bounded two-point fallback for extreme RNG). Eliminated teams can simulate the remaining rounds.
 6. Completed games and the league schedule are saved automatically in your browser. Click Season after returning to the game to resume. Unfinished games restart at their opening snap; saves are not synced across browsers/computers. New Season replaces the current season after confirmation.
 
-## New in v0.8 — Dynasty Edition
+## New in v0.8.1 — Visual polish
+
+- **Gold possession ring:** a large bright gold ellipse beneath the player holding the football, on either side. It starts at the center before the snap, follows the quarterback, runner or receiver with possession, and disappears while the ball is in flight. The smaller green ring still identifies your selected player when they do not have the ball.
+- **Airborne football:** a larger laced football (36 world pixels wide versus 14 previously, scaling up further when zoomed out), with a contrasting outline, raised arc and a short motion trail. This is visual only: timing, aiming, catching, flag pulls and other football rules are unchanged. Snaps and handoffs remain quick and visible.
+- **Diamond field:** the longitudinal and cross-field axes each sit at 45° to the horizontal and vertical axes. Upright players, the adaptive camera, receiver clicks, field mini-map and instant replay work with the new projection. Movement remains W/S along the field and A/D across it (offensive direction reverses when defending).
+- Saves and the full v0.8 dynasty features are unchanged.
+
+## v0.8 — Dynasty Edition
 
 - **Conferences and scheduling:** Atlantic and Continental conferences, three four-team divisions each, 180 regular-season games. Every team plays 15 games, all teams qualify for the existing postseason, and the first eight overall seeds still receive byes. Existing 10-game seasons and legacy 16-team brackets are preserved through their offseason.
 - **Front office:** a fictional $96M annual hard cap across all 12 rostered players. Annual salaries are based on ratings; rookies are cheaper. In the Dynasty front office select a player, a move and a target. Trades are same-position, one-for-one; the CPU rejects unusually lopsided offers and both teams must remain under the cap. Sign free agents in place of a same-position player, or release a player and fill the spot with a $1M replacement. Injured players cannot be moved; trades/signings close during the draft and playoffs. Released veterans return to the persistent free-agent pool, not the Hall of Fame. These are annual salary figures, not multi-year guaranteed contracts, and the CPU responds to trade proposals rather than initiating them.
@@ -107,7 +114,7 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 
 1. Choose a play between downs: three passes or three runs, unique to your team (Lake City retains its original playbook).
 2. Press **Space** or **Snap ball**. A run hands off immediately to the running back.
-3. Move with **WASD / arrow keys**; right advances downfield along the diagonal. On pass plays, press **1–4**, click a receiver, or use the receiver buttons to throw. The QB cannot cross the line of scrimmage.
+3. Move with **WASD / arrow keys**; W/up advances downfield along the diagonal, S/down retreats and A/D move across the field. On pass plays, press **1–4**, click a receiver, or use the receiver buttons to throw. The QB cannot cross the line of scrimmage.
 4. Move the receiver after a catch. Press **Shift** or **Juke** for one short boost per play. Avoid defenders and stay in bounds.
 5. You have four downs to cross midfield, with an optional fourth-down punt. After reaching midfield, you have three downs to score, and must punt on fourth down. Press **P** or the punt button.
 6. The orange five-yard strips (yards 25–29 and 55–59) are pass-only zones. Handoffs are disabled; yards after a legal catch are allowed. Legal punts are still permitted.

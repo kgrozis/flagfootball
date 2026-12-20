@@ -1,5 +1,6 @@
 import { FIELD, type Point, type Simulation } from './simulation';
 import { cameraCenter, project } from './projection';
+import { ballVisual, BALL_RENDER_MARGIN, CARRIER_RADIUS_X, CARRIER_RADIUS_Y, MAX_CARRIER_SCALE, visibleBallCarrier } from './ball-visual';
 
 export type CameraFrame = Point & { zoom: number };
 export type Viewport = { width: number; height: number };
@@ -26,7 +27,16 @@ export function cameraSubjects(sim: Simulation): { bounds: Bounds; preferred: Po
   const wide = pre || !!sim.flight || (sim.phase==='live' && sim.play.kind==='pass' && sim.carrier===0);
   const subjects = (wide ? [...sim.offense, ...sim.defense] : [sim.controlledPlayer, sim.offense[sim.carrier]!])
     .map(p => playerBounds(at(p)));
-  subjects.push(ballBounds(at(sim.ball), sim.flight ? sim.ballHeight : 0));
+  const holder=visibleBallCarrier(sim);
+  if(holder){
+    const p=at(holder),rx=CARRIER_RADIUS_X*MAX_CARRIER_SCALE+5,ry=CARRIER_RADIUS_Y*MAX_CARRIER_SCALE+5;
+    subjects.push({left:p.x-rx,right:p.x+rx,top:p.y-90,bottom:p.y+ry});
+  }
+  const ball=ballVisual(sim,at);
+  if(ball){
+    subjects.push(ballBounds(ball.ground));
+    for(const p of [ball.center,...ball.trail])subjects.push({left:p.x-BALL_RENDER_MARGIN,right:p.x+BALL_RENDER_MARGIN,top:p.y-BALL_RENDER_MARGIN,bottom:p.y+BALL_RENDER_MARGIN});
+  }else subjects.push(ballBounds(at(sim.ball)));
   if (sim.flight) subjects.push(ballBounds(at(sim.flight.to)));
   const bounds = union(subjects);
   // Keep the passing pocket and receivers together. After a catch or handoff,

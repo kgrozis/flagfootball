@@ -249,14 +249,18 @@ test('high-resolution canvas still supports clicking receivers',async({page})=>{
   await page.goto('/');
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.getByRole('button',{name:'Snap ball'}).click();
-  const box=await page.locator('canvas').boundingBox();
-  // Resolve receiver position through the live adaptive camera.
-  const camera=await page.locator('#game').evaluate(e=>{
-    const d=(e as HTMLElement).dataset;return {x:Number(d.cameraX),y:Number(d.cameraY),zoom:Number(d.cameraZoom),receivers:JSON.parse(d.receivers!) as {id:number;x:number;y:number}[]};
+  // Clicking the snap button scrolls the page below the field on short viewports.
+  // Bring the actual canvas into view, then read the displayed camera and bounds together.
+  await page.locator('canvas').scrollIntoViewIfNeeded();
+  const {x,y,visible}=await page.locator('#game').evaluate(e=>{
+    const d=(e as HTMLElement).dataset,box=e.querySelector('canvas')!.getBoundingClientRect();
+    const receiver=JSON.parse(d.receivers!)[0] as {x:number;y:number};
+    const x=box.x+(.5+(receiver.x-Number(d.cameraX))*Number(d.cameraZoom)/1650)*box.width;
+    const y=box.y+(.5+(receiver.y-23-Number(d.cameraY))*Number(d.cameraZoom)/855)*box.height;
+    return {x,y,visible:x>=0&&x<window.innerWidth&&y>=0&&y<window.innerHeight};
   });
-  const receiver=camera.receivers[0]!;
-  await page.mouse.click(box!.x+(.5+(receiver.x-camera.x)*camera.zoom/1650)*box!.width,
-    box!.y+(.5+(receiver.y-23-camera.y)*camera.zoom/855)*box!.height);
+  expect(visible).toBe(true);
+  await page.mouse.click(x,y);
   await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
 });
 
@@ -359,4 +363,35 @@ test('night road game shows home momentum, substitutions, and a non-mutating ins
   await expect(page.locator('#result')).toBeVisible();
   await expect(page.locator('#score')).toHaveText(score!);
   await expect(page.locator('#spot')).toHaveText(spot!);
+});
+
+test('gold possession indicator follows a snap and catch, and oversized pass returns in replay',async({page})=>{
+  await page.goto('/');
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.getByRole('button',{name:'Exhibition',exact:true}).click();
+  await page.locator('#difficulty-select').selectOption('rookie');
+  await page.locator('#exhibition-time').selectOption('night');
+  await page.getByRole('button',{name:'Start exhibition'}).click();
+  await page.getByRole('button',{name:'Start game',exact:true}).click();
+  const field=page.locator('#game');
+  await expect(field).toHaveAttribute('data-ball-carrier','home:3');
+  await page.getByRole('button',{name:/Jet Stream/}).click();
+  await page.getByRole('button',{name:'Snap ball'}).click();
+  await expect(field).toHaveAttribute('data-ball-carrier','home:0');
+  await page.keyboard.press('1');
+  await expect(field).toHaveAttribute('data-ball-visual','pass');
+  await expect(field).toHaveAttribute('data-ball-carrier','');
+  expect(Number(await field.getAttribute('data-ball-diameter'))).toBeGreaterThanOrEqual(36);
+  await expect(field).toHaveAttribute('data-ball-carrier','home:1',{timeout:2000});
+  await expect(page.locator('#passing-stat')).toHaveText('1 / 1');
+  await page.keyboard.down('a');
+  try{await expect(page.locator('#result')).toBeVisible({timeout:4000});}
+  finally{await page.keyboard.up('a');}
+  await page.getByRole('button',{name:'Instant replay'}).click();
+  await expect(field).toHaveAttribute('data-ball-visual','pass',{timeout:3000});
+  expect(Number(await field.getAttribute('data-ball-diameter'))).toBeGreaterThanOrEqual(36);
+  await page.getByRole('button',{name:'Close replay'}).click();
+  await expect(page.locator('#result')).toBeVisible();
+  await expect(page.locator('#passing-stat')).toHaveText('1 / 1');
+  expect(errors).toEqual([]);
 });
