@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
-import { createSeason, currentFixture, simulateWeek, recordGame, readSeason, seasonWeeks, standings } from '../src/season';
-import { CONFERENCES, divisionOf, powerRankings } from '../src/conferences';
-import { TEAMS, rivalId } from '../src/teams';
+import { createSeason as createLeagueSeason, currentFixture, simulateWeek, recordGame, readSeason, seasonWeeks, standings } from '../src/season';
+import { CONFERENCES, divisionOf as findDivision, powerRankings } from '../src/conferences';
+import { TEAMS as ALL_TEAMS, rivalId } from '../src/teams';
 import { annualSalary, payroll, rosterPlayers, SALARY_CAP, tradePlayer, signFreeAgent, releasePlayer } from '../src/dynasty';
 import { rosterFor, type Athlete, type Roster } from '../src/rosters';
 import { allStarRosters, allStarEligible, simulateAllStar } from '../src/allstar';
@@ -11,6 +11,9 @@ import { Fatigue, swapReserve } from '../src/fatigue';
 import { runPenalty } from '../src/penalties';
 import { fixtureNight } from '../src/match-day';
 import { ReplayBuffer } from '../src/replay';
+const TEAMS=ALL_TEAMS.slice(0,24);
+const createSeason=(team:Parameters<typeof createLeagueSeason>[0],difficulty:Parameters<typeof createLeagueSeason>[1],random?:()=>number)=>createLeagueSeason(team,difficulty,random,24);
+const divisionOf=(id:string)=>findDivision(id,24);
 const rng=(seed=42)=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 describe('v0.8 dynasty',()=>{
  it('builds two conferences with three divisions and a balanced 15-week calendar',()=>{

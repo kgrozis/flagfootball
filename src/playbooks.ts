@@ -61,7 +61,7 @@ const themes:Record<string,string[]>={
 const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(max,x));
 const books=new Map(TEAMS.map((team,index)=>{
   if(index===0)return [team.id,{offense:PLAYS,defense:DEFENSIVE_PLAYS as readonly DefensivePlay[]}];
-  const names=themes[team.id]!;
+  const topic=team.name.split(' ').at(-1)!;const names=themes[team.id]??['Cross','Flood','Fly','Drive','Sweep L','Sweep R','Man','Zone','Rush'].map(n=>topic+' '+n);
   // Distinct route geometry and starting lanes, with the same six legal play categories.
   const offense=PLAYS.map((p,i):Play=>({...p,name:names[i]!,description:p.description+' · '+(team.ratings.passing>86?'quick timing':team.ratings.rushing>86?'ground emphasis':'team routes'),
     routes:p.routes.map((r,j)=>r.map((q,k)=>({x:clamp(q.x*(p.kind==='pass'?(team.id==='peaks'?1.18:team.id==='comets'||team.id==='twisters'?.82:1):team.ratings.rushing>=87?1.1:1)+((index+i*2+j*3+k)%7)-3,1,25),y:clamp(q.y+((index*2+i+j*2+k)%5)-2,2,26)})))}));

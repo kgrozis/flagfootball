@@ -2,7 +2,8 @@ import { overall, rosterFor, type Athlete, type Position, type Roster, type Rost
 import type { Season } from './season';
 import { TEAMS } from './teams';
 
-export const SALARY_CAP=96; // millions of fictional league dollars, per season
+export const SALARY_CAP=96;
+export const capFor=(s:Season)=>s.leagueSize===40?180:SALARY_CAP; // millions of fictional league dollars, per season
 export const annualSalary=(a:Athlete)=>a.salary??(a.rookieYear?Math.max(2,Math.min(5,Math.floor((overall(a)-55)/9))):Math.max(2,Math.min(10,2+Math.floor((overall(a)-60)/5))));
 export const payroll=(r:Roster)=>[...r.offense,...r.defense,...(r.reserves??[])].reduce((n,a)=>n+annualSalary(a),0);
 export const rosterPlayers=(r:Roster)=>[...r.offense,...r.defense,...(r.reserves??[])];
@@ -42,7 +43,7 @@ export function tradePlayer(s:Season,ownId:string,partner:string,targetId:string
   if(s.injuries?.[a.id]||s.injuries?.[b.id])return fail(s,'Injured players cannot be traded.');
   if(value(a)+5<value(b))return fail(s,'Trade declined: the other club wants a more valuable player.');
   const ours=replaceAthlete(own,a,b),theirs=replaceAthlete(other,b,a);
-  if(payroll(ours)>SALARY_CAP||payroll(theirs)>SALARY_CAP)return fail(s,'Trade declined: a team would exceed its salary cap.');
+  if(payroll(ours)>capFor(s)||payroll(theirs)>capFor(s))return fail(s,'Trade declined: a team would exceed its salary cap.');
   return commit(s,{...book,[s.team]:ours,[partner]:theirs},(s.dynasty??initialDynasty(s.year)).freeAgents,'Traded '+a.name+' to '+TEAMS.find(t=>t.id===partner)!.name+' for '+b.name+'.');
 }
 export function signFreeAgent(s:Season,ownId:string,agentId:string):MoveResult{
@@ -51,7 +52,7 @@ export function signFreeAgent(s:Season,ownId:string,agentId:string):MoveResult{
   if(!old||!a||old.position!==a.position)return fail(s,'Choose a free agent at the same position.');
   if(s.injuries?.[old.id])return fail(s,'An injured player cannot be released.');
   const next=replaceAthlete(r,old,a);
-  if(payroll(next)>SALARY_CAP)return fail(s,'Signing rejected: insufficient cap space.');
+  if(payroll(next)>capFor(s))return fail(s,'Signing rejected: insufficient cap space.');
   return commit(s,{...s.rosters!,[s.team]:next},[...d.freeAgents.filter(p=>p.id!==a.id),old],'Signed '+a.name+' ($'+annualSalary(a)+'M/yr); released '+old.name+'.');
 }
 export function releasePlayer(s:Season,ownId:string):MoveResult{

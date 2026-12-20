@@ -11,4 +11,4 @@ export function unprojectVector(p:Point):Point{
   return {x:(p.x-p.y)/(2*axis),y:(p.x+p.y)/(2*axis)};
 }
 export const SIDELINE_ANGLE=Math.PI/4;
-export function cameraCenter(spot:number):Point{return project({x:Math.min(64,Math.max(-4,spot)),y:14});}
+export function cameraCenter(spot:number,field={length:60,width:28}):Point{return project({x:Math.min(field.length+4,Math.max(-4,spot)),y:field.width/2});}

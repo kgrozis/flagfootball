@@ -22,7 +22,7 @@ export function applyOnlineCommand(sim:Simulation,side:Side,c:OnlineCommand){
     case 'punt':return offense&&sim.punt();
     case 'pass':return offense&&sim.pass(c.index);
     case 'switch':return !offense&&sim.switchDefender(c.index===-1?undefined:c.index);
-    case 'pull':return !offense&&sim.pullFlag();
+    case 'pull':return sim.returning?offense&&sim.returnPull():!offense&&sim.pullFlag();
     case 'contest':return !offense&&sim.contest();
     case 'boost':sim.onlineBoost(side);return true;
     case 'convert':return offense&&(c.index===1||c.index===2)&&sim.chooseConversion(c.index);

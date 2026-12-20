@@ -21,7 +21,8 @@ import { LeagueUI } from './league-ui';
 import './style.css';
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-let sim = new Simulation(Math.random,'play',{coaching:true,date:exhibitionDate(),weather:weatherFromRoll(Math.random(),10),penalties:true,injuries:true});
+const classicLaunch=new URLSearchParams(location.search).get('classic')==='1';
+let sim = new Simulation(Math.random,'play',{timed:!classicLaunch,coaching:true,date:exhibitionDate(),weather:weatherFromRoll(Math.random(),10),penalties:true,injuries:true});
 let colors=matchupColors(sim.homeTeam,sim.awayTeam);
 let replayActive=false;
 let replayAvailable=false;
@@ -45,7 +46,7 @@ const league:LeagueUI=new LeagueUI(startMatch,():boolean=>{
   return !league.seasonMatch||sim.phase==='finished'||sim.plays===0||window.confirm('Leave this match? Completed season games are saved; this unfinished match will restart.');
 },()=>{keys.clear();touch.clear();phaserGame?.scale.refresh();sync();});
 function startMatch(settings:MatchSettings){
-  sim=new Simulation(Math.random,settings.multiplayer?'play':sim.defenseMode,{...settings,coaching:!settings.multiplayer,date:settings.date??exhibitionDate(),weather:settings.weather??weatherFromRoll(Math.random(),10),penalties:true,injuries:true});colors=matchColors();replayActive=false;replayAvailable=false;
+  sim=new Simulation(Math.random,settings.multiplayer?'play':sim.defenseMode,{...settings,timed:settings.timed??!classicLaunch,coaching:!settings.multiplayer,date:settings.date??exhibitionDate(),weather:settings.weather??weatherFromRoll(Math.random(),10),penalties:true,injuries:true});colors=matchColors();replayActive=false;replayAvailable=false;
   keys.clear();touch.clear();timeoutResultOpen=false;timeoutLastKey='';sync();
 }
 const hex=(c:string)=>parseInt(c.slice(1),16);
@@ -55,7 +56,7 @@ const keys = new Set<string>();
 const touch = new Set<string>();
 const skin = [0xe2ad76, 0xa97149, 0xf1c797, 0x8f563d, 0xd8996d];
 const order = ['1ST', '2ND', '3RD', '4TH'];
-const screenX=(x:number)=>sim.onDefense?FIELD.length-x:x;
+const screenX=(x:number)=>sim.onDefense?sim.field.length-x:x;
 const projectLive=(p:Point)=>project({x:screenX(p.x),y:p.y});
 const movement = () => {
   const screen={x:Number(keys.has('d')||keys.has('arrowright')||touch.has('right'))-Number(keys.has('a')||keys.has('arrowleft')||touch.has('left')),y:Number(keys.has('s')||keys.has('arrowdown')||touch.has('down'))-Number(keys.has('w')||keys.has('arrowup')||touch.has('up'))};
@@ -66,6 +67,7 @@ function act() {
   if(!league.inGame||sim.timeouts.pending||timeoutResultOpen)return;
   if(replayActive){replayActive=false;sync();return;}
   if(sim.multiplayer){
+    if(sim.returning){if(localDefending())send('boost');else send('pull');return;}
     if(sim.phase==='ready'&&!localDefending())send(sim.mustPunt?'punt':'snap');
     else if(sim.phase==='live')send(localDefending()?'pull':'boost');
     else if(sim.phase==='flight'&&localDefending())send('contest');
@@ -74,7 +76,7 @@ function act() {
     return;
   }
   if(sim.phase==='finished'&&league.seasonMatch){league.recordIfFinished(sim);league.returnToSeason();return;}
-  sim = sim.action(); keys.delete(' '); sync();
+  if(sim.returning&&!localDefending())sim.returnPull();else sim = sim.action(); keys.delete(' '); sync();
 }
 function restart() {
   if(sim.multiplayer){if(online.playing&&!window.confirm('Leave this online match?'))return;online.close();openLobby();return;}
@@ -181,12 +183,12 @@ function syncOpponent() {
   const outcome={touchdown:'Touchdown',interception:'Interception',punt:'Punt',turnover:'Turnover on downs',safety:'Safety',try:'Overtime two-point try'}[recap.result];
   setText('opponent-result',sim.awayTeam.name.toUpperCase()+' · POSSESSION '+sim.opponentDrives);
   setText('opponent-title',outcome+'!');
-  setText('opponent-detail','Started at '+fieldPosition(recap.start,FIELD)+' · '+recap.plays.length+' plays'+(recap.conversion?' · '+recap.conversion.attempt+'-point try '+(recap.conversion.success?'good':'failed'):''));
+  setText('opponent-detail','Started at '+fieldPosition(recap.start,sim.field)+' · '+recap.plays.length+' plays'+(recap.conversion?' · '+recap.conversion.attempt+'-point try '+(recap.conversion.success?'good':'failed'):''));
   setText('opponent-points','+'+recap.points);
   const list=get('opponent-plays');list.replaceChildren();
   for(const play of recap.plays){
     const el=document.createElement('li'),down=document.createElement('span'),text=document.createElement('span');
-    down.textContent=order[play.down-1]+' · '+fieldPosition(play.spot,FIELD);
+    down.textContent=order[play.down-1]+' · '+fieldPosition(play.spot,sim.field);
     text.textContent=play.result==='penalty'?'⚑ '+play.penalty+' · '+(play.yards>=0?'+':'')+play.yards+' yd':play.result==='incomplete'?'Incomplete pass':play.result==='defended'?'Pass knocked down':play.result==='interception'?'Pass intercepted':play.result==='punt'?'Punt declared · receiving team own 5':(play.yards>=0?'+':'')+play.yards+' yd '+(play.kind==='pass'?'pass':'run')+(play.result==='touchdown'?' · TOUCHDOWN':'');
     el.append(down,text);list.append(el);
   }
@@ -200,12 +202,13 @@ function syncSubstitutions(visible:boolean){
   const rows=get('substitution-rows');rows.replaceChildren();
   for(const [unit,index] of [['offense',0],['defense',1]] as const){
     const reserve=roster.reserves?.[index],group=document.createElement('div');group.className='sub-group';
-    const title=document.createElement('h4');title.textContent=(unit==='offense'?'Offense':'Defense')+' · Reserve '+(reserve?reserve.name+' ('+energy(reserve.id)+'% stamina)':'unavailable');group.append(title);
+    const title=document.createElement('h4');title.textContent=(unit==='offense'?'Offense':'Defense')+(roster.reserves&&roster.reserves.length>2?' · Best rested reserve per position':' · Reserve '+(reserve?reserve.name+' ('+energy(reserve.id)+'% stamina)':'unavailable'));group.append(title);
     roster[unit].forEach((a,i)=>{
-      const row=document.createElement('button');row.type='button';row.className='sub-row';
+      const row=document.createElement('button');row.type='button';row.className='sub-row';const choice=roster.reserves?.[sim.recommendedReserve(unit,i,localSide())];
       row.classList.toggle('needs-rest',sim.fatigue.needsRest(a.id));
       row.textContent=(sim.fatigue.needsRest(a.id)?'! TIRED · ':'')+(unit==='offense'&&i===CENTER_ID?'C / FLEX':a.position)+' · '+a.name+' · '+energy(a.id)+'%'+(sim.injuries[a.id]?' · Injured':' · Swap');
-      row.disabled=!reserve||!!sim.injuries[reserve.id]||!!sim.injuries[a.id];
+      if(choice&&roster.reserves!.length>2)row.textContent+=' → '+choice.name+' ('+energy(choice.id)+'%)';
+      row.disabled=!choice||!!sim.injuries[choice.id]||!!sim.injuries[a.id];
       row.addEventListener('click',()=>{const ok=sim.multiplayer?(send('sub',i,unit),true):sim.substitute(unit,i);setText('substitution-feedback',sim.multiplayer?'Substitution requested.':ok?'Substitution made. The resting player recovers stamina.':'Substitution unavailable.');sync();});group.append(row);
     });rows.append(group);
   }
@@ -214,10 +217,10 @@ function sync(){
   const ready=sim.phase==='ready',finished=sim.phase==='finished',result=sim.phase==='result',opponent=sim.phase==='opponent',conversion=sim.phase==='conversion';
   const defense=localDefending(), live=sim.phase==='live', flight=sim.phase==='flight', coaching=sim.phase==='strategy';
   const stadiumHome=sim.stadiumHome;
-  setText('user-location', (localSide()==='home'?'YOUR TEAM':'OPPONENT')+(sim.userIsHome?' · HOME':' · AWAY'));
-  setText('opponent-location',(localSide()==='away'?'YOUR TEAM':'OPPONENT')+(sim.userIsHome?' · AWAY':' · HOME'));
+  setText('user-location', (localSide()==='home'?'YOUR TEAM':'OPPONENT')+(sim.neutral?' · NEUTRAL':sim.userIsHome?' · HOME':' · AWAY'));
+  setText('opponent-location',(localSide()==='away'?'YOUR TEAM':'OPPONENT')+(sim.neutral?' · NEUTRAL':sim.userIsHome?' · AWAY':' · HOME'));
   setText('game-kickoff',sim.settings.night?'NIGHT GAME':'DAY GAME');
-  setText('crowd-label',stadiumHome.name+' crowd momentum');
+  setText('crowd-label',sim.neutral?'Neutral crowd · no home boost':stadiumHome.name+' crowd momentum');
   get('crowd-fill').style.width=sim.crowd.value+'%';
   get('crowd-momentum').classList.toggle('powered',sim.crowd.powered>0);
   get('crowd-momentum').querySelector('[role=meter]')!.setAttribute('aria-valuenow',String(sim.crowd.value));
@@ -254,10 +257,10 @@ function sync(){
   setText('game-venue',stadiumFor(sim.settings.venue??sim.homeTeam.id).name);setText('game-date',formatGameDate(sim.date));setText('game-weather',sim.weather.label.toUpperCase());setText('game-format',sim.multiplayer?'ONLINE MATCH':league.gameFormat);setText('game-difficulty',sim.difficulty.label.toUpperCase());
   setText('restart',sim.multiplayer?'Leave online match':finished&&league.seasonMatch?'Season dashboard':league.seasonMatch?'↻ Restart match':'↻ New game');
   setText('score',String(sim.score).padStart(2,'0'));setText('opponent-score',String(sim.opponentScore).padStart(2,'0'));
-  setText('drive',sim.overtime?'OT '+(sim.drive-MAX_DRIVES):'DRIVE '+sim.drive+' / '+MAX_DRIVES);
-  setText('down',coaching?(sim.halftime?'HALFTIME':'PREGAME'):conversion?'EXTRA POINT':opponent?'DRIVE RECAP':finished?'FINAL':tryPoints!==null?tryPoints+'-POINT TRY':result?(sim.result?.driveEnded?'DRIVE END':'PLAY END'):sim.mustPunt||sim.opponentWillPunt?'4TH · PUNT':order[sim.down-1]+' & '+(sim.target===FIELD.length?'GOAL':Math.max(1,sim.target-sim.spot)));
-  setText('spot',fieldPosition(sim.spot,FIELD).toUpperCase()+(sim.spot===FIELD.midfield?'':' YD'));
-  setText('possession-label',localClub().name.toUpperCase()+(defense?' · DEFENSE':' · OFFENSE'));
+  setText('drive',sim.overtime?'OT '+sim.overtimeRound:sim.timed?'Q'+sim.quarter+' · '+sim.clockLabel:'DRIVE '+sim.drive+' / '+MAX_DRIVES);
+  setText('down',coaching?(sim.halftime?'HALFTIME':'PREGAME'):conversion?'EXTRA POINT':opponent?'DRIVE RECAP':finished?'FINAL':tryPoints!==null?tryPoints+'-POINT TRY':result?(sim.result?.driveEnded?'DRIVE END':'PLAY END'):sim.mustPunt||sim.opponentWillPunt?'4TH · PUNT':order[sim.down-1]+' & '+(sim.target===sim.field.length?'GOAL':Math.max(1,sim.target-sim.spot)));
+  setText('spot',fieldPosition(sim.spot,sim.field).toUpperCase()+(sim.spot===sim.field.midfield?'':' YD'));
+  setText('possession-label',localClub().name.toUpperCase()+(sim.returning?(defense?' · INT RETURN':' · CHASE RETURNER'):defense?' · DEFENSE':' · OFFENSE'));
   setText('tds',String(sim.touchdowns));setText('passing-stat',sim.completions+' / '+sim.attempts);setText('plays',String(sim.plays));
   setText('rush-yards',String(sim.rushingYards));setText('defense-stat',sim.deflections+' / '+sim.interceptions);setText('punts',String(sim.punts));setText('penalties',sim.homePenalties+' / '+sim.awayPenalties);
   setText('conversion-stat',sim.conversionsMade+' / '+sim.conversionAttempts);
@@ -269,12 +272,12 @@ function sync(){
   rules.hidden=!(ready&&(tryPoints!==null||sim.noRunZone||sim.canPunt));
   rules.textContent=tryPoints!==null?(tryPoints===1?'ONE-POINT TRY · 5 yards · Pass only.':'TWO-POINT TRY · 10 yards · Run or pass.'):sim.mustPunt||sim.opponentWillPunt?'PUNT · No kick. Receiving team starts at its own 5.':[sim.noRunZone?'PASS ONLY · Five-yard no-run zone.':'',sim.canManualPunt?'FOURTH DOWN · Go for it or punt with P.':''].filter(Boolean).join(' ');
   get('punt').hidden=defense||!(sim.canManualPunt&&!sim.mustPunt);
-  setText('phase',({strategy:'COACHING',ready:'PRE-SNAP',live:'BALL LIVE',flight:'PASS IN AIR',result:'PLAY COMPLETE',conversion:'CONVERSION CHOICE',opponent:'OPPONENT DRIVE',finished:'FINAL'})[sim.phase]);
+  setText('phase',sim.returning?'INT RETURN':({strategy:'COACHING',ready:'PRE-SNAP',live:'BALL LIVE',flight:'PASS IN AIR',result:'PLAY COMPLETE',conversion:'CONVERSION CHOICE',opponent:'OPPONENT DRIVE',finished:'FINAL'})[sim.phase]);
   playbook.hidden=!(ready&&!defense&&!sim.mustPunt);passing.hidden=defense||!(sim.play.kind==='pass'&&(sim.canPass||flight));
   defenseBook.hidden=!(ready&&defense&&!sim.opponentWillPunt);get('defender-controls').hidden=!(defense&&(ready||live||flight)&&!sim.opponentWillPunt);
   get('conversion-choices').hidden=!conversion||defense;
   setText('panel-label',coaching?(sim.halftime?'HALFTIME':'PREGAME'):conversion?'AFTER TOUCHDOWN':ready?(defense?'DEFENSIVE PLAYBOOK':'PLAYBOOK'):opponent?'POSSESSION REPORT':'ON THE FIELD');
-  setText('panel-title',coaching?'Set your game plan':conversion?'Choose your extra point':ready?(sim.mustPunt||sim.opponentWillPunt?'Punt required':defense?'Choose your coverage':'Choose your play'):finished?'Game complete':opponent?(sim.multiplayer?'Away drive summary':'Opponent drive summary'):result?'Review the play':defense?'Stop '+opposingClub().name+'!':sim.carrier===0?'Find an open receiver':'Run for the end zone!');
+  setText('panel-title',sim.returning?(defense?'Return the interception!':'Chase the interceptor!'):coaching?'Set your game plan':conversion?'Choose your extra point':ready?(sim.mustPunt||sim.opponentWillPunt?'Punt required':defense?'Choose your coverage':'Choose your play'):finished?'Game complete':opponent?(sim.multiplayer?'Away drive summary':'Opponent drive summary'):result?'Review the play':defense?'Stop '+opposingClub().name+'!':sim.carrier===0?'Find an open receiver':'Run for the end zone!');
   Array.from(playbook.children).forEach((e,i)=>{e.classList.toggle('selected',i===sim.playIndex);e.setAttribute('aria-pressed',String(i===sim.playIndex));(e as HTMLButtonElement).disabled=!sim.canSelectPlay(i);});
   Array.from(defenseBook.children).forEach((e,i)=>{e.classList.toggle('selected',i===sim.defensivePlayIndex);e.setAttribute('aria-pressed',String(i===sim.defensivePlayIndex));});
   defenderButtons.forEach((b,i)=>{const a=sim.defense[i]!.athlete!;const name=String(i+1)+' · #'+a.number+' '+a.name.split(' ').at(-1);if(b.textContent!==name)b.textContent=name;b.classList.toggle('selected',i===sim.selectedDefender);b.setAttribute('aria-pressed',String(i===sim.selectedDefender));});
@@ -288,13 +291,13 @@ function sync(){
     const text=!sim.canPass?'Unavailable':open?'OPEN':'COVERED';
     if(b.lastElementChild!.textContent!==text)b.lastElementChild!.textContent=text;
   });
-  setButton('action',coaching?(sim.halftime?'Start second half':'Start game'):ready?(sim.mustPunt||sim.opponentWillPunt?'Punt ball <kbd>SPACE</kbd>':defense?(sim.multiplayer?'Waiting for snap':'Start defense <kbd>SPACE</kbd>'):'Snap ball <kbd>SPACE</kbd>'):finished?(league.seasonMatch?'Season dashboard':'Play again'):opponent?(sim.drive>=MAX_DRIVES?(sim.score===sim.opponentScore?'Overtime <kbd>SPACE</kbd>':'Final score <kbd>SPACE</kbd>'):'Next drive <kbd>SPACE</kbd>'):result?'Continue <kbd>SPACE</kbd>':defense?(flight?'Defend pass <kbd>SPACE</kbd>':'Pull flag <kbd>SPACE</kbd>'):localBoostUsed()?'Juke used':'Juke <kbd>SHIFT</kbd>');
+  setButton('action',sim.returning?(defense?'Sprint <kbd>SPACE</kbd>':'Pull flag <kbd>SPACE</kbd>'):coaching?(sim.halftime?'Start second half':'Start game'):ready?(sim.mustPunt||sim.opponentWillPunt?'Punt ball <kbd>SPACE</kbd>':defense?(sim.multiplayer?'Waiting for snap':'Start defense <kbd>SPACE</kbd>'):'Snap ball <kbd>SPACE</kbd>'):finished?(league.seasonMatch?'Season dashboard':'Play again'):opponent?((!sim.timed||sim.overtime)&&sim.drive>=MAX_DRIVES?(sim.score===sim.opponentScore?'Overtime <kbd>SPACE</kbd>':'Final score <kbd>SPACE</kbd>'):'Next drive <kbd>SPACE</kbd>'):result?'Continue <kbd>SPACE</kbd>':defense?(flight?'Defend pass <kbd>SPACE</kbd>':'Pull flag <kbd>SPACE</kbd>'):localBoostUsed()?'Juke used':'Juke <kbd>SHIFT</kbd>');
   get('action').hidden=conversion;
-  get<HTMLButtonElement>('action').disabled=!!sim.timeouts.pending||timeoutResultOpen||(!defense&&(flight||(live&&localBoostUsed())))||(sim.multiplayer&&(!online.playing||(ready&&defense)));
-  setText('hint',coaching?'Choose one offensive and one defensive strategy. You can change both at halftime.':conversion?(defense?'Waiting for the offense to choose a conversion.':'Choose one attempt. A successful try adds 1 or 2 points.'):ready?(sim.mustPunt||sim.opponentWillPunt?'Press Space to declare the punt. The receiving team starts at its own 5.':defense?(sim.multiplayer?'Choose coverage and a defender. The offense snaps when ready.':'Pick coverage, select your defender, then start the play. Switch anytime with Tab or 1–5.'):sim.play.kind==='run'?'Snap to hand off to the green route runner. Follow the lane or cut upfield.':'Pick a pass or run play, then snap. Read the defense before throwing.'):finished?(league.seasonMatch?'Result recorded. Return to your season dashboard.':'Five drives each are in the books. Play again to improve your score.'):opponent?'Review their possession, then press Space to return to offense.':result?'Press Space or continue.':defense?(flight?'Move into the passing lane and tap E or Space near the descending ball.':'Close on the ball carrier and press Space to pull the flag. Shift sprints once per play.') :flight?'The ball is in the air. Get ready to run after the catch.':sim.canPass?'Pass with 1–4 or click a receiver. The QB cannot cross the blue line.':'Move with WASD or arrows. Race downfield and juke to escape!');
+  get<HTMLButtonElement>('action').disabled=!!sim.timeouts.pending||timeoutResultOpen||(!sim.returning&&!defense&&(flight||(live&&localBoostUsed())))||(sim.multiplayer&&(!online.playing||(ready&&defense)));
+  setText('hint',sim.returning?(defense?'Run toward your opponent’s goal line!':'Chase the returner and pull their flag with Space.'):coaching?'Choose one offensive and one defensive strategy. You can change both at halftime.':conversion?(defense?'Waiting for the offense to choose a conversion.':'Choose one attempt. A successful try adds 1 or 2 points.'):ready?(sim.mustPunt||sim.opponentWillPunt?'Press Space to declare the punt. The receiving team starts at its own 5.':defense?(sim.multiplayer?'Choose coverage and a defender. The offense snaps when ready.':'Pick coverage, select your defender, then start the play. Switch anytime with Tab or 1–5.'):sim.play.kind==='run'?'Snap to hand off to the green route runner. Follow the lane or cut upfield.':'Pick a pass or run play, then snap. Read the defense before throwing.'):finished?(league.seasonMatch?'Result recorded. Return to your season dashboard.':(sim.timed?'Four quarters are in the books.':'Five drives each are in the books.')+' Play again to improve your score.'):opponent?'Review their possession, then press Space to return to offense.':result?'Press Space or continue.':defense?(flight?'Move into the passing lane and tap E or Space near the descending ball.':'Close on the ball carrier and press Space to pull the flag. Shift sprints once per play.') :flight?'The ball is in the air. Get ready to run after the catch.':sim.canPass?'Pass with 1–4 or click a receiver. The QB cannot cross the blue line.':'Move with WASD or arrows. Race downfield and juke to escape!');
   syncOpponent();get('result').hidden=!(result||finished)||replayActive;get('replay-start').hidden=sim.multiplayer||!result||!replayAvailable;
   if(result||finished){
-    const td=sim.result?.outcome==='touchdown'&&tryPoints===null&&!finished;
+    const td=(sim.result?.outcome==='touchdown'||sim.returnTouchdown)&&tryPoints===null&&!finished;
     get('result').classList.toggle('penalty-result',!finished&&sim.result?.outcome==='penalty');
     setText('result-label',finished?'FINAL SCORE':sim.result?.outcome==='penalty'?'PENALTY FLAG':tryPoints!==null?'CONVERSION':td?'SIX POINTS!':'PLAY COMPLETE');
     setText('result-title',finished?(sim.score===sim.opponentScore?'TIE GAME':(sim.score>sim.opponentScore)===(localSide()==='home')?'YOU WIN!':opposingClub().name.toUpperCase()+' WIN')+' '+sim.score+'–'+sim.opponentScore:sim.result?.title??'');
@@ -320,7 +323,7 @@ class FieldScene extends Phaser.Scene {
   private frame:CameraFrame={...cameraCenter(10),zoom:CLOSE_ZOOM};
   private recorder=new ReplayBuffer<ReplayFrame>();
   private recordTime=0;private replayTime=0;private wasReplay=false;private priorPhase='';
-  private fieldSignature(){return [sim.homeTeam.id,sim.awayTeam.id,sim.homeTeam.name,sim.awayTeam.name,sim.settings.venue,!!sim.settings.night].join('|');}
+  private fieldSignature(){return [sim.homeTeam.id,sim.awayTeam.id,sim.homeTeam.name,sim.awayTeam.name,sim.settings.venue,!!sim.settings.night,sim.field.length,sim.field.width].join('|');}
   private staticText(x:number,y:number,text:string,style:Phaser.Types.GameObjects.Text.TextStyle){
     const label=this.add.text(x,y,text,style).setDepth(-1);
     this.fieldTexts.push(label);return label;
@@ -383,7 +386,7 @@ class FieldScene extends Phaser.Scene {
     }
   }
   private paintField() {
-    const g=this.field;g.clear();this.fieldTexts.forEach(t=>t.destroy());this.fieldTexts=[];
+    const L=sim.field.length,W=sim.field.width,M=sim.field.midfield;const g=this.field;g.clear();this.fieldTexts.forEach(t=>t.destroy());this.fieldTexts=[];
     this.fieldKey=this.fieldSignature();
     const raw=stadiumFor(sim.settings.venue??sim.homeTeam.id),night=!!sim.settings.night;
     const v=night?{...raw,ground:0x101c2e,wall:darken(raw.wall,.60),track:darken(raw.track,.70),seats:darken(raw.seats,.75),grass:raw.grass.map(c=>darken(c,.83)) as [number,number]}:raw;
@@ -391,17 +394,17 @@ class FieldScene extends Phaser.Scene {
     // Original architectural silhouettes: each venue has a distinctive skyline behind its stands.
     // Stadium motifs occupy the outside of the tracking view.
     this.drawVenueSkyline(g,v.style,v.roof,v.wall);
-    this.quad(g,-12,-6,72,34,0x1d2934);
-    this.quad(g,-11,-5,71,33,v.wall);
-    this.quad(g,-10,-4,70,32,v.track);
-    this.quad(g,-9,-3,69,31,darken(v.track,.88));
-    this.quad(g,-8,-1.6,68,29.6,0x4f7752);
+    this.quad(g,-12,-6,L+12,W+6,0x1d2934);
+    this.quad(g,-11,-5,L+11,W+5,v.wall);
+    this.quad(g,-10,-4,L+10,W+4,v.track);
+    this.quad(g,-9,-3,L+9,W+3,darken(v.track,.88));
+    this.quad(g,-8,-1.6,L+8,W+1.6,0x4f7752);
     // Tiered grandstands, aisles, crowd, seat backs and a bright fascia.
     for(let row=0;row<v.tiers;row++){
       const y=-5.5-row*1.5;
-      this.quad(g,-9,y-1,69,y+.4,row%2?darken(v.seats,.70):darken(v.seats,.52));
-      this.line(g,{x:-9,y:y+.4},{x:69,y:y+.4},v.roof,1.1,.8);
-      for(let i=0;i<95;i++){
+      this.quad(g,-9,y-1,L+9,y+.4,row%2?darken(v.seats,.70):darken(v.seats,.52));
+      this.line(g,{x:-9,y:y+.4},{x:L+9,y:y+.4},v.roof,1.1,.8);
+      for(let i=0;i<Math.ceil((L+16)/.81);i++){
         const x=-8+i*.81,p=project({x,y});
         if(i%19===0||i%19===1){g.fillStyle(0xced4d2,.6);g.fillRect(p.x-2,p.y-2,8,4);continue;}
         const pick=(i*31+row*7+v.tiers*13)%13,c=[v.seats,v.roof,0xf2d9bd,0xdcdfe2,0x293944,0x86b3c0][pick%6]!;
@@ -410,28 +413,34 @@ class FieldScene extends Phaser.Scene {
         g.fillStyle(0xf1c797,.85);g.fillRect(p.x+1,p.y-5,2,2);
       }
     }
-    this.line(g,{x:-9,y:-4.6},{x:69,y:-4.6},v.roof,4,.95);
-    for(let x=0;x<FIELD.length;x+=5) this.quad(g,x,0,x+5,FIELD.width,lighten(v.grass[(x/5)%2 as 0|1],.055));
+    this.line(g,{x:-9,y:-4.6},{x:L+9,y:-4.6},v.roof,4,.95);
+    for(let x=0;x<sim.field.length;x+=5) this.quad(g,x,0,x+5,sim.field.width,lighten(v.grass[(x/5)%2 as 0|1],.055));
     // Grass texture in perspective with deterministic scattered pixels.
     for(let i=0;i<1400;i++){
-      const x=(i*31.573)%60,y=(i*17.177)%28,p=project({x,y});
+      const x=(i*31.573)%L,y=(i*17.177)%W,p=project({x,y});
       g.fillStyle(i%2?0x75a45e:0x1c5536,.23);g.fillRect(p.x,p.y,3,1);
     }
-    this.quad(g,-7,0,0,28,darken(hex(colors.home),.79));this.quad(g,60,0,67,28,darken(hex(colors.away),.79));
+    this.quad(g,-7,0,0,W,darken(hex(colors.home),.79));this.quad(g,L,0,L+7,W,darken(hex(colors.away),.79));
     // Contrasting end-zone bands and a unique center mark, rather than licensed logos.
-    for(const [x,color,trim] of [[-7,hex(colors.home),hex(sim.homeTeam.trim)],[66,hex(colors.away),hex(sim.awayTeam.trim)]] as const){
-      this.quad(g,x,0,x+1,28,darken(color,.48));
-      for(let y=0;y<28;y+=2)this.quad(g,x,y,x+1,y+1,trim,.92);
+    for(const [x,color,trim] of [[-7,hex(colors.home),hex(sim.homeTeam.trim)],[L+6,hex(colors.away),hex(sim.awayTeam.trim)]] as const){
+      this.quad(g,x,0,x+1,W,darken(color,.48));
+      for(let y=0;y<W;y+=2)this.quad(g,x,y,x+1,y+1,trim,.92);
     }
     // Sideline bench and two rows of spectator pixels on the near-side terrace.
-    for(let i=0;i<83;i++){
-      const x=-4+i*.82,y=30.8+(i%3)*.35,p=project({x,y});
+    for(let i=0;i<Math.ceil((L+6)/.82);i++){
+      const x=-4+i*.82,y=W+2.8+(i%3)*.35,p=project({x,y});
       g.fillStyle(0x14242a,.75);g.fillRect(p.x-2,p.y,7,4);g.fillStyle(i%4===0?v.roof:i%4===1?v.seats:0xcdd6cf);g.fillRect(p.x-1,p.y-3,4,4);g.fillStyle(0xe3b58e);g.fillRect(p.x,p.y-5,2,2);
     }
-    for(let x=0;x<=60;x+=5){
-      this.line(g,{x,y:0},{x,y:28},0xe7f3d7,x%10===0?2.5:1.25,.88);
-      if(x>0 && x<60 && x%10===0) for(const y of [2,26]){
-        const number=String(x<=30?x:60-x),cells=digitPixels(number);
+    if(sim.timed){
+      for(let row=0;row<3;row++){const y=W+4.5+row*1.3;this.quad(g,-7,y-.65,L+7,y+.65,darken(v.seats,.48+row*.08));this.line(g,{x:-7,y:y+.5},{x:L+7,y:y+.5},v.roof,1.4,.8);
+        for(let i=0;i<Math.ceil((L+12)/.86);i++){const q=project({x:-6+i*.86,y});if(i%20===0)continue;g.fillStyle(i%3?hex(sim.stadiumHome.color):v.roof,.9);g.fillRect(q.x-2,q.y-4,5,5);g.fillStyle(0xe8bf99);g.fillRect(q.x-1,q.y-7,3,3);}
+      }
+      for(let x=2;x<L;x+=12){const q=project({x,y:-4.7});g.fillStyle(v.roof);g.fillRect(q.x-2,q.y-14,20,9);g.fillStyle(darken(hex(sim.stadiumHome.color),.78));g.fillRect(q.x,q.y-12,16,5);}
+    }
+    for(let x=0;x<=L;x+=5){
+      this.line(g,{x,y:0},{x,y:W},0xe7f3d7,x%10===0?2.5:1.25,.88);
+      if(x>0 && x<L && x%10===0) for(const y of [2,W-2]){
+        const number=String(x<=M?x:L-x),cells=digitPixels(number);
         const w=(number.length*4-1)*.29;
         for(const cell of cells){
           const cx=x+.75-cell.y*.30,cy=y-w/2+cell.x*.29;
@@ -440,16 +449,16 @@ class FieldScene extends Phaser.Scene {
         }
       }
     }
-    for(let x=1;x<60;x++) for(const y of [11.5,16.5]) this.line(g,{x,y:y-.35},{x,y:y+.35},0xdfebcf,1,.7);
-    this.line(g,{x:-7,y:0},{x:67,y:0},0xf0f3df,3);
-    this.line(g,{x:-7,y:28},{x:67,y:28},0xf0f3df,3);
-    for(const x of [-7,0,60,67]) this.line(g,{x,y:0},{x,y:28},0xf0f3df,3);
-    for (const [x,name] of [[-3.5,sim.homeTeam.name.toUpperCase()],[63.5,sim.awayTeam.name.toUpperCase()]] as const) {
-      const p=project({x,y:14});
+    for(let x=1;x<L;x++) for(const y of [W/2-2.5,W/2+2.5]) this.line(g,{x,y:y-.35},{x,y:y+.35},0xdfebcf,1,.7);
+    this.line(g,{x:-7,y:0},{x:L+7,y:0},0xf0f3df,3);
+    this.line(g,{x:-7,y:W},{x:L+7,y:W},0xf0f3df,3);
+    for(const x of [-7,0,L,L+7]) this.line(g,{x,y:0},{x,y:W},0xf0f3df,3);
+    for (const [x,name] of [[-3.5,sim.homeTeam.name.toUpperCase()],[L+3.5,sim.awayTeam.name.toUpperCase()]] as const) {
+      const p=project({x,y:W/2});
       this.staticText(p.x,p.y,name,{fontFamily:'Arial Black, Arial, sans-serif',fontSize:Math.min(26,265/name.length)+'px',fontStyle:'bold',color:'#fff0c1',stroke:'#152c33',strokeThickness:2}).setOrigin(.5).setRotation(SIDELINE_ANGLE);
     }
     // Custom 16-bit-style midfield club crest.
-    const p=project({x:30,y:14});
+    const p=project({x:M,y:W/2});
     const centerTeam=sim.settings.venue===sim.awayTeam.id?sim.awayTeam:sim.homeTeam,crest=hex(centerTeam.color),accent=hex(centerTeam.trim);
     const shield=(size:number,color:number)=>{g.fillStyle(color);g.fillPoints([{x:p.x-size,y:p.y-size*.47},{x:p.x-size*.22,y:p.y-size*.72},{x:p.x+size,y:p.y-size*.47},{x:p.x+size*.76,y:p.y+size*.42},{x:p.x,y:p.y+size*.74},{x:p.x-size*.76,y:p.y+size*.42}],true);};
     shield(30,0x15332d);shield(27,accent);shield(23,darken(crest,.68));
@@ -457,7 +466,7 @@ class FieldScene extends Phaser.Scene {
     
     if(night){
       // Original floodlight towers and a soft halo over the terraces; leave athletes high contrast.
-      for(const x of [3,22,41,60])for(const y of [-4.8,32]){
+      for(const x of [3,L/3,2*L/3,L])for(const y of [-4.8,W+4]){
         const q=project({x,y});
         for(let r=72;r>=12;r-=12){g.fillStyle(0xc7d9ff,.025);g.fillCircle(q.x,q.y-42,r);}
         g.lineStyle(5,0x667b99);g.lineBetween(q.x,q.y,q.x,q.y-81);
@@ -471,12 +480,12 @@ class FieldScene extends Phaser.Scene {
   private drawRoutes(){
     const g=this.markers;
     g.clear();
-    for(const x of [FIELD.midfield-5,FIELD.length-5]){
-      this.quad(g,Math.min(screenX(x),screenX(x+5)),0,Math.max(screenX(x),screenX(x+5)),FIELD.width,0xf2a65a,sim.noRunZone && sim.spot>=x && sim.spot<x+5 ? .38 : .20);
-      this.line(g,{x:screenX(x),y:0},{x:screenX(x),y:FIELD.width},0xf2a65a,1,.65);
+    for(const x of [sim.field.midfield-5,sim.field.length-5]){
+      this.quad(g,Math.min(screenX(x),screenX(x+5)),0,Math.max(screenX(x),screenX(x+5)),sim.field.width,0xf2a65a,sim.noRunZone && sim.spot>=x && sim.spot<x+5 ? .38 : .20);
+      this.line(g,{x:screenX(x),y:0},{x:screenX(x),y:sim.field.width},0xf2a65a,1,.65);
     }
-    this.line(g,{x:screenX(sim.spot),y:0},{x:screenX(sim.spot),y:28},0x65d4ff,3,.95);
-    this.line(g,{x:screenX(sim.target),y:0},{x:screenX(sim.target),y:28},0xffdc6c,3,.95);
+    this.line(g,{x:screenX(sim.spot),y:0},{x:screenX(sim.spot),y:sim.field.width},0x65d4ff,3,.95);
+    this.line(g,{x:screenX(sim.target),y:0},{x:screenX(sim.target),y:sim.field.width},0xffdc6c,3,.95);
     if(sim.phase!=='ready'||sim.mustPunt||localDefending())return;
     for(const player of sim.offense.slice(1)){
       let previous:Point=player;
@@ -492,7 +501,7 @@ class FieldScene extends Phaser.Scene {
     }
   }
   private drawPlayer(player:Player,time:number,replay?:{active:boolean;holdsBall:boolean;tired:boolean;onDefense:boolean;zoom:number}){
-    const g=this.actors,p=replay?project({x:replay.onDefense?FIELD.length-player.x:player.x,y:player.y}):projectLive(player),x=Math.round(p.x),y=Math.round(p.y);
+    const g=this.actors,p=replay?project({x:replay.onDefense?sim.field.length-player.x:player.x,y:player.y}):projectLive(player),x=Math.round(p.x),y=Math.round(p.y);
     const home=player.team==='home';
     const c=hex(home?colors.home:colors.away), shade=darken(c,.55),trim=hex(home?sim.homeTeam.trim:sim.awayTeam.trim);
     const active=replay?.active??(player===localControl()&&(sim.phase==='live'||sim.phase==='ready'||(localDefending()&&sim.phase==='flight')));
@@ -510,7 +519,7 @@ class FieldScene extends Phaser.Scene {
     const frame=player.running?Math.floor(time/82)%4:0;
     const shadeSkin=skin[(player.id+(home?0:2))%5]!;
     const palette:Record<string,number>={O:0x17262c,H:[0x2f2423,0x553827,0x8f633b,0x1b252b,0x49353c][(player.id+(home?0:1))%5]!,S:shadeSkin,L:lighten(shadeSkin,.34),J:lighten(c,.28),C:c,D:shade,T:trim,F:0xffdf54,Q:0x8d9c99,P:0xe5e6d4,W:0xf7f2dd};
-    const cell=2.4,rows=athleteSprite(player.running,frame),flip=player.team==='away';
+    const cell=sim.timed?2.65:2.4,rows=athleteSprite(player.running,frame),flip=player.team==='away';
     g.fillStyle(0x0b2c25,.26);g.fillEllipse(x+3,y+5,40,14);g.fillStyle(0x10291f,.55);g.fillEllipse(x,y+2,32,10);
     if(sim.momentum.isHot(player.athlete?.id)){
       g.lineStyle(3,0xffae49,.95);g.strokeEllipse(x,y+2,47,18);
@@ -586,7 +595,7 @@ class FieldScene extends Phaser.Scene {
     const frame=this.recorder.at(this.replayTime/75);if(!frame){replayActive=false;return;}
     const cam=this.cameras.main;cam.setZoom(frame.cam.zoom).centerOn(frame.cam.x,frame.cam.y);
     this.markers.clear();this.actors.clear();this.possessionFx.clear();this.ballFx.clear();this.weatherFx.clear();this.labels.forEach(l=>l.setVisible(false));
-    const at=(p:Point)=>project({x:frame.onDefense?FIELD.length-p.x:p.x,y:p.y});
+    const at=(p:Point)=>project({x:frame.onDefense?sim.field.length-p.x:p.x,y:p.y});
     const actors=[...frame.actors].sort((a,b)=>at(a.player).y-at(b.player).y);
     for(const actor of actors)this.drawPlayer(actor.player,frame.time,{...actor,onDefense:frame.onDefense,zoom:frame.cam.zoom});
     if(frame.ball)this.drawBall(frame.ball,frame.cam.zoom);
@@ -619,8 +628,8 @@ class FieldScene extends Phaser.Scene {
       if(!this.recorder.length||this.recordTime>=75){this.snapshot(time);this.recordTime=0;}this.recordTime+=delta;
     }else if(sim.phase==='result'&&this.priorPhase!==sim.phase&&this.recorder.length){this.snapshot(time);replayAvailable=this.recorder.length>1;}
     this.priorPhase=sim.phase;
-    const mini=get('mini-field');mini.style.setProperty('--ball',Math.max(0,Math.min(100,screenX(sim.ball.x)/60*100))+'%');
-    const window=cameraWindow(this.frame,viewport);
+    const mini=get('mini-field');mini.style.setProperty('--ball',Math.max(0,Math.min(100,screenX(sim.ball.x)/sim.field.length*100))+'%');
+    const window=cameraWindow(this.frame,viewport,sim.field);
     mini.style.setProperty('--view',window.start+'%');
     mini.style.setProperty('--view-width',window.width+'%');
     const game=get('game');
@@ -640,6 +649,7 @@ class FieldScene extends Phaser.Scene {
       label.setBackgroundColor(localDefending()?(p.id===sim.selectedDefender?'#b7f4a3':'#a2c8f5'):p.id===0||sim.play.runner===p.id?'#b7f4a3':'#f2df96');
     }
     if(visual)this.drawBall(visual,this.frame.zoom);
+    if(sim.phase==='result'&&(sim.result?.outcome==='touchdown'||sim.result?.title.includes('PICK SIX'))){const g=this.ballFx;for(let i=0;i<24;i++){const p=projectLive(sim.ball),a=i*2.399+time*.001,r=24+(time*.05+i*13)%90;g.fillStyle([0xffd46e,0x78d6ff,0xf4f0d1,0xe76e65][i%4]!, .85);g.fillRect(p.x+Math.cos(a)*r,p.y-55+Math.sin(a)*r*.65,4,7);}}
     this.weatherFx.clear();
     const weather=sim.settings.weather;
     if(weather==='rain'||weather==='snow'||weather==='windy'){
@@ -730,7 +740,7 @@ function syncAudio(){
   if(audioPhase!==sim.phase){
     if(sim.phase==='live')audio.cue(audioPhase==='flight'?'catch':'snap');
     else if(sim.phase==='flight')audio.cue('pass');
-    else if(sim.phase==='result'){const o=sim.result?.outcome;audio.cue(o==='touchdown'?'score':o==='interception'||o==='defended'?'turnover':'flag');}
+    else if(sim.phase==='result'){const o=sim.result?.outcome;audio.cue(o==='touchdown'||sim.returnTouchdown?'score':o==='interception'||o==='defended'?'turnover':'flag');}
     else if(sim.phase==='finished')audio.cue('final');
     audioPhase=sim.phase;
   }audioCarrier=sim.carrier;

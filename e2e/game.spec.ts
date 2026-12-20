@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test.beforeEach(async({page})=>{await page.addInitScript(()=>{let state=12345;Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return .02+.979*state/4294967296;};});});
 test('load the game, choose a play, snap, pass, restart', async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('/');await expect(page.getByRole('heading',{name:'RETROFLAG'})).toBeVisible();
+  await page.goto('/?classic=1');await expect(page.getByRole('heading',{name:'RETROFLAG'})).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await expect(page.locator('.play-card')).toHaveCount(6);
@@ -19,7 +19,7 @@ test('load the game, choose a play, snap, pass, restart', async({page})=>{
   expect(errors).toEqual([]);
 });
 test('select a run, control the runner, finish a play, and switch to a pass', async({page})=>{
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.getByRole('button',{name:/Left Sweep/}).click();
   await expect(page.getByRole('button',{name:/Left Sweep/})).toHaveAttribute('aria-pressed','true');
@@ -35,7 +35,7 @@ test('select a run, control the runner, finish a play, and switch to a pass', as
   await expect(page.getByRole('button',{name:/Crossfire/})).toHaveAttribute('aria-pressed','true');
 });
 test('the first-half fourth down offers a punt and advances to a simulated drive',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.locator('#defense-mode').selectOption('simulate');
   for(let n=0;n<3;n++){
@@ -58,7 +58,7 @@ test('the first-half fourth down offers a punt and advances to a simulated drive
   await expect(page.locator('#drive')).toHaveText('DRIVE 2 / 5');
 });
 test('touch layout fits narrow viewports and has controls',async({page})=>{
-  await page.setViewportSize({width:390,height:844});await page.goto('/');
+  await page.setViewportSize({width:390,height:844});await page.goto('/?classic=1');
   await expect(page.getByRole('button',{name:'Move up'})).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.locator('.play-card')).toHaveCount(6);
@@ -66,7 +66,7 @@ test('touch layout fits narrow viewports and has controls',async({page})=>{
 
 test('play live defense, pick coverage, switch defenders, and finish a defensive play',async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   for(let n=0;n<3;n++){
     await page.getByRole('button',{name:'Snap ball'}).click();
@@ -94,10 +94,10 @@ test('play live defense, pick coverage, switch defenders, and finish a defensive
 
 test('select an exhibition matchup and difficulty; render the chosen teams',async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
   await expect(page.locator('#team-select option')).toHaveCount(24);await expect(page.locator('#away-select option')).toHaveCount(24);
-  await expect(page.locator('#difficulty-select option')).toHaveCount(4);
+  await expect(page.locator('#difficulty-select option')).toHaveCount(6);
   await page.locator('#team-select').selectOption('grizzlies');
   await page.locator('#away-select').selectOption('twisters');
   await page.locator('#difficulty-select').selectOption('legend');
@@ -119,7 +119,7 @@ test('select an exhibition matchup and difficulty; render the chosen teams',asyn
 });
 
 test('create a season, show 24 teams and 15 games, and resume the saved season after reload',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Season',exact:true}).click();
   await expect(page.locator('#setup-title')).toHaveText('Start your season');
   await page.locator('#team-select').selectOption('sharks');
@@ -145,7 +145,7 @@ test('create a season, show 24 teams and 15 games, and resume the saved season a
 });
 
 test('season dashboard fits a narrow viewport',async({page})=>{
-  await page.setViewportSize({width:390,height:844});await page.goto('/');
+  await page.setViewportSize({width:390,height:844});await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Season',exact:true}).click();
   await page.getByRole('button',{name:'Start season'}).click();
   await expect(page.locator('#standings-body tr')).toHaveCount(24);
@@ -156,7 +156,7 @@ test('season dashboard fits a narrow viewport',async({page})=>{
 test('finish a season match through gameplay, save its result, and advance the week',async({page})=>{
   test.setTimeout(90000);
   await page.clock.install();
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Season',exact:true}).click();
   await page.getByRole('button',{name:'Start season'}).click();
   await page.getByRole('button',{name:'Play next game'}).click();
@@ -188,7 +188,7 @@ test('finish a season match through gameplay, save its result, and advance the w
 });
 
 test('rare declared foul displays a yellow flag, yardage and loss of down',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
   // Control the new match's injected RNG to force one false start.
   await page.evaluate(()=>{Math.random=()=>.001;});
@@ -206,7 +206,7 @@ test('rare declared foul displays a yellow flag, yardage and loss of down',async
 
 test('draft five players across five rounds, resume draft and use the drafted roster',async({page})=>{
   test.setTimeout(30000);
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Season',exact:true}).click();
   await page.getByRole('button',{name:'Start season'}).click();
   await page.getByRole('button',{name:'Optional preseason draft'}).click();
@@ -230,7 +230,7 @@ test('draft five players across five rounds, resume draft and use the drafted ro
 });
 
 test('every scheduled visitor plays at the home team venue and award archives show leaders',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
   await page.locator('#team-select').selectOption('peaks');
   await page.locator('#away-select').selectOption('hawks');
@@ -246,7 +246,7 @@ test('every scheduled visitor plays at the home team venue and award archives sh
 });
 
 test('high-resolution canvas still supports clicking receivers',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.getByRole('button',{name:'Snap ball'}).click();
   // Clicking the snap button scrolls the page below the field on short viewports.
@@ -266,7 +266,7 @@ test('high-resolution canvas still supports clicking receivers',async({page})=>{
 
 
 test('scrolling camera follows a runner and keeps the field mini-map visible',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
   await page.locator('#difficulty-select').selectOption('rookie');
   await page.getByRole('button',{name:'Start exhibition'}).click();
@@ -285,7 +285,7 @@ test('scrolling camera follows a runner and keeps the field mini-map visible',as
 
 
 test('camera zooms out for deep receivers, keeps them visible and supports a distant click',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
   await page.locator('#difficulty-select').selectOption('rookie');
   await page.getByRole('button',{name:'Start exhibition'}).click();
@@ -319,7 +319,7 @@ test('camera zooms out for deep receivers, keeps them visible and supports a dis
 });
 
 test('dynasty front office, free agents, conference standings and weekly simulation persist',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Season',exact:true}).click();
   await page.getByRole('button',{name:'Start season'}).click();
   await page.locator('#front-office summary').click();
@@ -340,7 +340,7 @@ test('dynasty front office, free agents, conference standings and weekly simulat
   await expect(page.locator('#transaction-log')).toContainText('Signed');
 });
 test('night road game shows home momentum, substitutions, and a non-mutating instant replay',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
   await page.locator('#exhibition-location').selectOption('away');
   await page.locator('#exhibition-time').selectOption('night');
@@ -366,7 +366,7 @@ test('night road game shows home momentum, substitutions, and a non-mutating ins
 });
 
 test('gold possession indicator follows a snap and catch, and oversized pass returns in replay',async({page})=>{
-  await page.goto('/');
+  await page.goto('/?classic=1');
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
   await page.locator('#difficulty-select').selectOption('rookie');

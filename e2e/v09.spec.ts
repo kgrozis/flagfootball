@@ -39,3 +39,22 @@ test('two browsers share a private room, game roles and timeout',async({browser,
     expect(errors).toEqual([]);
   }finally{if(!guest.isClosed())await guest.close();}
 });
+
+test('expanded league, timed game and 15-round draft appear in the browser',async({page})=>{
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/');
+  await expect(page.locator('#drive')).toHaveText('Q1 · 3:00');
+  await page.getByRole('button',{name:'Season',exact:true}).click();
+  await expect(page.locator('#team-select option')).toHaveCount(40);
+  await expect(page.locator('#difficulty-select option')).toHaveCount(6);
+  await page.getByRole('button',{name:'Start season'}).click();
+  await expect(page.locator('#standings-body tr')).toHaveCount(40);
+  await expect(page.locator('#season-schedule .schedule-row')).toHaveCount(21);
+  await expect(page.locator('#season-schedule .bye-week')).toHaveCount(1);
+  await expect(page.locator('#season-schedule .rivalry-game')).toHaveCount(4);
+  await expect(page.locator('#coach-staff')).toContainText('HC');
+  await page.getByRole('button',{name:'Optional preseason draft'}).click();
+  await expect(page.locator('#draft-title')).toContainText('Round 1 / 15');
+  await expect(page.locator('#draft-detail')).toContainText('600');
+  expect(errors).toEqual([]);
+});
