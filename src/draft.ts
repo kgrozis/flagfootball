@@ -1,4 +1,5 @@
-import { ageRosters, leagueLegacy, hallEligible, type Legacy } from './legacy';
+import { ageRosters, leagueLegacy, type Legacy } from './legacy';
+import { annualSalary, offseasonDynasty } from './dynasty';
 import { leagueTeams } from './season';
 import { TEAMS, type DifficultyId } from './teams';
 import { initialRosters, rosterFor, overall, type Athlete, type Position, type RosterBook } from './rosters';
@@ -29,7 +30,7 @@ export function replacement(d:DraftState,team:string,prospect:Athlete):Athlete|u
 export function draftChoices(d:DraftState,team:string){return d.pool.filter(p=>replacement(d,team,p)).sort((a,b)=>overall(b)-overall(a)||a.id.localeCompare(b.id));}
 function addPick(d:DraftState,team:string,prospect:Athlete){
   const old=replacement(d,team,prospect);if(!old)return false;
-  const rookie={...prospect,number:old.number};const r=d.rosters[team]!;
+  const rookie={...prospect,number:old.number,salary:Math.min(annualSalary(prospect),annualSalary(old))};const r=d.rosters[team]!;
   d.rosters[team]={offense:r.offense.map(a=>a.id===old.id?rookie:a),defense:r.defense.map(a=>a.id===old.id?rookie:a),reserves:r.reserves};
   d.pool=d.pool.filter(p=>p.id!==prospect.id);
   d.picks.push({team,round:Math.floor(d.picks.length/d.order.length)+1,number:d.picks.length+1,athlete:rookie,replaced:old.name});return true;
@@ -58,14 +59,11 @@ export function selectProspect(s:Season,id:string):Season{
 }
 export function finishDraft(s:Season,random:()=>number=Math.random):Season{
   const d=s.draft;if(!d||!draftComplete(d))return s;
-  if(d.preseason)return {...s,rosters:d.rosters,draft:undefined,draftedYear:d.year};
+  if(d.preseason)return {...s,rosters:d.rosters,dynasty:offseasonDynasty(s,d.rosters,d.year,new Set()),draft:undefined,draftedYear:d.year};
   const row=standings(s).find(r=>r.team===s.team)!;
   const past:FranchiseYear={year:s.year??2027,champion:s.champion!,record:row.wins+'–'+row.losses+(row.ties?'–'+row.ties:''),awards:awardRaces(s).flatMap(a=>a.candidates[0]?[{title:a.title,name:a.candidates[0].player.name,team:a.candidates[0].player.team}]:[]),picks:d.picks.filter(p=>p.team===s.team)};
   past.awards.push(...teamAwards(s).map(a=>({title:a.title,name:TEAMS.find(t=>t.id===a.team)!.name,team:a.team})));
   const legacy=d.legacy??leagueLegacy(s);
-  // Veteran releases are permanent departures in the arcade roster model.
-  const newIds=new Set(Object.values(d.rosters).flatMap(r=>[...r.offense,...r.defense,...(r.reserves??[])]).map(a=>a.id));
-  for(const [team,r] of Object.entries(s.rosters??{}))for(const a of [...r.offense,...r.defense,...(r.reserves??[])])if(!newIds.has(a.id)&&!legacy.retired.some(x=>x.id===a.id))legacy.retired.push({id:a.id,name:a.name,team,age:a.age??25,year:d.year,reason:"Released",hallOfFame:hallEligible(a.id,legacy)});
   const next=createSeason(s.team,s.difficulty as DifficultyId,random);
-  return {...next,year:d.year,rosters:{...next.rosters,...d.rosters},legacy,history:[...(s.history??[]),past],draftedYear:d.year};
+  return {...next,year:d.year,rosters:{...next.rosters,...d.rosters},legacy,dynasty:offseasonDynasty(s,d.rosters,d.year,new Set(legacy.retired.map(r=>r.id))),history:[...(s.history??[]),past],draftedYear:d.year};
 }

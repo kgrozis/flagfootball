@@ -1,4 +1,4 @@
-import { standings, leagueSize, playoffCount, byeCount, type Season, type Fixture } from './season';
+import { seasonWeeks, standings, leagueSize, playoffCount, byeCount, type Season, type Fixture } from './season';
 import { getTeam, isRivalry } from './teams';
 export interface WeeklyIssue{week:number;headline:string;lead:string;local:string;league:string;games:Fixture[]}
 const name=(id:string)=>getTeam(id).name;
@@ -26,11 +26,11 @@ export function weeklyIssue(s:Season,week:number):WeeklyIssue|null{
   const closest=[...games].sort((a,b)=>margin(a)-margin(b)||points(b)-points(a))[0]!;
   const feature=upset&&upset.diff>=6?upset.f:margin(biggest)>=14?biggest:closest;
   const winner=feature.score!.home===feature.score!.away?null:name(feature.score!.home>feature.score!.away?feature.home:feature.away).toUpperCase();
-  const headline=week===10?'PLAYOFF FIELD IS SET!':upset&&upset.diff>=6?winner+' SHOCK THE LEAGUE!':margin(feature)>=14?winner+' MAKE A STATEMENT!':margin(feature)===0?name(feature.home).toUpperCase()+' AND '+name(feature.away).toUpperCase()+' DEAD EVEN!':margin(feature)<=2?winner+' WIN A THRILLER!':winner+' TAKE THE SPOTLIGHT!';
+  const headline=week===seasonWeeks(s)?'PLAYOFF FIELD IS SET!':upset&&upset.diff>=6?winner+' SHOCK THE LEAGUE!':margin(feature)>=14?winner+' MAKE A STATEMENT!':margin(feature)===0?name(feature.home).toUpperCase()+' AND '+name(feature.away).toUpperCase()+' DEAD EVEN!':margin(feature)<=2?winner+' WIN A THRILLER!':winner+' TAKE THE SPOTLIGHT!';
   const local=games.find(f=>f.home===s.team||f.away===s.team)!;
   const your=current.find(r=>r.team===s.team)!,leader=current[0]!;
   const record=(r:typeof your)=>r.wins+'–'+r.losses+(r.ties?'–'+r.ties:'');
   return {week,headline,lead:result(feature)+'. '+(isRivalry(feature.home,feature.away)?'The rivals met in a featured matchup. ':'')+'Across the league, '+games.length+' games produced '+games.reduce((n,f)=>n+points(f),0)+' points.',
     local:result(local)+'. '+name(s.team)+' now sit at '+record(your)+' (seed '+your.seed+').',
-    league:name(leader.team)+' lead the standings at '+record(leader)+'. '+(week===10?'The top '+playoffCount(s)+' qualify; the first '+byeCount(s)+' earn a bye. '+(your.seed<=playoffCount(s)?name(s.team)+' qualify for the playoffs.':name(s.team)+' miss the playoffs.'):'The race for playoff seeding continues. '+(current.filter(r=>r.losses===0&&r.ties===0).length)+' undefeated teams remain.'),games};
+    league:name(leader.team)+' lead the standings at '+record(leader)+'. '+(week===seasonWeeks(s)?'The top '+playoffCount(s)+' qualify; the first '+byeCount(s)+' earn a bye. '+(your.seed<=playoffCount(s)?name(s.team)+' qualify for the playoffs.':name(s.team)+' miss the playoffs.'):'The race for playoff seeding continues. '+(current.filter(r=>r.losses===0&&r.ties===0).length)+' undefeated teams remain.'),games};
 }

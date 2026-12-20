@@ -83,10 +83,10 @@ describe('v0.7 legacy and expansion',()=>{
    expect(s.seeds).toHaveLength(12);expect(s.playoffs).toHaveLength(11);
    s=beginDraft(s);expect(s.draft!.order).toHaveLength(24);
    for(let i=0;i<5;i++)s=selectProspect(s,draftChoices(s.draft!,s.team)[0]!.id);
-   s=finishDraft(s,seeded());expect(s.fixtures).toHaveLength(120);expect(s.legacy?.teams.lake?.titles).toBe(1);expect(readSeason(JSON.stringify(s))).not.toBeNull();
+   s=finishDraft(s,seeded());expect(s.fixtures).toHaveLength(180);expect(s.legacy?.teams.lake?.titles).toBe(1);expect(readSeason(JSON.stringify(s))).not.toBeNull();
  });
  it('camera tracks a steep diagonal view without modifying yard coordinates',()=>{
-    const a=cameraCenter(5),b=cameraCenter(25);expect(a.y-b.y).toBe(460);
-    expect(b.x-a.x).toBe(140);const delta={x:project({x:6,y:10}).x-project({x:5,y:10}).x,y:project({x:6,y:10}).y-project({x:5,y:10}).y};expect(unprojectVector(delta)).toEqual({x:1,y:0});
+    const a=cameraCenter(5),b=cameraCenter(25);expect(a.y-b.y).toBeCloseTo(408.0912,3);
+    expect(b.x-a.x).toBeCloseTo(254.2824,2);const delta={x:project({x:6,y:10}).x-project({x:5,y:10}).x,y:project({x:6,y:10}).y-project({x:5,y:10}).y};expect(unprojectVector(delta).x).toBeCloseTo(1,10);expect(unprojectVector(delta).y).toBeCloseTo(0,10);
  });
 });

@@ -17,3 +17,8 @@ export function fixtureWeather(id:string,week:number,year=2027):WeatherId{
   let hash=2166136261;for(const c of id+'|'+week+'|'+year)hash=Math.imul(hash^c.charCodeAt(0),16777619);
   return weatherFromRoll((hash>>>0)/4294967296,week);
 }
+/** About one in three scheduled games kicks off after sunset. Stable across reloads. */
+export function fixtureNight(id:string,week:number,year=2027):boolean{
+  let hash=0;for(const c of id+'|'+week+'|'+year)hash=Math.imul(hash,31)+c.charCodeAt(0)|0;
+  return (hash>>>0)%3===0;
+}

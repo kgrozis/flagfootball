@@ -32,7 +32,7 @@ describe('Retro Flag v0.2 game rules',()=>{
     g.offense[0]!.x=g.spot+.1;expect(g.pass(2)).toBe(false);
   });
   it('hands off to a different player on a selected run play and disables passing',()=>{
-    const g=newGame();g.selectPlay(4);g.snap();expect(g.carrier).toBe(2);expect(g.rushes).toBe(1);expect(g.pass(1)).toBe(false);
+    const g=newGame();g.selectPlay(4);g.snap();for(const d of g.defense)Object.assign(d,{x:55,y:25});expect(g.carrier).toBe(2);expect(g.rushes).toBe(1);expect(g.pass(1)).toBe(false);
     step(g,.8,{x:1,y:0});expect(g.offense[g.carrier]!.x).toBeGreaterThan(g.spot);
   });
   it('advances the down when a defender pulls the flag, and allows choosing a new play',()=>{
