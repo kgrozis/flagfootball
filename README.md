@@ -1,6 +1,6 @@
 # Retro Flag 🏈
 
-**v0.7.0 — Legacy Edition**
+**v0.7.1 — Legacy Edition**
 
 An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 24 original teams, a full league season, and four difficulty levels. Built as a father-son project.
 
@@ -11,8 +11,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# To play the v0.7 feature branch before it merges:
-git switch --track origin/feature/retro-flag-v0.7
+# Optional: to play the v0.7.1 feature branch before it merges:
+# git switch --track origin/feature/retro-flag-v0.7.1
 npm ci
 npm run dev
 ```
@@ -62,7 +62,7 @@ Each pairing is reciprocal. Rival games count as ordinary regular-season games (
 
 ## New in v0.7 — Legacy Edition
 
-- **Scrolling camera:** a steep diagonal projection shows roughly 20–25 yards, tracks the ball or selected defender, and includes a field-position mini-map. Up/W advances toward the top, Down/S toward the bottom, A/D or left/right move across the field; on defense the attacking direction reverses. Pass by clicking or pressing receiver numbers. Player sprites, original venue art and local weather remain.
+- **Scrolling camera:** a steep diagonal projection shows roughly 20–25 yards in the close running view. In v0.7.1 the camera automatically zooms out to keep the QB, all four receivers and defenders in view during pass routes and tracks the airborne ball and destination. After a catch or handoff it eases back into the close tracking view; receiver labels remain readable and the mini-map shows the changing view. Up/W advances toward the top, Down/S toward the bottom, A/D or left/right move across the field; on defense the attacking direction reverses. Pass by clicking or pressing receiver numbers. Player sprites, original venue art and local weather remain.
 - **24 clubs:** eight additional stadiums, playbooks, uniforms, 10 starters and two reserves per team. Ten regular games, reciprocal rivalries, 23 playoff games and 22 distinctive bowl titles. New five-round classes contain 280 prospects and 120 picks. Older 16-team seasons finish with their original 12-team bracket; the next offseason expands (an existing in-progress legacy draft finishes in its original format).
 - **Halftime Live:** first-half score, standout, offensive/defensive stats, injury news, latest completed league scores, and revised coaching strategies.
 - **On fire:** exceptional plays accumulate momentum (four completions, two catches, touchdown, interception, etc.). A hot athlete receives +8 to attributes (max 99) for the next three plays. Both sides can heat up; displayed flame ring and play notice. Does not permanently change base ratings.

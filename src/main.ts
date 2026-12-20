@@ -7,6 +7,7 @@ import Phaser from 'phaser';
 import { Simulation, FIELD, MAX_DRIVES, distance, type Player, type Point, type DefenseMode, type MatchSettings } from './simulation';
 import { fieldPosition, type OpponentDrive } from './opponent';
 import { project, cameraCenter } from './projection';
+import { cameraSubjects, fitCamera, cameraWindow, CLOSE_ZOOM, type CameraFrame } from './camera';
 import { matchupColors } from './teams';
 import { LeagueUI } from './league-ui';
 import './style.css';
@@ -246,12 +247,13 @@ class FieldScene extends Phaser.Scene {
   private fieldTexts:Phaser.GameObjects.Text[]=[];
   private fieldKey='';
   private lastSim:Simulation|undefined;
+  private frame:CameraFrame={...cameraCenter(10),zoom:CLOSE_ZOOM};
   private staticText(x:number,y:number,text:string,style:Phaser.Types.GameObjects.Text.TextStyle){
     const label=this.add.text(x,y,text,style).setDepth(-1);
     this.fieldTexts.push(label);return label;
   }
   create() {
-    this.cameras.main.setZoom(1.5);const center=cameraCenter(10);this.cameras.main.centerOn(center.x,center.y);
+    this.cameras.main.setZoom(this.frame.zoom).centerOn(this.frame.x,this.frame.y);
     this.field = this.add.graphics().setDepth(-2); this.paintField();
     this.markers = this.add.graphics(); this.actors = this.add.graphics();this.weatherFx=this.add.graphics().setDepth(5);
     for (let i=0;i<5;i++) this.labels.push(this.add.text(0,0,i ? String(i) : 'QB',{fontFamily:'Arial Black, Arial, sans-serif',fontSize:'12px',fontStyle:'bold',color:'#172631',backgroundColor:'#f2df96',padding:{x:5,y:2}}).setOrigin(.5,1).setDepth(4));
@@ -259,7 +261,7 @@ class FieldScene extends Phaser.Scene {
       if(!league.inGame||(!sim.defenseCanAct&&!sim.canPass))return;
       const candidates=sim.onDefense?sim.defense:sim.offense.slice(1);
       const targets=candidates.map(p=>({p,d:Math.hypot(pointer.worldX-projectLive(p).x,pointer.worldY-(projectLive(p).y-23))})).sort((a,b)=>a.d-b.d);
-      if(targets[0]&&targets[0].d<30){if(sim.onDefense)switchDefender(targets[0].p.id);else pass(targets[0].p.id);}
+      if(targets[0]&&targets[0].d<Math.max(30,38/this.frame.zoom)){if(sim.onDefense)switchDefender(targets[0].p.id);else pass(targets[0].p.id);}
     });
     sync();
   }
@@ -441,23 +443,25 @@ class FieldScene extends Phaser.Scene {
     if(this.fieldKey!==sim.homeTeam.id+'|'+sim.awayTeam.id+'|'+(sim.settings.venue??sim.homeTeam.id))this.paintField();
     sim.step(delta/1000,movement());
     const cam=this.cameras.main;
-    // Pair the whole field width with a close downfield window; on defense follow the user defender,
-    // except during a pass when tracking the ball makes the interception lane visible.
     const pre=sim.phase==='ready'||sim.phase==='strategy'||sim.phase==='conversion';
-    const focus=pre?sim.spot+5:sim.phase==='flight'?sim.ball.x:sim.onDefense?sim.controlledPlayer.x:sim.ball.x;
-    const center=cameraCenter(screenX(focus));
-    const factor=pre||this.lastSim!==sim?1:1-Math.exp(-delta/140);
-    cam.centerOn(cam.midPoint.x+(center.x-cam.midPoint.x)*factor,cam.midPoint.y+(center.y-cam.midPoint.y)*factor);
+    const viewport={width:cam.width,height:cam.height};
+    const subjects=cameraSubjects(sim);
+    this.frame=fitCamera(subjects.bounds,subjects.preferred,this.frame,delta,viewport,pre||this.lastSim!==sim);
+    cam.setZoom(this.frame.zoom).centerOn(this.frame.x,this.frame.y);
     this.lastSim=sim;
     const mini=get('mini-field');mini.style.setProperty('--ball',Math.max(0,Math.min(100,screenX(sim.ball.x)/60*100))+'%');
-    mini.style.setProperty('--view',Math.max(0,Math.min(65,(screenX(focus)-11)/60*100))+'%');
-    get('game').dataset.cameraX=String(cam.midPoint.x);get('game').dataset.cameraY=String(cam.midPoint.y);
+    const window=cameraWindow(this.frame,viewport);
+    mini.style.setProperty('--view',window.start+'%');
+    mini.style.setProperty('--view-width',window.width+'%');
+    const game=get('game');
+    game.dataset.cameraX=String(this.frame.x);game.dataset.cameraY=String(this.frame.y);game.dataset.cameraZoom=String(this.frame.zoom);
+    game.dataset.receivers=JSON.stringify(sim.offense.slice(1).map(p=>({id:p.id,...projectLive(p)})));
     this.drawRoutes(); this.actors.clear();
     const players=[...sim.offense,...sim.defense].sort((a,b)=>projectLive(a).y-projectLive(b).y);
     for(const p of players)this.drawPlayer(p,time);
     for(const p of sim.onDefense?sim.defense:sim.offense){
       const label=this.labels[p.id]!;const point=projectLive(p);
-      label.setPosition(point.x,point.y-50);
+      label.setPosition(point.x,point.y-50).setScale(Math.min(1.65,CLOSE_ZOOM/this.frame.zoom));
       label.setText(sim.onDefense?String(p.id+1):p.id===0?'QB':sim.play.runner===p.id?'RB':String(p.id));
       label.setVisible(sim.onDefense?sim.defenseCanAct&&!sim.opponentWillPunt:(sim.phase==='ready'&&!sim.mustPunt)||(sim.phase==='live'&&sim.carrier===0));
       label.setBackgroundColor(sim.onDefense?(p.id===sim.selectedDefender?'#b7f4a3':'#a2c8f5'):p.id===0||sim.play.runner===p.id?'#b7f4a3':'#f2df96');
@@ -474,8 +478,9 @@ class FieldScene extends Phaser.Scene {
     if(weather==='rain'||weather==='snow'||weather==='windy'){
       const g=this.weatherFx;
       for(let i=0;i<(weather==='rain'?100:weather==='snow'?65:20);i++){
-        const x=cam.midPoint.x-550+(i*93.7+time*(weather==='windy'?.15:weather==='rain'?.055:.022))%1100;
-        const y=cam.midPoint.y-285+(i*37.1+time*(weather==='rain'?.24:weather==='snow'?.055:.018))%570;
+        const w=cam.width/this.frame.zoom,h=cam.height/this.frame.zoom;
+        const x=this.frame.x-w/2+(i*93.7+time*(weather==='windy'?.15:weather==='rain'?.055:.022))%w;
+        const y=this.frame.y-h/2+(i*37.1+time*(weather==='rain'?.24:weather==='snow'?.055:.018))%h;
         if(weather==='snow'){g.fillStyle(0xf1f6ff,.55);g.fillCircle(x,y,1.8);}
         else{g.lineStyle(1,weather==='rain'?0xb4dbfa:0xe1dba2,.3);g.lineBetween(x,y,x+(weather==='rain'?4:12),y+(weather==='rain'?11:2));}
       }
