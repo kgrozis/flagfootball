@@ -1,3 +1,4 @@
+import { rookieCeiling,normalizedScouting,scoutingBudget } from './draft-combine';
 import { newCareer } from './career';
 import { ageRosters, leagueLegacy, type Legacy } from './legacy';
 import { annualSalary, offseasonDynasty } from './dynasty';
@@ -9,7 +10,7 @@ import { awardRaces, teamAwards } from './awards';
 export const DRAFT_ROUNDS=15;
 export const draftRounds=(d:DraftState)=>d.rounds??5;
 export interface DraftPick { team:string;round:number;number:number;athlete:Athlete;replaced:string }
-export interface DraftState { rounds?:number; year:number;order:string[];pool:Athlete[];picks:DraftPick[];rosters:RosterBook;preseason:boolean; legacy?:Legacy }
+export interface DraftState { rounds?:number; year:number;order:string[];pool:Athlete[];picks:DraftPick[];rosters:RosterBook;preseason:boolean; legacy?:Legacy; scouted?:string[] }
 export interface FranchiseYear{year:number;champion:string;record:string;awards:{title:string;name:string;team:string}[];picks:DraftPick[]}
 const roles:Position[]=['QB','WR','RB','FLEX','RUSH','CB','S'];
 const names=['Avery','Blaise','Callum','Darian','Emery','Flynn','Gavin','Hugo','Iker','Jude','Kellan','Luca','Milo','Nolan','Orion','Perry','Rey','Soren','Taj','Vance','Wes','Zane','Arlo','Briar','Cian','Dorian','Ellis','Fintan','Gray','Harlan','Idris','Jonah','Kieran','Leif','Marin','Neal','Oren','Penn','Rhys','Silas'];
@@ -19,13 +20,20 @@ export function rookiePool(year:number,expanded=false):Athlete[]{
   return roles.flatMap((position,r)=>Array.from({length:count},(_,i)=>{const name=names[i%names.length]!;
     const index=r*count+i,quality=70+((index*17+year*3)%26);
     const val=(salt:number,adjust=0)=>Math.max(55,Math.min(99,quality+((index*7+salt*3)%11)-5+adjust));
-    return {id:'rookie-'+year+'-'+index,name:name+' '+surnames[(i*5+r*3+year)%surnames.length]!,number:0,position,rookieYear:year,age:21+index%3,potential:Math.min(99,quality+5),
+    const rookie:Athlete={id:'rookie-'+year+'-'+index,name:name+' '+surnames[(i*5+r*3+year)%surnames.length]!,number:0,position,rookieYear:year,age:21+index%3,potential:Math.min(99,quality+5),
       speed:val(0,position==='WR'||position==='CB'?4:0),passing:val(1,position==='QB'?5:-20),rushing:val(2,position==='RB'?5:-4),
       catching:val(3,position==='WR'?5:0),coverage:val(4,position==='CB'||position==='S'?5:0),flags:val(5,position==='RUSH'?5:0)};
+    return {...rookie,potential:rookieCeiling(rookie)};
   }));
 }
 export function currentDraftTeam(d:DraftState){return d.picks.length<draftRounds(d)*d.order.length?d.order[d.picks.length%d.order.length]:undefined;}
 export function draftComplete(d:DraftState){return !currentDraftTeam(d);}
+export function scoutProspect(s:Season,id:string):Season{
+  const d=s.draft;if(!d||currentDraftTeam(d)!==s.team||draftComplete(d)||!d.pool.some(p=>p.id===id&&replacement(d,s.team,p)))return s;
+  const scouted=normalizedScouting(d);
+  if(scouted.includes(id)||scouted.length>=scoutingBudget(d))return s;
+  return {...s,draft:{...d,scouted:[...scouted,id]}};
+}
 export function replacement(d:DraftState,team:string,prospect:Athlete):Athlete|undefined{
   const roster=rosterFor(team,d.rosters);
   return [...roster.offense,...roster.defense,...(draftRounds(d)>5?roster.reserves??[]:[])].filter(a=>a.position===prospect.position&&(a.rookieYear!==d.year||a.id.startsWith('replacement-'))).sort((a,b)=>overall(a)-overall(b)||a.id.localeCompare(b.id))[0];
@@ -53,7 +61,7 @@ export function beginDraft(s:Season):Season{
   const order=s.finished?[...TEAMS.filter(t=>!leagueTeams(s).some(l=>l.id===t.id)).map(t=>t.id),...standings(s).map(r=>r.team).reverse()]:leagueTeams(s).map(t=>t.id);
   const legacy=s.finished?leagueLegacy(s):undefined;
   const expanded=order.length===40;const raw=legacy?ageRosters(s.rosters,year,legacy,s.injuries):JSON.parse(JSON.stringify(s.rosters??initialRosters(expanded)));
-  const d:DraftState={year,rounds:expanded?15:5,order,pool:rookiePool(year,expanded),picks:[],rosters:expanded?Object.fromEntries(Object.entries({...initialRosters(true),...raw}).map(([id,r])=>[id,expandRoster(r as import('./rosters').Roster,id)])):raw,preseason:!s.finished,legacy};
+  const d:DraftState={year,rounds:expanded?15:5,order,pool:rookiePool(year,expanded),picks:[],scouted:[],rosters:expanded?Object.fromEntries(Object.entries({...initialRosters(true),...raw}).map(([id,r])=>[id,expandRoster(r as import('./rosters').Roster,id)])):raw,preseason:!s.finished,legacy};
   cpuUntilUser(d,s.team);return {...s,draft:d};
 }
 export function selectProspect(s:Season,id:string):Season{

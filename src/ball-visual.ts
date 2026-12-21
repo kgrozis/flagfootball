@@ -1,4 +1,4 @@
-import { CENTER_ID, type Flight, type Player, type Point, type Simulation } from './simulation';
+import { PASS_TYPES, CENTER_ID, type Flight, type Player, type Point, type Simulation } from './simulation';
 
 /** Presentation only. Never change a play's timing, trajectory or possession. */
 export const CARRIER_RADIUS_X=31;
@@ -23,7 +23,7 @@ export type BallVisual={kind:'pass'|'snap'|'dead';ground:Point;center:Point;trai
 
 function passPoint(f:Flight,t:number,project:(p:Point)=>Point):Point{
   const ground=project({x:f.from.x+(f.to.x-f.from.x)*t,y:f.from.y+(f.to.y-f.from.y)*t});
-  return {x:ground.x,y:ground.y-PASS_HAND_HEIGHT-Math.sin(Math.PI*t)*52};
+  return {x:ground.x,y:ground.y-PASS_HAND_HEIGHT-Math.sin(Math.PI*t)*52*PASS_TYPES[f.passType??'touch'].arc};
 }
 
 /** The trail samples the actual pass, not the target player's present location. */

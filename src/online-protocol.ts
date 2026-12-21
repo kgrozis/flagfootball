@@ -1,8 +1,9 @@
 import type { MatchSettings, Simulation, Point, Phase } from './simulation';
 import type { Side } from './timeouts';
-export type OnlineCommand={kind:'input';x:number;y:number}|{kind:'play'|'coverage'|'pass'|'switch'|'convert'|'phrase';index:number;phase:Phase}|{kind:'snap'|'punt'|'pull'|'contest'|'boost'|'continue'|'timeout'|'audible';phase:Phase}|{kind:'sub';unit:'offense'|'defense';index:number;phase:Phase};
-export type ClientMessage={type:'create';home:string;away:string;night:boolean}|{type:'join';code:string}|{type:'command';command:OnlineCommand};
-export type ServerMessage={type:'room';code:string;side:Side}|{type:'start';settings:MatchSettings}|{type:'state';state:ReturnType<Simulation['onlineSnapshot']>}|{type:'error'|'closed';message:string};
+export type OnlinePassType='bullet'|'touch'|'lob';
+export type OnlineCommand={kind:'input';x:number;y:number}|{kind:'play'|'coverage'|'pass'|'switch'|'convert'|'phrase';index:number;phase:Phase}|{kind:'snap'|'punt'|'pull'|'contest'|'boost'|'continue'|'timeout'|'audible'|'pump'|'dive';phase:Phase}|{kind:'pass-type';passType:OnlinePassType;phase:Phase}|{kind:'sub';unit:'offense'|'defense';index:number;phase:Phase};
+export type ClientMessage={type:'create';home:string;away:string;night:boolean}|{type:'join';code:string}|{type:'resume';code:string;token:string}|{type:'leave'}|{type:'command';command:OnlineCommand};
+export type ServerMessage={type:'room';code:string;side:Side;resumeToken:string}|{type:'start';settings:MatchSettings;resumed?:boolean}|{type:'state';state:ReturnType<Simulation['onlineSnapshot']>}|{type:'connection';state:'waiting'|'reconnecting'|'connected';message:string;deadline?:number}|{type:'retry'|'error'|'closed';message:string};
 const clamp=(x:number)=>Math.max(-1,Math.min(1,x));
 export function movementFrom(command:OnlineCommand):Point|undefined{
   if(command.kind!=='input'||!Number.isFinite(command.x)||!Number.isFinite(command.y))return;
@@ -22,6 +23,9 @@ export function applyOnlineCommand(sim:Simulation,side:Side,c:OnlineCommand){
     case 'snap':return offense&&sim.snap();
     case 'punt':return offense&&sim.punt();
     case 'pass':return offense&&sim.pass(c.index);
+    case 'pass-type':return offense&&(['bullet','touch','lob'] as const).includes(c.passType)&&sim.setPassType(c.passType);
+    case 'pump':return offense&&sim.pumpFake();
+    case 'dive':return !offense&&sim.divePull();
     case 'switch':return !offense&&sim.switchDefender(c.index===-1?undefined:c.index);
     case 'pull':return sim.returning?offense&&sim.returnPull():!offense&&sim.pullFlag();
     case 'contest':return !offense&&sim.contest();

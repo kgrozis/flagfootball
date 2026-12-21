@@ -197,6 +197,21 @@ test('finish a season match through gameplay, save its result, and advance the w
     }else await page.clock.runFor(1000);
   }
   await expect(page.locator('#phase')).toHaveText('FINAL');
+  await expect(page.locator('#three-stars')).toBeVisible();
+  const stars=page.locator('#three-stars-list li');
+  await expect(stars).toHaveCount(3);
+  await expect(page.locator('#announcer-line')).toContainText('first star:');
+  await expect(page.locator('#postgame-highlights')).toBeVisible();
+  const highlights=page.locator('#highlight-list button');
+  expect(await highlights.count()).toBeGreaterThan(0);
+  expect(await highlights.count()).toBeLessThanOrEqual(3);
+  const finalScore=await page.locator('#result-title').textContent();
+  const completedSave=await page.evaluate(()=>localStorage.getItem('retro-flag-season-v1'));
+  await highlights.first().click();
+  await expect(page.locator('#replay-banner')).toBeVisible();
+  await page.locator('#replay-close').click();
+  await expect(page.locator('#result-title')).toHaveText(finalScore!);
+  expect(await page.evaluate(()=>localStorage.getItem('retro-flag-season-v1'))).toBe(completedSave);
   await page.locator('#result-next').click();
   await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 15');
   await expect(page.locator('.schedule-row').first().locator('.schedule-score')).toHaveText(/^[WLT] [0-9]+–[0-9]+$/);

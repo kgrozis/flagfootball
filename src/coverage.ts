@@ -14,12 +14,12 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
  * The values are tuning parameters for arcade play, not real-world statistics.
  */
 export function coverageChance(
-  from: Point, to: Point, ball: Point, defender: Point, receiver: Point, progress: number
+  from: Point, to: Point, ball: Point, defender: Point, receiver: Point, progress: number, arc=1
 ): CoverageChance {
   const dx = to.x - from.x, dy = to.y - from.y, length = Math.hypot(dx, dy);
   const d = dist(defender, ball);
   const none = { breakup: 0, interception: 0, distance: d, inLane: false };
-  if (length < 0.01 || progress < 0.16 || progress > 1.001 || Math.sin(Math.PI * progress) > 0.57 || d >= 1.65) return none;
+  if (length < 0.01 || progress < 0.16 || progress > 1.001 || Math.sin(Math.PI * progress) * arc > 0.57 || d >= 1.65) return none;
   const ux = dx / length, uy = dy / length;
   const along = (p: Point) => (p.x - from.x) * ux + (p.y - from.y) * uy;
   const lateral = Math.abs((defender.x - from.x) * uy - (defender.y - from.y) * ux);

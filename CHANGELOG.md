@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 — Game Day Edition
+
+- Bullet, touch and lob passes, pump fakes, diving flag pulls and more adaptive defense.
+- Dedicated halftime coaching and pregame opponent scouting reports.
+- Custom offensive play editor, Two-Minute Drill and Practice modes.
+- Six unlockable coach skills in three XP-based branches; effective staff bonuses in played and simulated expanded dynasty games. Draft combine drills and limited scouting interviews reveal hidden rookie potential.
+- Animated refs, sideline staff and reserves; real postgame highlight clips and announcer's Three Stars of the Game.
+- Multiplayer reconnection and mobile-web/iOS preparation.
+- Fix simulated CPU drives exceeding the quarter clock and repeated interception-return sprint refresh.
+- Reusable chief-of-staff and subagent role profiles, linked from AGENTS.md.
+- Preserves original HD-2D presentation, dynasty progression and existing core football rules.
+
 ## 1.1.0 — Next Generation Edition
 
 - Original 64 × 64 athlete sprite art with eight facing directions, action poses, individual appearance, jersey numbers and animated flags.

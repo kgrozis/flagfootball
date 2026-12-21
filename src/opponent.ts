@@ -9,7 +9,8 @@ export type OpponentPlay = {
 };
 export interface OpponentDrive {
   start: number; end: number; points: number;
-  result: 'touchdown' | 'interception' | 'punt' | 'turnover' | 'safety' | 'try';
+  result: 'touchdown' | 'interception' | 'punt' | 'turnover' | 'safety' | 'try' | 'period';
+  continuation?:{down:number;target:number;secondSeries:boolean};
   plays: OpponentPlay[];
   conversion?: {attempt:1|2; success:boolean};
 }
@@ -19,13 +20,16 @@ export function isNoRunZone(spot:number,field:FieldRules) {
 export function fieldPosition(spot:number,field:FieldRules) {
   return spot===field.midfield?'midfield':spot<field.midfield?'own '+spot:'opponent '+(field.length-spot);
 }
-export interface PossessionProfile { pass:number; run:number; runPreference:number; penalties?:boolean; noPunt?:boolean; playModifier?:(index:number)=>number }
+export interface PossessionProfile { pass:number; run:number; runPreference:number; penalties?:boolean; noPunt?:boolean; playModifier?:(index:number)=>number; timeBudget?:number; continuation?:OpponentDrive['continuation'] }
+export const opponentPlaySeconds=(p:OpponentPlay)=>p.result==='punt'?0:p.result==='incomplete'||p.result==='defended'?4:12;
 export function opponentPossession(start:number,field:FieldRules,random:()=>number,profile:PossessionProfile={pass:1,run:1,runPreference:.35}):OpponentDrive {
   let spot=Math.min(field.length-1,Math.max(1,Math.round(start)));
   const initial=spot, plays:OpponentPlay[]=[];
-  let target=lineToGain(spot,field.length), down=1, secondSeries=spot>=field.midfield;
+  let target=profile.continuation?.target??lineToGain(spot,field.length), down=profile.continuation?.down??1, secondSeries=profile.continuation?.secondSeries??spot>=field.midfield;
   const finish=(result:OpponentDrive['result'],points=0):OpponentDrive=>({start:initial,end:spot,points,result,plays});
   for(let i=0;i<24;i++){
+    // Once a play uses the remaining time, no fresh down can begin until next period.
+    if(profile.timeBudget!==undefined&&plays.reduce((n,p)=>n+opponentPlaySeconds(p),0)>=profile.timeBudget)return {...finish('period'),continuation:{down,target,secondSeries}};
     const inSecondSeries=secondSeries;
     // The opponent has the same down, no-run and optional/mandatory punt rules.
     if(down===4&&(inSecondSeries||(target-spot>12&&random()<.55))){

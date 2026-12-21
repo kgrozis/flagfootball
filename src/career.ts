@@ -1,9 +1,10 @@
+import { normalizeTraining, skillBonuses, type CoachTraining } from './coach-skills';
 import { TEAMS,getTeam } from './teams';
 import { standings,type Season } from './season';
 export type CoachRole='HC'|'OC'|'DC';
 export interface Coach {name:string;role:CoachRole;rating:number}
 export interface Trophy {title:string;year:number;team:string}
-export interface Career {staff:Record<CoachRole,Coach>;security:number;goal:number;fired:boolean;offers:string[];trophies:Trophy[];history:{year:number;team:string;wins:number;losses:number;goal:number;fired:boolean}[];evaluatedYear?:number}
+export interface Career {staff:Record<CoachRole,Coach>;security:number;goal:number;fired:boolean;offers:string[];trophies:Trophy[];history:{year:number;team:string;wins:number;losses:number;goal:number;fired:boolean}[];evaluatedYear?:number;training?:CoachTraining}
 const first=['Reed','Jordan','Casey','Terry','Cameron','Devin','Mack','Drew','Avery','Morgan','Jesse','Taylor'];
 const last=['Hale','West','Rivers','Cade','Pierce','Cole','Knox','Bennett','Fields','Wells','Hayes','Ward'];
 export function coachFor(team:string,role:CoachRole,year=2027,variant=0):Coach{
@@ -12,9 +13,12 @@ export function coachFor(team:string,role:CoachRole,year=2027,variant=0):Coach{
 }
 export const seasonGoal=(id:string)=>Math.round(9+(Object.values(getTeam(id).ratings).reduce((a,b)=>a+b,0)/5-74)*.45);
 export function newCareer(team:string,year=2027,prior?:Career):Career{
- return {staff:{HC:prior?.staff.HC??coachFor(team,'HC',year),OC:prior?.staff.OC??coachFor(team,'OC',year),DC:prior?.staff.DC??coachFor(team,'DC',year)},security:prior?Math.max(55,prior.security):75,goal:seasonGoal(team),fired:false,offers:[],trophies:[...(prior?.trophies??[])],history:[...(prior?.history??[])]};
+ return {staff:{HC:prior?.staff.HC??coachFor(team,'HC',year),OC:prior?.staff.OC??coachFor(team,'OC',year),DC:prior?.staff.DC??coachFor(team,'DC',year)},security:prior?Math.max(55,prior.security):75,goal:seasonGoal(team),fired:false,offers:[],trophies:[...(prior?.trophies??[])],history:[...(prior?.history??[])],training:normalizeTraining(prior?.training)};
 }
-export function staffRatings(c:Career|undefined,team:string,year:number){return {hc:c?.staff.HC.rating??coachFor(team,'HC',year).rating,oc:c?.staff.OC.rating??coachFor(team,'OC',year).rating,dc:c?.staff.DC.rating??coachFor(team,'DC',year).rating};}
+export function staffRatings(c:Career|undefined,team:string,year:number){
+ const b=skillBonuses(c);
+ return {hc:Math.min(113,(c?.staff.HC.rating??coachFor(team,'HC',year).rating)+b.hc),oc:Math.min(113,(c?.staff.OC.rating??coachFor(team,'OC',year).rating)+b.oc),dc:Math.min(113,(c?.staff.DC.rating??coachFor(team,'DC',year).rating)+b.dc)};
+}
 export function adjustCareer(s:Season,random:()=>number){
  if(s.leagueSize!==40)return;
  const c=s.career??(s.career=newCareer(s.team,s.year)),row=standings(s).find(r=>r.team===s.team)!;
