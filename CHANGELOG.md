@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — Next Generation Edition
+
+- Original 64 × 64 athlete sprite art with eight facing directions, action poses, individual appearance, jersey numbers and animated flags.
+- Stadium-specific architecture, enhanced turf and field markings, animated video boards and mascots.
+- Thousands of animated spectators in cached sections, dynamic stadium lights and athlete shadows, enhanced weather effects and cosmetic haze.
+- TV-inspired broadcast graphics, player introductions, touchdown celebrations and cinematic slow-motion replay.
+- Retains the diagonal adaptive camera, readable possession and control cues, existing football rules, dynasty saves and online exhibitions.
+
 ## 1.0.0 — Commissioners Edition
 
 - Flag League commissioners: Ryne and Kevin; original 32-bit-inspired player graphics, stadium/fan identity and crowd animation, and breakaway/score announcer.

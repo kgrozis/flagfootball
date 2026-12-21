@@ -10,7 +10,7 @@ export const GAME_VIEWPORT: Viewport = { width: 1650, height: 855 };
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 // Include the entire pixel sprite (feet, flag, active ring) and space for receiver badges.
-const playerBounds = (p: Point): Bounds => ({ left: p.x-33, right: p.x+33, top: p.y-90, bottom: p.y+14 });
+const playerBounds = (p: Point): Bounds => ({ left: p.x-38, right: p.x+38, top: p.y-100, bottom: p.y+15 });
 const ballBounds = (p: Point, height = 0): Bounds => ({ left: p.x-8, right: p.x+8, top: p.y-height-8, bottom: p.y+8 });
 function union(bounds: Bounds[]): Bounds {
   return {
@@ -30,7 +30,7 @@ export function cameraSubjects(sim: Simulation): { bounds: Bounds; preferred: Po
   const holder=visibleBallCarrier(sim);
   if(holder){
     const p=at(holder),rx=CARRIER_RADIUS_X*MAX_CARRIER_SCALE+5,ry=CARRIER_RADIUS_Y*MAX_CARRIER_SCALE+5;
-    subjects.push({left:p.x-rx,right:p.x+rx,top:p.y-90,bottom:p.y+ry});
+    subjects.push({left:p.x-rx,right:p.x+rx,top:p.y-100,bottom:p.y+ry});
   }
   const ball=ballVisual(sim,at);
   if(ball){
