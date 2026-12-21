@@ -65,6 +65,8 @@ test('touch layout fits narrow viewports and has controls',async({page})=>{
 });
 
 test('play live defense, pick coverage, switch defenders, and finish a defensive play',async({page})=>{
+  test.setTimeout(90000);
+  await page.clock.install();
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Start game',exact:true}).click();
@@ -81,14 +83,33 @@ test('play live defense, pick coverage, switch defenders, and finish a defensive
   await page.getByRole('button',{name:/Cover Two/}).click();
   await expect(page.getByRole('button',{name:/Cover Two/})).toHaveAttribute('aria-pressed','true');
   await page.keyboard.press('Tab');await expect(page.locator('.defender-btn').nth(1)).toHaveAttribute('aria-pressed','true');
-  await page.getByRole('button',{name:'Start defense'}).click();
+  await expect(page.getByRole('button',{name:'Start defense'})).toBeVisible();
+  // Freeze the game at pre-snap. Real-time input can race a CPU flag pull or
+  // incomplete pass: Space then dismisses the result instead of pulling a flag.
+  // Advance actual animation frames on a virtual clock so CPU/graphics load
+  // cannot shorten the available gameplay time or alter the order of inputs.
+  await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1000));
+  await page.keyboard.press('Space');
   await expect(page.locator('#phase')).toHaveText('BALL LIVE');
   await expect(page.locator('#passing')).toBeHidden();
   await expect(page.locator('#defender-controls')).toBeVisible();
   await page.keyboard.press('3');await expect(page.locator('.defender-btn').nth(2)).toHaveAttribute('aria-pressed','true');
-  await page.keyboard.down('a');await page.keyboard.press('Shift');await page.waitForTimeout(500);await page.keyboard.up('a');
-  await page.keyboard.press('Space');
-  await expect(page.locator('#result')).toBeVisible({timeout:18000});
+  await page.keyboard.down('a');
+  await page.keyboard.press('Shift');
+  await expect(page.locator('#sprint')).toBeDisabled();
+  await page.keyboard.press('Space'); // Attempt the pull while the simulation is live.
+  await page.clock.runFor(500);
+  await page.keyboard.up('a');
+  // A normal play has a 15-second limit; a late interception may add up to
+  // 12 seconds of return time. Fail if no result after 30 seconds of actual
+  // simulated time, rather than waiting on an implementation-dependent FPS.
+  for(let simulatedMs=500;simulatedMs<30000&&!(await page.locator('#result').isVisible());simulatedMs+=500){
+    await page.clock.runFor(500);
+  }
+  await expect(page.locator('#result')).toBeVisible();
+  await expect(page.locator('#phase')).toHaveText('PLAY COMPLETE');
+  await expect(page.locator('#result-title')).not.toHaveText('Punt declared!');
+  await expect(page.locator('#defender-controls')).toBeHidden();
   expect(errors).toEqual([]);
 });
 
