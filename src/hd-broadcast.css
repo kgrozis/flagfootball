@@ -1,0 +1,161 @@
+/* Retro Flag 1.1's original RF Sports presentation.
+   All animated artwork lives outside the input layer and never captures the ball click. */
+.scoreboard.hd-scoreboard {
+  background:linear-gradient(180deg,#243a51 0%,#15253a 48%,#101d2b 49%,#142536 100%);
+  border:1px solid #7089a2;
+  border-bottom:3px solid #0b1623;
+  border-radius:8px 8px 0 0;
+  gap:10px;
+  position:relative;
+  box-shadow:inset 0 1px #a2b3bd42,0 4px 16px #0618223b;
+}
+.hd-scoreboard .score-team {
+  position:relative;
+  min-width:0;
+  border:1px solid color-mix(in srgb,var(--club,#647b9c) 60%,#576477);
+  border-top:3px solid var(--club,#647b9c);
+  border-radius:5px;
+  background:linear-gradient(110deg,color-mix(in srgb,var(--club,#647b9c) 28%,#192c42),#182b3d 74%);
+  box-shadow:inset 0 1px #c5deef20,inset 0 -2px #08172465;
+}
+.hd-scoreboard .score-team b{
+  color:#f6f7f2;
+  border-radius:3px;
+  background:#07132390;
+  padding:4px 9px;
+  font-variant-numeric:tabular-nums;
+  font-family:"Arial Black",Impact,Arial,sans-serif;
+  font-size:clamp(23px,3.25vw,42px);
+  letter-spacing:0;
+  text-shadow:0 2px 2px #060d18;
+}
+.hd-scoreboard .score-team .team-dot{border-radius:2px;position:relative;}
+.hd-scoreboard .score-team[data-hd-possession=true]{border-top-color:#f9da77;box-shadow:inset 0 -2px #dbb65b66,0 0 8px #f4cf7740;}
+.hd-scoreboard .score-team[data-hd-possession=true] .team-dot::after {
+  content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;
+  background:#fff2ae;transform:translate(-50%,-50%) rotate(45deg);
+  box-shadow:0 0 5px #fff3af,0 1px 1px #111;
+}
+.hd-scoreboard .game-status {gap:3px;font-variant-numeric:tabular-nums;}
+.hd-scoreboard .game-status .hd-network{
+  background:#142134;color:#c7dee9;letter-spacing:.19em;
+  font:900 9px/1.2 Arial,sans-serif;letter-spacing:.19em;
+  border:1px solid #66839a;border-radius:2px;padding:2px 9px;white-space:nowrap;
+}
+.hd-scoreboard .game-status #drive{font-size:12px;color:#f1f4f1;letter-spacing:1px;}
+.hd-scoreboard .game-status #spot{border-radius:2px;}
+.hd-broadcast-layer {
+  position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none!important;
+  user-select:none;isolation:isolate;
+}
+.hd-broadcast-layer *{pointer-events:none!important;}
+.hd-broadcast-card{
+  position:absolute;left:50%;transform:translateX(-50%);
+  font-family:"Arial",system-ui,sans-serif;
+  bottom:47px;width:min(625px,calc(100% - 24px));
+  background:linear-gradient(140deg,#1c3b50ed,#112538f7 63%);
+  border:1px solid #c4d7df85;border-bottom:3px solid #7ca3bd;
+  color:#f4f7f3;box-shadow:0 4px 18px #08152290,inset 0 1px #d3e7ff38;
+  border-radius:6px;overflow:hidden;
+}
+.hd-broadcast-entrance{
+  display:grid;grid-template-columns:minmax(0,1fr) 98px minmax(0,1fr);gap:5px;
+  padding:9px 12px;align-items:center;
+  animation:hd-card-in .4s ease-out both;
+}
+.hd-enter-team{
+  display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0;padding:7px 3px 3px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--uniform) 39%,#15293d),#14283a60 70%);
+  border-top:2px solid var(--uniform);
+}
+.hd-enter-home{border-top-left-radius:5px;animation:hd-team-in .55s ease-out both;}
+.hd-enter-away{border-top-right-radius:5px;animation:hd-team-in-reverse .55s ease-out both;}
+.hd-enter-formation{
+  display:flex;gap:4px;align-items:center;justify-content:center;width:100%;overflow:hidden;margin-bottom:5px;
+}
+.hd-enter-athlete{display:grid;justify-items:center;position:relative;width:clamp(19px,3.2vw,34px);animation:hd-entry-step .6s ease-out var(--delay,0ms) both;}
+.hd-enter-head{width:43%;height:clamp(7px,1vw,11px);background:linear-gradient(180deg,#342e32 0 27%,var(--skin) 28% 100%);border-radius:3px 3px 2px 2px;box-shadow:inset -2px -1px #3f273240;}
+.hd-enter-legs{position:relative;width:49%;height:clamp(5px,1vw,10px);background:linear-gradient(90deg,#192939 0 40%,transparent 40% 60%,#233448 60% 100%);}
+.hd-enter-legs::after{content:"";position:absolute;bottom:0;left:-15%;right:-15%;height:30%;background:linear-gradient(90deg,#c5d7df 0 39%,transparent 39% 61%,#aabdc8 61% 100%);}
+.hd-enter-jersey {
+  position:relative;display:grid;place-items:center;
+  width:100%;aspect-ratio:1 / .86;
+  background:linear-gradient(90deg,#101d2b5b,transparent 25%,#fff2 40%,transparent 68%,#09162680),var(--uniform);
+  clip-path:polygon(23% 0,40% 5%,60% 5%,77% 0,100% 19%,89% 48%,76% 40%,76% 78%,88% 83%,80% 100%,68% 86%,32% 86%,20% 100%,12% 83%,24% 78%,24% 40%,11% 48%,0 19%);
+  filter:drop-shadow(0 2px 3px #0b1728);
+}
+.hd-enter-jersey::before{
+  content:"";position:absolute;top:0;left:32%;right:32%;height:16%;background:var(--uniform-trim);
+  clip-path:polygon(0 0,100% 0,65% 100%,35% 100%);
+}
+.hd-enter-jersey::after{
+  content:"";position:absolute;bottom:0;left:6%;right:6%;height:32%;background:var(--uniform-trim);
+  clip-path:polygon(0 15%,23% 0,11% 100%,0 100%,83% 0,100% 15%,100% 100%,89% 100%);
+}
+.hd-enter-number{font-size:clamp(10px,1.4vw,15px);font-weight:900;color:#fff;text-shadow:1px 1px #0b1526,-1px 0 #0b1526;position:relative;z-index:1;}
+.hd-enter-name,.hd-enter-star{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.hd-enter-name{font-size:clamp(12px,1.9vw,20px);font-weight:900;}
+.hd-enter-star{font-size:10px;color:#f5dc9b;margin-top:3px;}
+.hd-enter-center{display:grid;justify-items:center;gap:3px;text-align:center;}
+.hd-enter-kicker{font-size:9px;color:#a6bdce;letter-spacing:.16em;font-weight:bold;}
+.hd-enter-versus{font-weight:1000;font-size:30px;font-style:italic;letter-spacing:-2px;color:#f1da8b;line-height:1;text-shadow:0 3px #082034;}
+.hd-enter-venue{font-size:9px;line-height:1.2;color:#cbdde7;max-width:94px;overflow-wrap:anywhere;}
+.hd-broadcast-touchdown{
+  bottom:47px;top:auto;display:flex;align-items:center;gap:11px;padding:9px 13px;
+  width:min(470px,calc(100% - 24px));
+  background:linear-gradient(105deg,color-mix(in srgb,var(--celebrate) 43%,#14243a),#142b41f5 78%);
+  border-left:5px solid var(--celebrate-trim);border-bottom:3px solid var(--celebrate);text-align:left;
+  animation:hd-score-in .32s cubic-bezier(.13,.95,.65,1.15) both;
+}
+.hd-score-six{
+  flex:none;display:grid;place-items:center;border:1px solid #fff4be90;
+  border-radius:3px;padding:5px 10px;font-size:25px;line-height:1;font-weight:900;color:#ffe69c;
+  background:#111f30b5;font-variant-numeric:tabular-nums;
+}
+.hd-touchdown-copy{min-width:0;display:grid;gap:2px;}
+.hd-touchdown-title{font-size:clamp(20px,3vw,29px);font-weight:1000;letter-spacing:.02em;font-style:italic;line-height:1;text-shadow:2px 2px #0d1928;}
+.hd-touchdown-team{color:#e5e7dc;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hd-broadcast-particles{position:absolute;inset:0;overflow:hidden;}
+.hd-confetti{
+  position:absolute;left:var(--left);top:-14px;width:6px;height:10px;border-radius:1px;
+  background:var(--particle);opacity:0;
+  animation:hd-confetti 1.8s ease-out var(--delay) both;
+}
+.hd-confetti:nth-child(3n){width:4px;height:5px;border-radius:2px;}
+.arena .announcer img{border:1px solid #b6ccdb66;border-radius:3px;box-shadow:inset 0 0 0 1px #15283b;image-rendering:pixelated;}
+.arena .announcer{border-radius:5px;box-shadow:0 3px 12px #0a162aa0,inset 0 1px #d4e6f536;}
+.arena .replay-banner{border-left:4px solid #d4bb69;border-radius:3px;box-shadow:0 2px 8px #1017218a;}
+.arena .replay-banner[data-speed] strong::after{content:"  ·  " attr(data-speed) "×";color:#f4eacc;font-size:10px;white-space:nowrap;}
+.arena .replay-banner[data-speed="0"] strong::after{content:"  ·  FREEZE FRAME";}
+@keyframes hd-card-in{from{opacity:0;transform:translate(-50%,12px);}to{opacity:1;transform:translate(-50%,0);}}
+@keyframes hd-team-in{from{transform:translateX(-35px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+@keyframes hd-team-in-reverse{from{transform:translateX(35px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+@keyframes hd-entry-step{from{transform:translateY(10px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+@keyframes hd-score-in{from{transform:translate(-50%,-15px) scale(.96);opacity:0;}to{transform:translate(-50%,0) scale(1);opacity:1;}}
+@keyframes hd-confetti{0%{opacity:.1;transform:translate(0,-12px) rotate(0);}12%{opacity:.85;}80%{opacity:.7;}100%{opacity:0;transform:translate(var(--drift),460px) rotate(var(--angle));}}
+@media(max-width:700px){
+  .scoreboard.hd-scoreboard{gap:4px;padding:5px;}
+  .hd-scoreboard .score-team{min-height:48px;padding:5px 4px;gap:4px;}
+  .hd-scoreboard .score-team b{font-size:clamp(17px,4.2vw,27px);padding:3px 4px;}
+  .hd-scoreboard .game-status .hd-network{font-size:7px;padding:1px 4px;}
+  .hd-scoreboard .game-status #drive{font-size:8px;letter-spacing:.25px;}
+  .hd-scoreboard .score-team[data-hd-possession=true] .team-dot::after{width:4px;height:4px;}
+  .hd-broadcast-card{bottom:25px;width:calc(100% - 12px);}
+  .hd-broadcast-entrance{grid-template-columns:minmax(0,1fr) 42px minmax(0,1fr);padding:4px;gap:3px;}
+  .hd-enter-team{padding:3px 1px;}
+  .hd-enter-formation{gap:1px;margin-bottom:2px;}
+  .hd-enter-star{font-size:8px;margin-top:2px;}
+  .hd-enter-name{font-size:11px;}
+  .hd-enter-kicker{font-size:6px;letter-spacing:0;}
+  .hd-enter-versus{font-size:17px;letter-spacing:0;}
+  .hd-enter-venue{font-size:7px;max-width:42px;}
+  .hd-broadcast-touchdown{bottom:auto;top:7px;width:min(245px,calc(100% - 14px));gap:6px;padding:5px 8px;}
+  .hd-score-six{padding:3px 5px;font-size:17px;}
+  .hd-touchdown-title{font-size:16px;}
+  .hd-touchdown-team{font-size:8px;}
+  .hd-confetti:nth-child(n+19){display:none;}
+}
+@media(prefers-reduced-motion:reduce){
+  .hd-broadcast-card,.hd-enter-team,.hd-enter-athlete,.hd-enter-jersey{animation:none!important;}
+  .hd-broadcast-particles{display:none;}
+}

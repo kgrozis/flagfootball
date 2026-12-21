@@ -1,8 +1,17 @@
 # Retro Flag 🏈
 
-**v1.0 — Commissioners Edition**
+**v1.1 — Next Generation Edition**
 
 An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 40 original teams, a full league season, and six difficulty levels. Built as a father-son project.
+
+## What's new in 1.1
+
+Retro Flag keeps its diagonal 2D arcade view and existing football rules, but upgrades the entire visual presentation.
+
+- **HD-2D athletes:** original 64 × 64 pixel-art textures, eight-direction movement, distinct faces, hair and body shapes, animated uniform flags, and action-specific poses. The gold possession ring, green control cue, blue fatigue warning and receiver labels remain easy to identify.
+- **Game-day atmosphere:** richer field textures and markings, distinctive venue architecture, animated stadium video boards, cheering team mascots and thousands of spectators that react to the match. Dynamic stadium lighting, athlete shadows and improved precipitation and atmospheric haze set the scene for day, night and changing weather conditions.
+- **Broadcast presentation:** TV-inspired match graphics, player introductions, touchdown celebrations and a cinematic instant replay of the last recorded solo play. Open **Instant replay** after a completed play; the replay slows down passes and the final action, smoothly tracks the players and ball, and can be closed without changing the result.
+- **Compatibility:** this is a presentation upgrade, not a new physics engine. Existing rosters, dynasties, rules, controls and private online exhibitions remain in place. Online matches still do not record local instant replays.
 
 ## What's new in 1.0
 
@@ -13,6 +22,8 @@ An original 5-on-5 arcade flag football game with a diagonal elevated field, pix
 - **League settings:** select 1–5 minute quarters, 16- or 32-team championship playoffs, optional bottom-eight Comet Cup, penalties and injuries. The classic format retains its five-drive structure and playoff size. Changes are saved with new seasons. Use **Export save** and **Import save** in Customize to move a dynasty and its designs between computers; only completed season progress is saved, not a live match.
 - **Rules & challenge:** 20 yards per first down in both field formats; stronger Elite CPU with more precise throws, closer coverage, quicker pursuit and tighter user input windows. Hall of Fame remains the hardest setting.
 
+The new art is original and procedural, rather than 3D or imported game artwork. Teams, customized designs and neutral venues use the same underlying presentation system. Spectators are rendered in animated sections to keep the game practical in a browser; cloud- and night-time haze is a visual effect, not a new weather rule.
+
 ## Play locally
 
 Requirements: Node.js 22.12+ (or Node 24) and npm.
@@ -20,8 +31,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# Optional: to play the v1.0 feature branch before it merges:
-# git switch --track origin/feature/retro-flag-v1.0
+# Optional: to play the v1.1 feature branch before it merges:
+# git switch --track origin/feature/retro-flag-v1.1
 npm ci
 npm run dev
 ```
@@ -216,7 +227,7 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 | `src/stadiums.ts` | Original team venues and visual themes |
 | `src/rosters.ts`, `src/playbooks.ts`, `src/coaching.ts` | Individual players, team playbooks, coaching strategies |
 | `src/match-day.ts`, `src/penalties.ts`, `src/news.ts` | Fictional match conditions/dates, penalty enforcement, weekly reports |
-| `src/teams.ts` | Twenty-four fictional teams, ratings, difficulty profiles and jersey contrast |
+| `src/teams.ts` | Forty fictional teams, ratings, difficulty profiles and jersey contrast |
 | `src/season.ts` | Schedule, league simulation, standings, playoff seeding and versioned saves |
 | `src/dynasty.ts` | Hard cap, free agents, trades, releases, transaction history |
 | `src/conferences.ts`, `src/allstar.ts` | Conference schedule, power rankings, all-star showcase |
@@ -226,6 +237,9 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 | `src/coverage.ts` | Pass breakup and interception probability |
 | `src/projection.ts` | World-to-screen diagonal camera transform |
 | `src/main.ts` | Phaser rendering, controls, scoreboard |
+| `src/hd-athletes.ts` | Original HD-2D athlete textures and animation |
+| `src/hd-stadium.ts`, `src/hd-atmosphere.ts` | Stadium art, field texture, mascots, crowd and weather/lighting |
+| `src/hd-broadcast.ts`, `src/hd-replay.ts` | Broadcast presentation and cinematic replay |
 | `src/style.css` | Responsive interface |
 | `tests/` | Deterministic game-rule and coverage tests |
 | `e2e/` | Browser tests |

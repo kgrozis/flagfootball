@@ -203,6 +203,29 @@ describe('v0.3 playable defense',()=>{
     Object.assign(g.controlledPlayer,g.offense[g.carrier]!,{id:g.selectedDefender,team:'home'});
     g.catchGrace=0;g.pullFlag();g.step(1/120);expect(g.result?.outcome).toBe('flag');expect(g.defensiveFlags).toBe(1);expect(g.down).toBe(2);
   });
+  it('completes a CPU defensive down in bounded simulated time, without dismissing its result',()=>{
+    // Independent of browser frame cadence. Exercise different CPU calls,
+    // catches and contests using fixed random streams and normal physics.
+    for(const seed of [1,17,42,12345,98765]){
+      let state=seed;
+      const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return .02+.979*state/4294967296;};
+      const g=startLiveDefense(random);
+      expect(g.selectDefense(1)).toBe(true);
+      expect(g.snap()).toBe(true);
+      if(g.phase==='live'){
+        expect(g.switchDefender(2)).toBe(true);
+        g.juke();g.pullFlag();
+        step(g,.5,{x:0,y:-1});
+      }
+      // 30 seconds covers the regular live limit, a late flight and a return.
+      step(g,30);
+      expect(g.phase).toBe('result');
+      expect(g.result).not.toBeNull();
+      const result=g.result;
+      step(g,1);
+      expect(g.phase).toBe('result');expect(g.result).toBe(result);
+    }
+  });
   it('rewards a timed user contest in the passing lane with an interception',()=>{
     let roll=.999;
     const g=startLiveDefense(()=>roll);g.snap();
