@@ -10,3 +10,13 @@
 - Favor short rounds, readable feedback, responsive controls and accessible keyboard/touch input. Don't add unnecessary menus or text.
 - Keep docs/GAME_DESIGN.md, README.md and CHANGELOG.md consistent with shipped behavior.
 - Preserve the existing repository license.
+
+## Release team and subagent workflow
+
+For substantial multi-feature releases, use the reusable agent role instructions in [docs/agents/TEAM.md](docs/agents/TEAM.md) when the user requests a chief of staff or subagents, or follows the release-team workflow. For a small fix, keep the team proportionate. If parallel agents are unavailable, tell the owners and use the same role checklists sequentially rather than claiming a team is running.
+
+- The project lead owns integration and the final GitHub pull request. The chief of staff manages the agreed feature list, workstream assignments, dependencies, acceptance criteria and factual progress updates.
+- Assign each specialist a distinct file/module scope. Specialists coordinate shared interfaces before coding, add focused tests, and report changed files, verification and limitations. Only the project lead writes to the release branch unless explicitly authorized.
+- Keep independent QA separate from implementation. QA should reproduce issues, examine gameplay fun and balance, test regressions and edge cases, and identify release blockers; the lead fixes blockers and re-tests.
+- Before handing off, run the full required checks and distinguish local results, GitHub checks, device tests and unverified features. Do not merge or publish a release without Kevin and Ryne's approval.
+- Treat the role profiles as repository instructions, not as credentials or an automatic deployment system. Never store signing secrets, access tokens or personal data here.

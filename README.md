@@ -1,8 +1,30 @@
 # Retro Flag 🏈
 
-**v1.1 — Next Generation Edition**
+**v1.2 — Game Day Edition**
 
 An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 40 original teams, a full league season, and six difficulty levels. Built as a father-son project.
+
+## What's new in 1.2
+
+Game Day Edition keeps the HD-2D look of 1.1 and adds more choices on the field, in the locker room and throughout a dynasty.
+
+- **Advanced playmaking:** choose a fast, flat bullet, a balanced touch pass (the original default), or a high-arcing lob. Create openings with pump fakes and attempt a diving flag pull on defense. The defense adapts to observed play tendencies, not hidden future play choices.
+- **Coach your team:** dedicated halftime coaching complements the original offense/defense strategy selection. Pick a focused adjustment to give the team a temporary second-half boost. Before exhibition or season games, open the **Pregame scouting report** for opponent strengths, threats and matchup-based tactical advice.
+- **Coaching skill trees:** expanded 40-team dynasty coaches earn 2 XP for each completed game and 1 extra for a win, including simulations. Unlock two skills per branch (Leadership, Offense, Defense), costing 3 XP and then 6 XP with a prerequisite. These raise effective staff ratings and count in played and simulated games. Training survives season changes and job moves.
+- **Draft combine:** every available prospect shows a fictional 40-yard time, shuttle time and position drill. Potential is normally hidden; spend a limited scouting interview to reveal it. The expanded draft provides 24 interviews, the classic draft 8. Drafted players' underlying potential shapes offseason development.
+- **Create-a-Play and drills:** make and save custom offensive plays, or practice with standalone training and a Two-Minute Drill challenge without affecting a saved dynasty.
+- **Game-day broadcast:** animated sideline officials, coaches and reserves; a postgame reel of up to three real recorded solo plays; and the announcer's Three Stars of the Game, based on the actual individual box score of both teams (fewer than three if not enough players have positive contributions).
+- **Online continuity:** reconnect to the same private exhibition during a short reconnect window without restarting the score or game clock. Custom plays and postgame highlight replay are local solo features.
+- **Mobile web:** device-neutral directional input, touch-size controls, safe-area viewport support, and clearing held movement on app/tab background prepare for iPhone/iPad play. This is not a native iOS app; physical-device testing and packaging remain future work.
+
+### How to play 1.2
+- Pick **Bullet**, **Touch** or **Lob** before throwing. Press **F** (or Pump fake) once per down; wait briefly before passing. On defense, **G** (or Dive pull) lunges toward the runner once per down with a recovery risk.
+- Open **Create a Play** to draw or preset each of four receiver routes; name and save up to six local offensive concepts. Start a new solo match to see them. Runs still obey pass-only zones.
+- **Training** opens offensive/defensive practice (repeat each play at the same spot) or a timed 7–0 comeback in Q4. These modes never update a dynasty.
+- At halftime, pick a locker-room talk for a four-play boost: rally (+4 all skill ratings), offense (+8 passing/catching/rushing), defense (+8 coverage/flags), or recovery (+18 stamina and +4 speed). Adjust offense and defense strategy, then start the second half.
+- After a final score, the announcer reveals the top three recorded contributors; choose a saved highlight to watch an actual solo play again.
+
+See [the 1.2 acceptance plan](docs/v1.2-plan.md) for feature scope and verification.
 
 ## What's new in 1.1
 
@@ -31,8 +53,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# Optional: to play the v1.1 feature branch before it merges:
-# git switch --track origin/feature/retro-flag-v1.1
+# Optional: to play the v1.2 feature branch before it merges:
+# git switch --track origin/feature/retro-flag-v1.2
 npm ci
 npm run dev
 ```
@@ -116,7 +138,7 @@ npm run build
 npm run start:online
 ```
 
-The server serves the built client and its same-origin WebSocket endpoint on port 4173 by default (or the hosting service's `PORT` environment variable). Configure HTTPS and WebSocket upgrades at the host, preserving the original Host header; both players use the same public HTTPS URL. GitHub Pages is static and supports only solo play. Online rooms require a live Node server; this release doesn't provision one on the public internet. Rooms are temporary and restricted to two players; disconnecting ends the match. There is no login, matchmaking, remote dynasty, persistent online save, online replay or reconnection yet. The match uses fixed Pro tuning and balanced strategies for both seats.
+The server serves the built client and its same-origin WebSocket endpoint on port 4173 by default (or the hosting service's `PORT` environment variable). Configure HTTPS and WebSocket upgrades at the host, preserving the original Host header; both players use the same public HTTPS URL. GitHub Pages is static and supports only solo play. Online rooms require a live Node server; this release doesn't provision one on the public internet. Rooms are temporary and restricted to two players. An unexpected disconnect pauses the match for up to 60 seconds; automatic reconnection or reloading the same tab restores the original seat. Explicitly leaving, exceeding the grace window, or restarting the server ends the room. There is no login, matchmaking, remote dynasty, persistent online save or online replay. The match uses fixed Pro tuning and balanced strategies for both seats.
 
 ## New in v0.8.1 — Visual polish
 
@@ -210,6 +232,8 @@ Each team gets five drives. Field position carries over after turnovers on downs
 
 ## Development
 
+Future agent-assisted releases use the [reusable development team](docs/agents/TEAM.md) and [repository contribution guide](AGENTS.md).
+
 ```sh
 npm test                         # unit and simulation tests
 npm run build                    # TypeScript check and production build
@@ -240,6 +264,9 @@ GitHub Actions builds and tests every push and pull request. After enabling GitH
 | `src/hd-athletes.ts` | Original HD-2D athlete textures and animation |
 | `src/hd-stadium.ts`, `src/hd-atmosphere.ts` | Stadium art, field texture, mascots, crowd and weather/lighting |
 | `src/hd-broadcast.ts`, `src/hd-replay.ts` | Broadcast presentation and cinematic replay |
+| `src/v12-gameplay.ts` | Pass styles, halftime adjustments and custom play validation |
+| `src/scouting.ts`, `src/coach-skills.ts`, `src/draft-combine.ts` | Opponent scouting, coach training and prospect combine |
+| `src/match-presentation.ts`, `src/highlight-reel.ts`, `src/three-stars.ts` | Animated sideline, real postgame highlights and game-star selection |
 | `src/style.css` | Responsive interface |
 | `tests/` | Deterministic game-rule and coverage tests |
 | `e2e/` | Browser tests |

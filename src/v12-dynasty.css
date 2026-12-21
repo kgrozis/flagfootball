@@ -1,0 +1,29 @@
+/* Game Day Edition: accessible season preparation and the finite draft scouting board. */
+.scout-panel { margin: 12px 0; }
+.scout-panel > summary { cursor:pointer; color:#f0d99c; font-weight:bold }
+.scout-content { display:grid; gap:10px; padding-top:12px; min-width:0; }
+.scout-heading p { margin:4px 0; }
+.scout-threats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; min-width:0 }
+.scout-advice { display:grid; gap:5px; font-size:12px; min-width:0; line-height:1.5 }
+.scout-advice p { margin:0; }
+.coach-tree { margin:18px 0; }
+.coach-tree-head h3 { display:inline; }
+.coach-xp { color:#b6eea5; margin-left:8px; }
+.coach-tree-head p { margin-top:8px; }
+.skill-branch { min-width:0; }
+.skill-node { display:grid; gap:5px; border-top:1px solid #40535f; padding-top:7px; margin:9px 0; min-width:0; }
+.skill-node .outline { width:100%; white-space:normal; padding:8px; font-size:11px; }
+.skill-node.unlocked button { opacity:1; border-color:#a1df9b; color:#b6eea5 }
+.skill-node .section-note { margin:0; overflow-wrap:anywhere }
+.combine-status { display:flex; gap:5px 12px; align-items:center; flex-wrap:wrap; color:#cbe6db; margin:10px 0; }
+.combine-status small { font-size:11px }
+.combine-prospect { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.combine-prospect .prospect-card { flex:1; width:100% }
+.prospect-scout { padding:8px 10px; min-height:36px; width:100%; }
+.prospect-potential { color:#f0d99c; font-size:11px; font-weight:bold; }
+.combine-metrics { margin-top:3px; }
+@media (max-width:640px) {
+  .scout-threats { grid-template-columns:1fr; }
+  .skill-branch { width:100%; box-sizing:border-box; }
+  .prospect-scout { min-height:44px; }
+}

@@ -1,3 +1,7 @@
+import './v12-dynasty.css';
+import { COACH_SKILLS, normalizeTraining, unlockCoachSkill, skillBonuses } from './coach-skills';
+import { combineReport, normalizedScouting, scoutingBudget } from './draft-combine';
+import { scoutingReport, type ScoutingReport } from './scouting';
 import { DEFAULT_RULES,parseRules,type LeagueRules,clubDesign,currentDesigns,validateDesigns,parseDesign,saveDesigns,STYLES,FAN_TYPES } from './customization';
 import { CONFERENCES, conferencesFor, divisionOf, divisionRivals, rivalryName, powerRankings } from './conferences';
 import { SALARY_CAP, capFor, annualSalary, payroll, rosterPlayers, tradePlayer, signFreeAgent, releasePlayer, initialDynasty } from './dynasty';
@@ -5,7 +9,7 @@ import { allStarEligible, showcase, simulateAllStar } from './allstar';
 import { leagueLegacy } from './legacy';
 import { acceptJob,hireCoordinator,coachFor,staffRatings } from './career';
 import { awardRaces, statLeaders, championshipMVP, teamAwards, weeklyPlayers, seasonBox } from './awards';
-import { beginDraft, selectProspect, finishDraft, draftChoices, draftComplete, replacement, draftRounds } from './draft';
+import { beginDraft, selectProspect, finishDraft, draftChoices, draftComplete, replacement, draftRounds, scoutProspect } from './draft';
 import { overall, athleteRatings, rosterFor } from './rosters';
 import { stadiumFor } from './stadiums';
 import { WEATHER, fixtureWeather, fixtureNight, leagueDate, formatGameDate } from './match-day';
@@ -35,6 +39,25 @@ function ratingsCard(t:Team,el:HTMLElement){
   }
   const details=element('details','roster-details');details.append(element('summary','','View player roster'));const roster=element('div','roster-grid');renderRoster(roster,t.id);details.append(roster);
   el.replaceChildren(head,list,details);el.style.setProperty('--team',t.color);
+}
+function makeScoutPanel(id:string){
+  const panel=element('details','league-section scout-panel');panel.id=id;
+  const summary=element('summary','','Pregame scouting report'),content=element('div','scout-content');panel.append(summary,content);
+  return panel;
+}
+function renderScoutingPanel(id:string,report?:ScoutingReport){
+  const panel=byId<HTMLDetailsElement>(id);
+  panel.hidden=!report;
+  if(!report)return;
+  const content=panel.querySelector('.scout-content')!;
+  const top=element('div','scout-heading');top.append(element('h3','',report.name),element('p','section-note',report.offenseTendency+' · Recent: '+report.form));
+  const threats=element('div','scout-threats');
+  for(const p of report.threats){
+    const c=element('div','conference-card');c.append(element('h4','',p.unit==='offense'?'Offensive threat':'Defensive threat'),element('b','',p.name),element('p','section-note',p.position+' · '+p.rating+' OVR'));threats.append(c);
+  }
+  const advice=element('div','scout-advice');
+  advice.append(element('p','','In the film room: '+report.defenseWeakness),element('p','','Offense: '+report.offenseAdvice),element('p','','Defense: '+report.defenseAdvice),element('p','section-note',report.weatherNote),element('p','section-note',report.injuryNote));
+  content.replaceChildren(top,threats,advice);
 }
 export class LeagueUI {
   screen:'game'|'setup'|'season'='game';
@@ -75,6 +98,10 @@ export class LeagueUI {
     select('draft-position').addEventListener('change',()=>this.renderDraft());
     byId('draft-start').addEventListener('click',()=>{if(!this.season)return;this.season=beginDraft(this.season);this.save();this.renderSeason();byId('draft-section').scrollIntoView({block:'start'});});
     byId('draft-finish').addEventListener('click',()=>{if(!this.season)return;this.season=finishDraft(this.season);this.activeFixtureId=null;this.activeRound=null;this.recorded=false;this.latestNewsWeek=0;this.latestAwardWeek=0;this.save();this.renderSeason();byId('season-hero').scrollIntoView({block:'start'});});
+    byId('custom-rules').before(makeScoutPanel('setup-scouting'));
+    byId('season-hero').after(makeScoutPanel('season-scouting'));
+    const tree=element('section','coach-tree');tree.id='coach-skill-tree';byId('coach-staff').after(tree);
+    const combine=element('div','combine-status');combine.id='combine-status';byId('draft-progress').after(combine);
     this.updateNav();this.setupCreator();
     for(const id of ['playoff-teams','consolation-option','exhibition-format'])select(id).addEventListener('change',()=>this.filterSetupTeams());
   }
@@ -142,6 +169,11 @@ export class LeagueUI {
     if(screen==='game'){this.onShowGame();requestAnimationFrame(()=>this.onShowGame());}
   }
   openOnlineMatch(settings:MatchSettings){this.activeFixtureId=null;this.activeRound=null;this.recorded=false;this.startMatch(settings);this.show('game');}
+  openTraining(settings:MatchSettings):boolean{
+    if(this.screen==='game'&&!this.canLeave())return false;
+    this.activeFixtureId=null;this.activeRound=null;this.recorded=false;
+    this.startMatch(settings);this.show('game');return true;
+  }
   openExhibition(){this.openSetup('exhibition');}
   openSeason(){
     if(this.screen==='game'&&!this.canLeave())return;
@@ -176,6 +208,7 @@ export class LeagueUI {
     if(updateAway&&select('away-select').value===home)select('away-select').value=TEAMS.find(t=>t.id!==home)!.id;
     ratingsCard(getTeam(home),byId('team-preview'));ratingsCard(getTeam(select('away-select').value),byId('away-preview'));
     label('difficulty-description',difficultyFor(select('difficulty-select').value as DifficultyId).description);
+    renderScoutingPanel('setup-scouting',this.setupMode==='exhibition'?scoutingReport(home,select('away-select').value):undefined);
   }
   private startFromSetup(){
     const team=select('team-select').value,difficulty=select('difficulty-select').value as DifficultyId;
@@ -322,16 +355,24 @@ export class LeagueUI {
     btn('draft-finish').hidden=!complete;label('draft-finish',d.preseason?'Start regular season':'Start '+d.year+' season');
     const progress=byId('draft-progress');progress.replaceChildren(...Array.from({length:draftRounds(d)},(_,i)=>element('span',d.picks.length>=(i+1)*d.order.length?'done':i+1===round?'current':'','Round '+(i+1))));
     const prospects=byId('draft-prospects');prospects.replaceChildren();select('draft-position').disabled=complete;
-    const filter=select('draft-position').value;
+    const filter=select('draft-position').value,scouted=new Set(normalizedScouting(d)),remaining=scoutingBudget(d)-scouted.size;
+    const combine=byId('combine-status');combine.replaceChildren(element('b','','Draft combine · '+remaining+' / '+scoutingBudget(d)+' scouting interviews left'),element('small','','Combine drills are public. Scout a prospect to reveal their long-term development ceiling before drafting.'));
+    combine.hidden=complete;
     if(!complete)for(const a of draftChoices(d,s.team).filter(a=>filter==='all'||a.position===filter).slice(0,80)){
       const veteran=replacement(d,s.team,a)!;const card=element('button','prospect-card');card.type='button';
+      const report=combineReport(a,scouted.has(a.id)),row=element('div','combine-prospect');
+      card.setAttribute('aria-label','Draft '+a.name+' · '+a.position);
       const head=element('div','prospect-head');head.append(element('b','',a.name),element('span','prospect-ovr',String(overall(a))));
       card.append(head,element('span','prospect-position',a.position+' · Rookie '+d.year),element('small','',athleteRatings(a,['QB','WR','RB','FLEX'].includes(a.position))),element('small','prospect-replace','Replaces '+veteran.name+' ('+overall(veteran)+')'));
-      card.addEventListener('click',()=>{if(!this.season)return;this.season=selectProspect(this.season,a.id);select('draft-position').value='all';this.save();this.renderSeason();});prospects.append(card);
+      card.append(element('small','combine-metrics','40 yd '+report.forty+' · Shuttle '+report.shuttle+' · '+report.drill),element('span','prospect-potential',report.potential!==undefined?'Potential '+report.potential+' / 99':'Potential · Unscouted'));
+      card.addEventListener('click',()=>{if(!this.season)return;this.season=selectProspect(this.season,a.id);select('draft-position').value='all';this.save();this.renderSeason();});
+      const scout=element('button','outline prospect-scout',scouted.has(a.id)?'Scouted':'Scout prospect');scout.type='button';scout.disabled=scouted.has(a.id)||remaining<=0;scout.dataset.scoutId=a.id;scout.setAttribute('aria-label',(scouted.has(a.id)?'Scouted ':'Scout ')+a.name);
+      scout.addEventListener('click',()=>{if(!this.season)return;const scroll=prospects.scrollTop;this.season=scoutProspect(this.season,a.id);this.save();this.renderDraft();prospects.scrollTop=scroll;});
+      row.append(card,scout);prospects.append(row);
     }
     if(!prospects.children.length)prospects.append(element('p','section-note',complete?'Draft complete.':'No available prospects at this position.'));
     const my=byId('draft-your-picks'),latest=byId('draft-latest');my.replaceChildren();latest.replaceChildren();
-    const row=(p:typeof d.picks[number])=>{const e=element('div','draft-pick');e.append(element('span','pick-number','R'+p.round+' · #'+p.number),badge(getTeam(p.team)),element('b','',p.athlete.name),element('span','',p.athlete.position+' '+overall(p.athlete)));return e;};
+    const row=(p:typeof d.picks[number])=>{const e=element('div','draft-pick');e.append(element('span','pick-number','R'+p.round+' · #'+p.number),badge(getTeam(p.team)),element('b','',p.athlete.name),element('span','',p.athlete.position+' '+overall(p.athlete)+(p.team===s.team?' · POT '+(p.athlete.potential??'—'):'')));return e;};
     for(const p of d.picks.filter(p=>p.team===s.team))my.append(row(p));
     for(const p of d.picks.slice(-10).reverse())latest.append(row(p));
     if(!my.children.length)my.append(element('p','section-note','Your selections will appear here.'));
@@ -344,6 +385,21 @@ export class LeagueUI {
       if(role!=='HC'&&!s.round&&!s.draft){for(let i=1;i<=3;i++){const candidate=coachFor(s.team,role as 'OC'|'DC',s.year,i),button=element('button','outline',candidate.name+' · '+candidate.rating+' OVR') as HTMLButtonElement;button.type='button';button.disabled=candidate.name===coach.name;button.addEventListener('click',()=>{this.season=hireCoordinator(s,role as 'OC'|'DC',i);this.save();this.renderSeason();});card.append(button);}}
       staff.append(card);
     }
+    const tree=byId('coach-skill-tree'),training=normalizeTraining(c.training),bonuses=skillBonuses(c);
+    const trainingHead=element('div','coach-tree-head');trainingHead.append(element('h3','','Coaching skill tree'),element('b','coach-xp',training.XP+' XP'),element('p','section-note','Earn 2 XP per completed game (+1 for a win), including simulations. Skills carry between seasons and jobs. Unlocked skills improve live staff ratings and simulated attack/defense.'));
+    const skills=element('div','conference-grid');
+    for(const branch of ['Leadership','Offense','Defense']){
+      const column=element('div','conference-card skill-branch');column.append(element('h4','',branch+' · +'+bonuses[branch==='Leadership'?'hc':branch==='Offense'?'oc':'dc']+' effective rating'));
+      for(const skill of COACH_SKILLS.filter(x=>x.branch===branch)){
+        const unlocked=training.unlocked.includes(skill.id),prereq='requires' in skill?COACH_SKILLS.find(x=>x.id===skill.requires):undefined;
+        const node=element('div','skill-node'+(unlocked?' unlocked':''));
+        const purchase=element('button','outline',unlocked?'Unlocked: '+skill.title:'Unlock '+skill.title+' · '+skill.cost+' XP');purchase.type='button';purchase.dataset.skill=skill.id;purchase.disabled=unlocked||training.XP<skill.cost||!!prereq&&!training.unlocked.includes(prereq.id)||c.fired||!!s.draft;
+        purchase.addEventListener('click',()=>{if(!this.season)return;this.season=unlockCoachSkill(this.season,skill.id);this.save();this.renderSeason();});
+        node.append(element('p','section-note',skill.description+(prereq&&!training.unlocked.includes(prereq.id)?' Requires '+prereq.title+'.':'')),purchase);column.append(node);
+      }
+      skills.append(column);
+    }
+    tree.replaceChildren(trainingHead,skills);
     label('coach-goal','Owner goal: '+c.goal+' wins · Job security '+c.security+'%'+(c.fired?' · FIRED — accept a new offer before drafting':''));
     const offers=byId('coach-offers');offers.replaceChildren();for(const id of c.offers){const b=element('button','outline','Accept '+getTeam(id).name+' job') as HTMLButtonElement;b.addEventListener('click',()=>{if(window.confirm('Accept this job and coach '+getTeam(id).name+' next season?')){this.season=acceptJob(s,id);this.save();this.renderSeason();}});offers.append(b);}
     const trophies=byId('coach-trophies');trophies.replaceChildren();for(const t of c.trophies)trophies.append(element('div','legacy-card','🏆 '+t.year+' · '+getTeam(t.team).name+' · '+t.title));if(!c.trophies.length)trophies.append(element('p','section-note','Win league titles to fill your trophy room.'));
@@ -386,6 +442,7 @@ export class LeagueUI {
     label('season-title',team.name+' season');label('season-subtitle',(s.year??2027)+' · '+(divisionOf(s.team,leagueSize(s))?divisionOf(s.team,leagueSize(s))!.conference+' '+divisionOf(s.team,leagueSize(s))!.division+' · ':'')+difficultyFor(s.difficulty).label+' · '+your.wins+'–'+your.losses+(your.ties?'–'+your.ties:'')+' · Seed '+your.seed);
     const next=currentFixture(s),stage=s.round??'Week '+s.week+' / '+seasonWeeks(s);
     label('season-stage',s.finished?'SEASON COMPLETE':stage.toUpperCase());
+    renderScoutingPanel('season-scouting',next&&!s.draft?scoutingReport(s.team,other(next,s.team).id,s.rosters,s.injuries,fixtureWeather(next.id,next.week,s.year),s):undefined);
     btn('season-advance').hidden=s.finished||!!s.draft;btn('simulate-week').hidden=s.finished||!!s.draft||!next;label('simulate-week',s.round?'Simulate round':'Simulate week');
     if(s.finished){const champion=getTeam(s.champion!);label('season-matchup',s.champion===s.team?'You are the Retro Flag champion!':s.consolationChampion===s.team?'You won the Comet Cup!':champion.name+' win the championship');label('season-next-detail','Final regular-season record: '+your.wins+' wins, '+your.losses+' losses, '+your.ties+' ties.');}
     else if(next){
