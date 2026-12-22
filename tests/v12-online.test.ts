@@ -62,6 +62,24 @@ describe('private room reconnection',()=>{
     await Promise.all([host.connection('connected'),replacement.connection('connected')]);
     expect(await host.wait('state')).toBeDefined();expect(await replacement.wait('state')).toBeDefined();
   });
+  it('preserves v1.3 hot routes, play-action and defensive look across a private room reconnect',async()=>{
+    await setup();const {host,guest,away}=await match();await host.state();await guest.state();
+    host.inbox=[];guest.inbox=[];
+    host.send({type:'command',command:{kind:'hot-route',index:2,route:'sluggo',phase:'ready'}});
+    await guest.wait('state',m=>m.type==='state'&&m.state.fields.hotRoutes[2]==='sluggo');
+    host.send({type:'command',command:{kind:'play-action',enabled:true,phase:'ready'}});
+    await guest.wait('state',m=>m.type==='state'&&m.state.fields.playActionEnabled);
+    guest.send({type:'command',command:{kind:'disguise',disguise:'show-zone',phase:'ready'}});
+    await host.wait('state',m=>m.type==='state'&&m.state.fields.defenseDisguise==='show-zone');
+    await guest.disconnect();await host.connection('reconnecting');const prior=await host.state();
+    const replacement=await peer();replacement.send({type:'resume',code:away.code,token:away.resumeToken});await replacement.room();await replacement.wait('start');
+    const resumed=await replacement.state();
+    expect(resumed.state.fields.hotRoutes[2]).toBe('sluggo');expect(resumed.state.fields.playActionEnabled).toBe(true);expect(resumed.state.fields.defenseDisguise).toBe('show-zone');
+    expect(resumed.state.fields).toMatchObject({hotRoutes:prior.state.fields.hotRoutes,playActionEnabled:prior.state.fields.playActionEnabled,defenseDisguise:prior.state.fields.defenseDisguise});
+    await host.connection('connected');
+    host.send({type:'command',command:{kind:'snap',phase:'ready'}});
+    await replacement.wait('state',m=>m.type==='state'&&m.state.fields.phase==='live'&&m.state.fields.playActionTime>0);
+  });
   it('rejects a wrong secret and prevents a second socket from hijacking an already connected seat',async()=>{
     await setup();const {host,guest,home}=await match();
     const attacker=await peer();attacker.send({type:'resume',code:home.code,token:'0'.repeat(64)});await attacker.wait('closed');

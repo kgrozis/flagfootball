@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 — League Legends: HD Edition
+
+- Expanded original 64 × 64 athlete artwork, directional animations (6–12 unique pose frames), diving animation, and matching broadcast portraits.
+- More detailed original venues, crests, crowd attire, turf and field architecture, event-aware stadium video boards and mascot behavior, weather-aware lighting and shadows, snow breath and footprints, rain splashes, diving particles and championship fireworks.
+- Four persistent graphics quality presets, dynamic/full-field/broadcast live cameras, and selectable solo replay compositions; renderer uses the same field geometry at every backing-store resolution.
+- Pre-snap hot routes and double moves, play-action fake handoffs, defensive disguise, authoritative online tactical validation and reconnect compatibility.
+- Dynasty player chemistry, personalities, morale, weekly training, contract terms/extensions/expiry, coordinator and head-coach movement, and rivalry trophies/history.
+- Standard-mapped gamepad match controls with analog deadzone, button-edge actions, and neutral reconnect/modal behavior. Menus remain keyboard/touch/mouse.
+- Chief of staff reports conversational, factual milestones and blockers more proactively; reusable profile updated.
+- No change to existing core football rules, original team identities or league formats. Native mobile packaging remains future work.
+
 ## 1.2.0 — Game Day Edition
 
 - Bullet, touch and lob passes, pump fakes, diving flag pulls and more adaptive defense.

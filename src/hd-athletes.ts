@@ -4,13 +4,13 @@
  * as nearest-filtered Phaser textures, not re-painted by Graphics each frame.
  */
 import type Phaser from 'phaser';
-import { digitPixels } from './pixel-art';
+import { jerseyDigitPixels } from './pixel-art';
 
 export const ATHLETE_SIZE = 64;
 export const ATHLETE_ORIGIN = { x: .5, y: 59 / ATHLETE_SIZE } as const;
 export const ATHLETE_DIRECTIONS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 export type AthleteFacing = typeof ATHLETE_DIRECTIONS[number];
-export type AthletePose = 'idle' | 'run' | 'snap' | 'throw' | 'catch' | 'pull' | 'tired' | 'celebrate';
+export type AthletePose = 'idle' | 'run' | 'snap' | 'throw' | 'catch' | 'pull' | 'dive' | 'tired' | 'celebrate';
 type Color = number | string;
 type XY = {x:number; y:number};
 type Pair = [number,number];
@@ -30,6 +30,8 @@ export interface AthleteDraw extends AthleteAppearance {
   y: number;
   time: number;
   pose: AthletePose;
+  /** Local visual action progress. When supplied, gestures play once instead of looping. */
+  poseProgress?: number;
   /** Projected screen delta; otherwise inferred from prior foot coordinates. */
   motion?: XY;
   facing?: AthleteFacing;
@@ -54,13 +56,27 @@ const skinColors=[0x73442e,0xa66642,0xe0a36e,0xf2c496,0xbc865e,0x8d573a,0xedb685
 const hairColors=[0x37282a,0x5e3e2b,0x83512e,0x392a24,0xb18a4e,0x24272b,0xb86b3e];
 const cloth=0x40515d;
 const cleats=0xf3e8cb;
-const poseFrames:Record<AthletePose,{count:number;period:number}>={
-  idle:{count:2,period:500},run:{count:8,period:74},snap:{count:4,period:100},throw:{count:4,period:95},
-  catch:{count:4,period:105},pull:{count:4,period:92},tired:{count:2,period:320},celebrate:{count:6,period:110}
+export const ATHLETE_POSE_FRAMES:Readonly<Record<AthletePose,{count:number;period:number}>>={
+  idle:{count:6,period:180},run:{count:12,period:54},snap:{count:8,period:70},throw:{count:8,period:45},
+  catch:{count:8,period:60},pull:{count:8,period:62},dive:{count:8,period:80},tired:{count:6,period:145},celebrate:{count:10,period:82}
 };
-export function athleteFrame(pose:AthletePose,time:number){
-  const {count,period}=poseFrames[pose];
+export const MAX_ATHLETE_SCALE=1.28;
+/** Relative camera zoom, not physical framebuffer resolution. Keep athletes
+ * modestly larger in deep-route/wide shots without crowding the field. */
+export const athleteScale=(zoom:number)=>Math.max(1.08,Math.min(MAX_ATHLETE_SCALE,1.08+(.95-zoom)*.42));
+export function athleteFrame(pose:AthletePose,time:number,progress?:number){
+  const {count,period}=ATHLETE_POSE_FRAMES[pose];
+  if(progress!==undefined&&Number.isFinite(progress)&&['snap','throw','catch','pull','dive'].includes(pose)){
+    return Math.min(count-1,Math.max(0,Math.floor(progress*count)));
+  }
   return ((Math.floor(time/period)%count)+count)%count;
+}
+export const athletePoseFrame=athleteFrame;
+/** Stable identity traits used by game sprites and the broadcast portrait. */
+export function athleteTraits(identity:string){
+  const h=hash(identity);
+  return {hash:h,skin:skinColors[(h>>>4)%skinColors.length]!,hair:hairColors[(h>>>15)%hairColors.length]!,haircut:h%5,
+    build:(h>>>22)%4,height:(h>>>12)%3,facialHair:(h>>>28)%3===0};
 }
 
 class Raster {
@@ -102,34 +118,40 @@ class Raster {
 
 /** Return the complete RGBA raster; deterministic, no DOM or Phaser needed. */
 export function rasterAthlete(a:AthleteAppearance,facing:AthleteFacing,pose:AthletePose,frame:number):Uint8ClampedArray {
-  frame=((Math.trunc(frame)%poseFrames[pose].count)+poseFrames[pose].count)%poseFrames[pose].count;
-  const r=new Raster(), h=hash(a.identity), skin=skinColors[(h>>>4)%skinColors.length]!,hair=hairColors[(h>>>15)%hairColors.length]!;
+  const count=ATHLETE_POSE_FRAMES[pose].count;
+  frame=((Math.trunc(frame)%count)+count)%count;
+  const r=new Raster(), traits=athleteTraits(a.identity),h=traits.hash,skin=traits.skin,hair=traits.hair;
   const skinShade=shade(skin,.70), skinHi=tint(skin,.23), skinHalf=shade(skin,.89);
   const jersey=rgb(a.color),jShade=shade(jersey,.66),jDeep=shade(jersey,.37),jHi=tint(jersey,.23),jGlint=tint(jersey,.46);
   const trim=rgb(a.trim),flag=rgb(a.flagColor);
   const [vx,vy]=velocities[facing],back=vy<-.1,profile=Math.abs(vx)>.9,diag=Math.abs(vx)>.1&&!profile;
-  const run=pose==='run', snap=pose==='snap', throwPose=pose==='throw', catchPose=pose==='catch', pulls=pose==='pull', cheer=pose==='celebrate', tired=pose==='tired';
-  const cycle=[0,1,2,1,0,-1,-2,-1][frame]??0;
-  const bob=run?(frame===1||frame===5?1:frame===3||frame===7?-1:0):pose==='idle'?frame:tired?2:snap?6:cheer?(frame%3===1?-2:0):0;
-  const build=(h>>>22)%4; // narrow receiver to sturdy blocker
-  const chestW=(profile?8:diag?10:11)+(build>1?1:0),waistW=chestW-2;
-  const hipY=39+bob+(snap?3:0), shoulderY=24+bob;
-  const center=32+(run?Math.round(vx*2):snap?Math.round(vx*3):0);
-  const faceX=center+Math.round(vx*(profile?2:3)), faceY=15+bob+(tired?2:0);
+  const run=pose==='run', snap=pose==='snap', throwPose=pose==='throw', catchPose=pose==='catch', dives=pose==='dive',pulls=pose==='pull'||dives, cheer=pose==='celebrate', tired=pose==='tired';
+  const u=frame/Math.max(1,count-1),phase=frame/count*Math.PI*2;
+  const reach=Math.sin(Math.PI*u);
+  const stride=Math.sin(phase),cycle=Math.round(stride*3);
+  const breathing=[0,1,1,0,-1,-1][frame%6]!;
+  const bob=run?Math.round(Math.sin(phase*2)*1.2):pose==='idle'?breathing:tired?3+breathing:snap?5+Math.round(reach*2):cheer?-Math.round(Math.sin(phase)**2*3):throwPose?-Math.round(reach):catchPose?-Math.round(reach*2):dives?3+Math.round(reach*8):Math.round(reach);
+  const build=traits.build; // slim receiver / medium / muscular / stocky
+  const chestW=(profile?7:diag?9:10)+build,waistW=chestW-(build===3?1:3);
+  const heightOffset=(traits.height-1)*2;
+  const hipY=39+bob+(snap?3:0)-(dives?Math.round(reach*4):0), shoulderY=24+bob-heightOffset;
+  const center=32+(run?Math.round(vx*(2+Math.abs(stride))):snap?Math.round(vx*3):dives?Math.round(vx*(3+reach*7)):0);
+  const faceX=center+Math.round(vx*(profile?2:3)), faceY=Math.max(12,15+bob-heightOffset+(tired?2:0));
   const farSide=vx<0?1:-1, nearSide=-farSide;
   const points=(...pairs:Pair[])=>pairs;
-  const width=profile?4:6;
+  const width=(profile?4:6)+(build===3?1:0);
   const pants=tint(cloth,(build%2)*.11),pantsShadow=shade(pants,.57),pantsHi=tint(pants,.29);
 
   // Legs in staggered perspective; shoes establish a stable field footprint.
   const leg=(s:number)=>{
-    const swing=run?cycle*s:0;
-    const footX=32+s*width+Math.round(vx*swing*3)+(snap?s*4:0);
-    const gait=(frame+(s===farSide?4:0))%8;
-    const lift=run?[0,0,0,0,1,4,5,2][gait]!:0;
-    const footY=58-lift+(run?Math.min(0,-Math.round(vy*swing*2)):0)-(s===farSide&&diag?2:0)-(cheer&&frame===1?2:0);
+    // Opposite leg cycles with a lifting recovery arc and a planted stance.
+    const gait=phase+(s===farSide?Math.PI:0);
+    const swing=run?Math.cos(gait)*3:0;
+    const lift=run?Math.max(0,Math.round(Math.sin(gait)*6)):0;
+    const footX=32+s*width+Math.round(vx*swing*3)+(snap?s*4:0)+(cheer?s*(frame%3):0)-(dives?Math.round(vx*reach*8):0);
+    const footY=58-lift+(run?Math.min(0,-Math.round(vy*swing*2)):0)-(s===farSide&&diag?2:0)+(cheer?bob:0);
     const hip:Pair=[center+s*(waistW*.50),hipY-1];
-    const knee:Pair=[32+s*(width+.5)+Math.round(vx*swing*2)+(snap?s*3:0),49-(snap?4:0)-Math.abs(swing)-Math.round(lift/2)];
+    const knee:Pair=[32+s*(width+.5)+Math.round(vx*swing*2)+(snap?s*3:0),49-(snap?4:0)-Math.abs(swing)-Math.round(lift/2)+(cheer?bob:0)];
     const ankle:Pair=[footX,footY-4];
     r.line(hip,knee,9,outline);r.line(knee,ankle,7,outline);
     r.line(hip,knee,7,s===farSide?pantsShadow:pants);
@@ -150,22 +172,32 @@ export function rasterAthlete(a:AthleteAppearance,facing:AthleteFacing,pose:Athl
     const root:Pair=[center+s*(chestW-1),shoulderY+3];
     let elbow:Pair=[root[0]+s*3,root[1]+9], hand:Pair=[root[0]+s*2,root[1]+17];
     if(run){
-      const stride=cycle*s;
-      elbow=[root[0]+s*3+Math.round(vx*stride*2),root[1]+8-Math.max(0,stride)];
-      hand=[elbow[0]+Math.round(vx*stride*2)-s*2,elbow[1]+(stride>0?-4:5)];
+      const armStride=-Math.cos(phase+(s===farSide?Math.PI:0))*3;
+      elbow=[root[0]+s*3+Math.round(vx*armStride*2),root[1]+8-Math.max(0,armStride)];
+      hand=[elbow[0]+Math.round(vx*armStride*2)-s*2,elbow[1]+(armStride>0?-4:5)+Math.round(Math.sin(phase)*2)];
     }else if(snap){
-      elbow=[root[0]+s*2,root[1]+11];hand=[center+s*4+Math.round(vx*5),hipY+5+(frame%2)];
+      elbow=[root[0]+s*(2+Math.round(reach*2)),root[1]+10];
+      hand=[center+s*4+Math.round(vx*(5-u*5)),hipY+5-Math.round(u*7)];
     }else if(throwPose){
-      if(s===nearSide){elbow=[root[0]+s*7,root[1]-5+frame*2];hand=[root[0]+s*(frame<2?5:12),root[1]-14+frame*4];}
-      else {elbow=[root[0]+Math.round(vx*5),root[1]+5];hand=[center+Math.round(vx*9),root[1]+5];}
+      // Wind-up → overhand release → follow-through, in the viewing direction.
+      if(s===nearSide){
+        elbow=[root[0]+s*(3+Math.round(7*reach))+Math.round(vx*4*u),root[1]+4-Math.round(reach*13)];
+        hand=[elbow[0]+Math.round(vx*(u*9-2))+s*(2+Math.round(reach*2)),elbow[1]+3-Math.round(reach*12)+Math.round(u*5)];
+      }else{elbow=[root[0]+Math.round(vx*(3+4*u)),root[1]+5+Math.round(u*2)];hand=[center+Math.round(vx*9),root[1]+5+Math.round(u*4)];}
     }else if(catchPose||pulls){
-      const up=catchPose?8:-1;
-      elbow=[root[0]+s*5,root[1]+2-up];
-      hand=[center+s*(6+frame%2*2)+Math.round(vx*(pulls?12:7)),root[1]+1-up];
+      const extension=Math.round(reach*(dives?10:6)),lift=catchPose?Math.round(reach*11):Math.round(reach*2);
+      elbow=[root[0]+s*(3+extension/2),root[1]+5-lift];
+      hand=[center+s*(5+extension)+Math.round(vx*(pulls?(dives?4:8)+extension:6+extension)),root[1]+3-lift-Math.round(u*3)];
     }else if(cheer){
-      elbow=[root[0]+s*6,root[1]-6];hand=[root[0]+s*(5+frame%3),root[1]-18+frame%2*3];
+      const wave=Math.round(Math.sin(phase+s)*4);
+      elbow=[root[0]+s*(6+Math.round(reach*2)),root[1]-6+wave];
+      hand=[root[0]+s*(5+Math.round(reach*3)),root[1]-17+wave];
     }else if(tired){
-      elbow=[root[0]+s*4,root[1]+9];hand=[center+s*(waistW+2),hipY+3];
+      elbow=[root[0]+s*(4+frame%2),root[1]+9+Math.round(reach*2)];
+      hand=[center+s*(waistW+2),hipY+3+Math.round(reach*2)];
+    }else{
+      elbow=[root[0]+s*(3+frame%2),root[1]+9+Math.round(reach*2)];
+      hand=[root[0]+s*2,root[1]+16+Math.round(reach*2)];
     }
     r.line(root,elbow,8,outline);r.line(elbow,hand,7,outline);
     r.line(root,elbow,6,s===farSide?skinShade:skin);
@@ -191,8 +223,14 @@ export function rasterAthlete(a:AthleteAppearance,facing:AthleteFacing,pose:Athl
   r.line([center-waistW+1,shoulderY+9],[center-waistW+2,hipY-2],1,jGlint);
   r.rect(center-waistW+2,hipY-2,2*waistW-4,2,jShade);
   const jerseyNum=String(a.number).replace(/\D/g,'').slice(-2).padStart(2,'0');
-  const numX=center-3+Math.round(vx*2),numY=shoulderY+6;
-  for(const d of digitPixels(jerseyNum)){r.px(numX+d.x+1,numY+d.y+1,jDeep);r.px(numX+d.x,numY+d.y,0xfff8de);}
+  const numX=center-5+Math.round(vx*2),numY=shoulderY+5;
+  const numeral=jerseyDigitPixels(jerseyNum);
+  for(const d of numeral)r.px(numX+d.x+1,numY+d.y+1,jDeep);
+  const bright=((jersey>>16&255)*.2126+(jersey>>8&255)*.7152+(jersey&255)*.0722)>178?0x293340:0xfff8de;
+  for(const d of numeral)r.px(numX+d.x,numY+d.y,bright);
+  // Fine cloth stitching and collar highlights visible as resolution permits.
+  r.line([center-waistW+1,hipY-4],[center-waistW+2,hipY-1],1,tint(jersey,.45));
+  r.line([center+waistW-1,hipY-4],[center+waistW-2,hipY-1],1,jDeep);
   r.ellipse(center+Math.round(vx),shoulderY-3,5,3,jDeep);
   r.ellipse(center+Math.round(vx),shoulderY-4,4,2,trim);
   r.rect(center-3+Math.round(vx),shoulderY-6,6,3,skinShade);
@@ -204,8 +242,8 @@ export function rasterAthlete(a:AthleteAppearance,facing:AthleteFacing,pose:Athl
   r.rect(center-2,hipY,4,2,0xd9c9a2);r.rect(center-1,hipY,2,1,0xfff0d2);
   for(const s of [farSide,nearSide]){
     const fx=center+s*(waistW+2),fy=hipY+1;
-    const flap=run?Math.round(-vx*cycle*s*1.4)+s*2:s*1;
-    const long=run?10+Math.abs(cycle):13;
+    const flap=run?Math.round(-vx*cycle*s*1.5)+s*2+Math.round(Math.sin(phase+s)*2):s*(1+Math.round(reach*2));
+    const long=run?11+Math.abs(cycle)+Math.round(Math.sin(phase+s)):13-(snap?1:0);
     const tip=fx+flap+s*(run?2:1);
     r.poly(points([fx-3,fy-1],[fx+3,fy-1],[tip+4,fy+long-1],[tip+3,fy+long+1],[tip-4,fy+long+1],[tip-4,fy+long-2]),outline);
     r.poly(points([fx-2,fy],[fx+2,fy],[tip+3,fy+long-1],[tip+2,fy+long],[tip-3,fy+long]),flag);
@@ -215,7 +253,7 @@ export function rasterAthlete(a:AthleteAppearance,facing:AthleteFacing,pose:Athl
   }
 
   // Face formed with multiple skin tones, rim highlights, distinct profiles and haircuts.
-  const headW=profile?6:7+(build===3?1:0),headH=8;
+  const headW=(profile?6:7)+(build===3?1:0),headH=8+(traits.height===2?1:0);
   r.ellipse(faceX,faceY,headW+1,headH+1,outline);
   r.ellipse(faceX,faceY,headW,headH,skin);
   r.ellipse(faceX-2,faceY-2,Math.max(2,headW-3),headH-3,skinHi);
@@ -241,9 +279,9 @@ export function rasterAthlete(a:AthleteAppearance,facing:AthleteFacing,pose:Athl
       for(const s of [-1,1]){r.rect(faceX+s*3-1,faceY-2,3,1,shade(hair,.70));r.px(faceX+s*3-1,faceY-1,0xfff2d9);r.px(faceX+s*3,faceY-1,outline);}
       r.rect(faceX,faceY+1,1,2,skinShade);r.rect(faceX-2,faceY+5,4,1,shade(skin,.53));r.px(faceX+1,faceY+6,skinHi);
     }
-    if((h>>>28)%3===0){r.line([faceX-4,faceY+5],[faceX+3,faceY+5],2,hair);}
+    if(traits.facialHair){r.line([faceX-4,faceY+5],[faceX+3,faceY+5],2,hair);}
   }
-  const haircut=h%5;
+  const haircut=traits.haircut;
   if(haircut===0){ // close cut
     r.ellipse(faceX,faceY-5,headW,4,hair);r.line([faceX-4,faceY-7],[faceX+3,faceY-7],1,tint(hair,.38));
   }else if(haircut===1){ // curls
@@ -261,6 +299,21 @@ export function rasterAthlete(a:AthleteAppearance,facing:AthleteFacing,pose:Athl
     r.rect(faceX-headW+2,faceY-5,2*headW-4,1,tint(trim,.50));r.px(faceX+headW,faceY-4,trim);
   }
   return r.data;
+}
+
+/** Original identity-matched portrait: crop the head/upper jersey of the same
+ * canonical front-facing sprite, scale with nearest-neighbor sampling and
+ * leave the background transparent for team-color broadcast cards. */
+export function rasterAthletePortrait(a:AthleteAppearance):Uint8ClampedArray{
+  const source=rasterAthlete(a,'S','idle',0);
+  const portrait=new Uint8ClampedArray(ATHLETE_SIZE*ATHLETE_SIZE*4);
+  const left=13,top=1,width=38,height=39;
+  for(let y=0;y<ATHLETE_SIZE;y++)for(let x=0;x<ATHLETE_SIZE;x++){
+    const sx=left+Math.min(width-1,Math.floor(x/ATHLETE_SIZE*width)),sy=top+Math.min(height-1,Math.floor(y/ATHLETE_SIZE*height));
+    const src=(sy*ATHLETE_SIZE+sx)*4,dst=(y*ATHLETE_SIZE+x)*4;
+    portrait[dst]=source[src]!;portrait[dst+1]=source[src+1]!;portrait[dst+2]=source[src+2]!;portrait[dst+3]=source[src+3]!;
+  }
+  return portrait;
 }
 
 let rendererSerial=0;
@@ -329,7 +382,7 @@ export class HdAthleteRenderer {
       }
     }
     this.headings.set(a.key,{x:a.x,y:a.y,time:a.time,facing,replay:Boolean(a.replay)});
-    const texture=this.texture(a,facing,a.pose,athleteFrame(a.pose,a.time));
+    const texture=this.texture(a,facing,a.pose,athleteFrame(a.pose,a.time,a.poseProgress));
     let image=this.images.get(a.key);
     if(!image){
       image=this.scene.add.image(a.x,a.y,texture).setOrigin(ATHLETE_ORIGIN.x,ATHLETE_ORIGIN.y);

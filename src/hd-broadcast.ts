@@ -1,16 +1,18 @@
 import type { Simulation, Phase } from './simulation';
 import type { Side } from './timeouts';
+import type { Athlete } from './rosters';
+import { ATHLETE_SIZE, athleteTraits, rasterAthletePortrait } from './hd-athletes';
 import './hd-broadcast.css';
 
 /** Broadcast timing is purely presentational. It never pauses the simulation or changes the controls. */
 export type BroadcastCue =
   | { kind:'entrance'; until:number }
-  | { kind:'touchdown'; until:number; side:Side; pickSix:boolean; scorer?:string; yards?:number };
+  | { kind:'touchdown'; until:number; side:Side; pickSix:boolean; scorer?:string; scorerId?:string; yards?:number };
 
 export interface BroadcastFrame {
   match:object; visible:boolean; blocked:boolean; replay:boolean; phase:Phase; plays:number;
   score:number; opponentScore:number; possession:Side; conversion:boolean;
-  touchdown:boolean; pickSix:boolean; scorer?:string; yards?:number;
+  touchdown:boolean; pickSix:boolean; scorer?:string; scorerId?:string; yards?:number;
 }
 
 export const ENTRANCE_DURATION = 3600;
@@ -44,7 +46,7 @@ export class BroadcastTimeline {
     }
     if(this.cue&&(now>=this.cue.until||(this.cue.kind==='entrance'?!pregame:!scored)))this.cue=undefined;
     if(newScore){
-      this.cue={kind:'touchdown',until:now+TOUCHDOWN_DURATION,side:actualPossession(frame.possession,frame.pickSix),pickSix:frame.pickSix,scorer:frame.scorer,yards:frame.yards};
+      this.cue={kind:'touchdown',until:now+TOUCHDOWN_DURATION,side:actualPossession(frame.possession,frame.pickSix),pickSix:frame.pickSix,scorer:frame.scorer,scorerId:frame.scorerId,yards:frame.yards};
     }else if(pregame&&this.entrancePending){
       this.entrancePending=false;this.cue={kind:'entrance',until:now+ENTRANCE_DURATION};
     }
@@ -129,7 +131,8 @@ export class HdBroadcast {
   private portrait?:string;
   private cue?:BroadcastCue;
   private match?:Simulation;
-  private returner?:string;
+  private returner?:Athlete;
+  private readonly playerPortraits=new Map<string,string>();
   constructor(private readonly doc:Document) {
     this.layer=element(doc,'div','hd-broadcast-layer');this.layer.hidden=true;this.layer.setAttribute('aria-hidden','true');
     this.particles=element(doc,'div','hd-broadcast-particles');this.card=element(doc,'div','hd-broadcast-card');
@@ -150,13 +153,13 @@ export class HdBroadcast {
     const showBall=!['strategy','finished','opponent'].includes(sim.phase);
     this.homeScore?.setAttribute('data-hd-possession',String(showBall&&side==='home'));
     this.awayScore?.setAttribute('data-hd-possession',String(showBall&&side==='away'));
-    if(sim.returning)this.returner=sim.defense[sim.returning.id]?.athlete?.name;
+    if(sim.returning)this.returner=sim.defense[sim.returning.id]?.athlete;
     if(sim.phase==='ready'||sim.phase==='strategy')this.returner=undefined;
-    const scorer=sim.returnTouchdown?this.returner:sim.offense[sim.carrier]?.athlete?.name;
+    const scorer=sim.returnTouchdown?this.returner:sim.offense[sim.carrier]?.athlete;
     const cue=this.timeline.sync({match:sim,visible:options.visible,replay:options.replay,blocked:options.blocked,
       phase:sim.phase,plays:sim.plays,score:sim.score,opponentScore:sim.opponentScore,possession:sim.possession,
       touchdown:sim.result?.outcome==='touchdown',pickSix:sim.returnTouchdown,conversion:sim.conversionPoints!==null,
-      scorer,yards:sim.returnTouchdown?sim.returnYards:sim.result?.yards},now);
+      scorer:scorer?.name,scorerId:scorer?.id,yards:sim.returnTouchdown?sim.returnYards:sim.result?.yards},now);
     // Existing original announcer timing & speech remain in the game; upgrade only the portrait.
     if(options.visible){
       this.portrait??=hdAnnouncerPortrait(this.doc);
@@ -164,6 +167,23 @@ export class HdBroadcast {
       if(this.portrait&&face&&face.getAttribute('src')!==this.portrait)face.src=this.portrait;
     }
     if(cue!==this.cue){this.cue=cue;this.render(cue,sim,options);}
+  }
+  /** The same identity/palette/raster as the athlete on the field, not a stock face.
+   * Cache a bounded number of offscreen images across long dynasty sessions. */
+  private portraitFor(athlete:Athlete,uniform:string,trim:string,side:Side):HTMLImageElement|undefined{
+    const key=JSON.stringify([athlete.id,athlete.number,uniform,trim,side]);
+    let url=this.playerPortraits.get(key);
+    if(!url){
+      const canvas=this.doc.createElement('canvas');canvas.width=canvas.height=ATHLETE_SIZE;
+      const ctx=canvas.getContext('2d');if(!ctx)return undefined;
+      const pixels=ctx.createImageData(ATHLETE_SIZE,ATHLETE_SIZE);
+      pixels.data.set(rasterAthletePortrait({identity:athlete.id,number:athlete.number,color:color(uniform),trim:color(trim),flagColor:side==='home'?0xffdf51:0x9cf6ff}));
+      ctx.putImageData(pixels,0,0);url=canvas.toDataURL('image/png');
+      if(this.playerPortraits.size>=80)this.playerPortraits.delete(this.playerPortraits.keys().next().value!);
+    }else this.playerPortraits.delete(key);
+    this.playerPortraits.set(key,url);
+    const img=element(this.doc,'img','hd-athlete-portrait');img.src=url;img.alt='';img.width=ATHLETE_SIZE;img.height=ATHLETE_SIZE;img.decoding='async';
+    return img;
   }
   private render(cue:BroadcastCue|undefined, sim:Simulation, options:HdBroadcastOptions){
     this.layer.hidden=!cue;this.card.replaceChildren();this.particles.replaceChildren();
@@ -180,15 +200,21 @@ export class HdBroadcast {
         for(const [i,a] of sim.rosterLineupFor(side).offense.entries()){
           const figure=element(doc,'div','hd-enter-athlete');
           figure.style.setProperty('--delay',(i*65)+'ms');
-          const complexion=['#edbb8b','#a36747','#d39a6b','#7e4c39','#b77d53'];
-          figure.style.setProperty('--skin',complexion[[...a.id].reduce((sum,c)=>sum+c.charCodeAt(0),0)%complexion.length]!);
+          const trait=athleteTraits(a.id);
+          figure.style.setProperty('--skin','#'+trait.skin.toString(16).padStart(6,'0'));
+          figure.style.setProperty('--hair','#'+trait.hair.toString(16).padStart(6,'0'));
           const jersey=element(doc,'div','hd-enter-jersey');jersey.append(element(doc,'span','hd-enter-number',String(a.number)));
           figure.append(element(doc,'i','hd-enter-head'),jersey,element(doc,'i','hd-enter-legs'));
           players.append(figure);
         }
         card.append(players,element(doc,'strong','hd-enter-name',team.name));
         const star=sim.starOf(team.id);
-        card.append(element(doc,'small','hd-enter-star','★ '+star.athlete.name));return card;
+        const featured=element(doc,'div','hd-enter-star');
+        const portrait=this.portraitFor(star.athlete,options.colors[side],team.trim,side);
+        if(portrait)featured.append(portrait);
+        const starText=element(doc,'div','hd-enter-star-text');
+        starText.append(element(doc,'strong','hd-star-name','★ '+star.athlete.name),element(doc,'small','hd-star-ability','#'+star.athlete.number+' · '+star.ability));
+        featured.append(starText);card.append(featured);return card;
       };
       const center=element(doc,'div','hd-enter-center');
       center.append(element(doc,'small','hd-enter-kicker','MATCHDAY'),element(doc,'strong','hd-enter-versus','VS'),element(doc,'small','hd-enter-venue',options.venue));
@@ -201,7 +227,9 @@ export class HdBroadcast {
       const copy=element(doc,'div','hd-touchdown-copy');
       const meta=[team.name,cue.scorer,cue.yards!==undefined&&cue.yards>0?`${cue.yards} YDS`:undefined].filter(Boolean).join(' · ');
       copy.append(element(doc,'strong','hd-touchdown-title',cue.pickSix?'PICK SIX!':'TOUCHDOWN!'),element(doc,'small','hd-touchdown-team',meta));
-      this.card.append(points,copy);
+      const scoringAthlete=[...sim.offense,...sim.defense].find(p=>p.athlete?.id===cue.scorerId&&p.athlete!==undefined)?.athlete;
+      const portrait=scoringAthlete&&this.portraitFor(scoringAthlete,options.colors[cue.side],team.trim,cue.side);
+      this.card.append(points);if(portrait)this.card.append(portrait);this.card.append(copy);
       // Confetti lives in an isolated, input-transparent layer behind the existing result panel.
       for(let i=0;i<36;i++){
         const p=element(doc,'i','hd-confetti');const left=(i*43+13)%97+1;

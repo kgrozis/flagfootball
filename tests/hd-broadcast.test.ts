@@ -36,8 +36,8 @@ describe('HD-2D broadcast timing',()=>{
     expect(t.sync({...f,phase:'ready',conversion:false},100)).toBeUndefined();
   });
   it('celebrates the correct side on a pick-six',()=>{
-    const t=new BroadcastTimeline(),f=base({phase:'result',plays:3,score:0,opponentScore:6,pickSix:true,yards:30,scorer:'D. Corner'});
-    expect(t.sync(f,100)).toMatchObject({kind:'touchdown',side:'away',pickSix:true,scorer:'D. Corner',yards:30});
+    const t=new BroadcastTimeline(),f=base({phase:'result',plays:3,score:0,opponentScore:6,pickSix:true,yards:30,scorer:'D. Corner',scorerId:'corner42'});
+    expect(t.sync(f,100)).toMatchObject({kind:'touchdown',side:'away',pickSix:true,scorer:'D. Corner',scorerId:'corner42',yards:30});
     expect(actualPossession('away',true)).toBe('home');
     expect(actualPossession('home',false)).toBe('home');
   });

@@ -2,6 +2,8 @@ import type Phaser from 'phaser';
 import type { ClubDesign } from './customization';
 import { project } from './projection';
 import type { Stadium, StadiumStyle } from './stadiums';
+import type { WeatherId } from './match-day';
+import { crowdAisles, type AtmosphereQuality } from './hd-atmosphere';
 
 type Graphics = Phaser.GameObjects.Graphics;
 export interface HdStadiumOptions {
@@ -11,6 +13,8 @@ export interface HdStadiumOptions {
   stadium: Stadium;
   design: ClubDesign;
   night: boolean;
+  weather?:WeatherId;
+  quality?:AtmosphereQuality;
 }
 export interface HdStadiumState {
   time: number;
@@ -23,6 +27,16 @@ export interface HdStadiumState {
   awayAbbr?: string;
   /** The mascot stays outside the boundary, near the visible part of the field. */
   focusYard?: number;
+  event?:StadiumEvent;
+  celebratingAbbr?:string;
+  championship?:boolean;
+}
+export type StadiumEvent='touchdown'|'interception'|'safety'|'halftime'|'final';
+export function stadiumBudget(quality:AtmosphereQuality='high'){
+  return {bladeDensity:quality==='low'?.40:quality==='balanced'?1.10:1.7,
+    turfDetail:quality==='low'?0:quality==='balanced'?1:2,
+    boardInterval:quality==='low'?175:quality==='balanced'?110:85,
+    celebrationParticles:quality==='low'?8:quality==='balanced'?18:30};
 }
 
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
@@ -74,14 +88,16 @@ export function turfStripes(length:number,colors:readonly [number,number]):TurfS
   return stripes;
 }
 /** Static layered, yard-projected mowing patterns with deterministic blades. */
-export function drawHdTurf(g:Graphics,{length:L,width:W,stadium,night}:HdStadiumOptions) {
-  const seed=venueIdentity(stadium).seed,rng=random(seed);
+export function drawHdTurf(g:Graphics,{length:L,width:W,stadium,night,weather,quality}:HdStadiumOptions) {
+  const seed=venueIdentity(stadium).seed,rng=random(seed),detail=stadiumBudget(quality);
+  const wet=weather==='rain',snow=weather==='snow';
   for(const band of turfStripes(L,stadium.grass)){
-    quad(g,band.x,0,band.end,W,band.color);
+    const color=wet?tint(band.color,-.13):snow?tint(band.color,.09):band.color;
+    quad(g,band.x,0,band.end,W,color);
     // Small changes in mower angle create a believable woven turf texture.
-    for(let y=0;y<W;y+=4.5)quad(g,band.x,y,band.end,Math.min(y+4.5,W),tint(band.color,(Math.floor(y/4.5)+band.x/5)%2?.045:-.025));
-    quad(g,band.x,0,Math.min(band.end,band.x+.24),W,tint(band.color,-.08),.5);
-    quad(g,Math.max(band.x,band.end-.20),0,band.end,W,tint(band.color,.14),.35);
+    if(detail.turfDetail)for(let y=0;y<W;y+=4.5)quad(g,band.x,y,band.end,Math.min(y+4.5,W),tint(color,(Math.floor(y/4.5)+band.x/5)%2?.075:-.035));
+    quad(g,band.x,0,Math.min(band.end,band.x+.24),W,tint(color,-.08),.5);
+    quad(g,Math.max(band.x,band.end-.20),0,band.end,W,tint(color,.14),.35);
   }
   // Edge wear, turf seam and a gentle highlight along each painted sideline.
   for(const y of [0,W-1]){
@@ -89,12 +105,31 @@ export function drawHdTurf(g:Graphics,{length:L,width:W,stadium,night}:HdStadium
     line(g,0,y+.5,L,y+.5,tint(stadium.grass[1],.15),1,.55);
   }
   // Thousands of tiny, irregular tufts are generated once, not on the game loop.
-  const count=Math.min(8000,Math.round(L*W*1.7));
+  const count=Math.min(6000,Math.round(L*W*detail.bladeDensity));
   const blades=[tint(stadium.grass[0],-.42),tint(stadium.grass[1],.32),tint(stadium.grass[1],.14),tint(stadium.grass[0],-.19)];
   for(let i=0;i<count;i++){
     const x=.08+rng()*Math.max(0,L-.16),y=.08+rng()*Math.max(0,W-.16),p=project({x,y});
     const c=blades[i%blades.length]!;
-    g.fillStyle(c,night?.32:.42);g.fillRect(Math.round(p.x),Math.round(p.y),1+Math.floor(rng()*3),1+(i%11===0?1:0));
+    g.fillStyle(c,night?.30:wet?.31:.44);g.fillRect(Math.round(p.x),Math.round(p.y),1+Math.floor(rng()*3),1+(i%11===0?1:0));
+    if(detail.turfDetail===2&&i%13===0)g.fillRect(Math.round(p.x+1),Math.round(p.y-1),1,2);
+  }
+  // Weather detail lives underneath the actual field markings. Frost accumulates around
+  // the apron and longer grass edges; rain reflects tiny, irregular highlights.
+  if(snow){
+    for(const y of [-1.25,W+.12]){
+      quad(g,-7,y,L+7,y+1.1,0xd9e7e0,.52);
+      const n=quality==='low'?85:180;
+      for(let i=0;i<n;i++){
+        const x=-6.8+rng()*(L+13.6),yy=y+rng()*1.1,p=project({x,y:yy});
+        rect(g,p.x,p.y,2+rng()*5,1+rng()*3,i%2?0xe7f3f1:0xb4c8c7,.55);
+      }
+    }
+  }else if(wet){
+    const n=quality==='low'?25:quality==='balanced'?55:90;
+    for(let i=0;i<n;i++){
+      const p=project({x:rng()*L,y:rng()*W});
+      ellipse(g,p.x,p.y,5+rng()*11,1+rng()*2,0xaaccc8,.11);
+    }
   }
   // Subtle sideline directional marks; intentionally no extra gameplay lines.
   for(let x=2.5;x<L;x+=5){
@@ -105,9 +140,103 @@ export function drawHdTurf(g:Graphics,{length:L,width:W,stadium,night}:HdStadium
   }
 }
 
+export interface StandTier{side:-1|1;back:number;front:number;row:number;}
+/** Same seating positions as crowd tiles. All terracing remains outside playable bounds. */
+export function grandstandTiers(length:number,width:number,tiers:number):StandTier[]{
+  void length;
+  return [
+    ...Array.from({length:tiers},(_,row)=>({side:-1 as const,back:-6.5-row*1.5,front:-5.1-row*1.5,row})),
+    ...Array.from({length:3},(_,row)=>({side:1 as const,back:width+3.85+row*1.3,front:width+5.15+row*1.3,row}))
+  ];
+}
+export function drawHdGrandstands(g:Graphics,{length:L,width:W,stadium:s,design,quality,night}:HdStadiumOptions){
+  const tiers=grandstandTiers(L,W,s.tiers),trim=hex(design.trim),detail=stadiumBudget(quality).turfDetail;
+  for(const tier of tiers){
+    const {side,back,front,row}=tier,start=side===-1?-9:-7,end=L+(side===-1?9:7);
+    const riser=tint(s.seats,row%2?-.35:-.47),deck=tint(s.seats,row%2?-.19:-.26);
+    quad(g,start,back,end,front,deck);
+    quad(g,start,back,end,back+.19,tint(s.roof,night?-.32:0),.87);
+    quad(g,start,front-.23,end,front,riser);
+    // Edge trim appears above the seat shadows on each actual tier.
+    line(g,start,front-.08,end,front-.08,tint(s.roof,-.25),1.4,.85);
+    for(const x of crowdAisles(L,side)){
+      const a=Math.max(start,x-.40),b=Math.min(end,x+.40);
+      quad(g,a,back,b,front,tint(s.wall,-.33));
+      if(detail){
+        for(let i=0;i<4;i++)line(g,a,back+(front-back)*i/4,b,back+(front-back)*i/4,tint(s.roof,.15),1,.64);
+      }
+    }
+  }
+  // Raised club-colored fascia, tunnel cutouts and front edge railing. Physical
+  // height is a screen-space offset, never a change in the yard coordinate model.
+  for(const side of [-1,1] as const){
+    const y=side<0?-4.6:W+3.6;
+    const p=project({x:-9,y}),q=project({x:L+9,y});
+    g.fillStyle(tint(s.wall,-.28));g.fillPoints([p,q,{x:q.x,y:q.y+13},{x:p.x,y:p.y+13}],true);
+    screenLine(g,p.x,p.y,p.x+(q.x-p.x),q.y,tint(s.roof,.1),3);
+    screenLine(g,p.x,p.y+10,q.x,q.y+10,trim,2,.8);
+    for(let x=-7;x<L+8;x+=4){
+      const a=project({x,y});screenLine(g,a.x,a.y,a.x,a.y-11,tint(s.roof,-.26),2);
+      screenLine(g,a.x,a.y-10,a.x+4,a.y-10,tint(s.roof,.20),1);
+    }
+    if(detail){
+      screenLine(g,p.x,p.y-11,q.x,q.y-11,tint(s.roof,.1),1.5,.84);
+      for(let x=-4;x<L+4;x+=13){
+        const a=project({x,y}),b=project({x:x+3.2,y});
+        g.fillStyle(tint(s.wall,-.55));g.fillPoints([a,b,{x:b.x,y:b.y+10},{x:a.x,y:a.y+10}],true);
+      }
+    }
+  }
+}
+export interface EndzoneOptions {x0:number;x1:number;width:number;color:number;trim:number;night:boolean;quality?:AtmosphereQuality;}
+/** Club-specific paint, protected center lettering area and diagonal outer trim.
+ * No patterns are added to live play markings. */
+export function drawHdEndzone(g:Graphics,{x0,x1,width:W,color,trim,night,quality}:EndzoneOptions){
+  const mid=(x0+x1)/2,c=tint(color,night?-.34:-.21);
+  quad(g,x0,0,x1,W,c);
+  for(const x of [x0,x1-.22])quad(g,x,0,x+.22,W,trim,.9);
+  const edges=[x0+.22,x1-.91];
+  for(const x of edges){
+    quad(g,x,.45,x+.69,W-.45,tint(color,-.45));
+    for(let y=.65;y<W-1;y+=1.5){
+      const a=project({x,y}),b=project({x:x+.65,y:y+.58}),c=project({x,y:y+1.15});
+      triangle(g,a.x,a.y,b.x,b.y,c.x,c.y,trim,.87);
+    }
+  }
+  if(quality!=='low'){
+    for(let y=.7;y<W-.7;y+=1.45){
+      const a=project({x:mid-.38,y}),b=project({x:mid+.38,y:y+.28});
+      screenLine(g,a.x,a.y,b.x,b.y,tint(trim,-.28),1,.18);
+    }
+  }
+  // A darker central plate improves the existing overlaid team name.
+  quad(g,mid-1.28,1.3,mid+1.28,W-1.3,tint(color,-.39),.75);
+}
+export interface ClubCrestOptions{x:number;y:number;stadium:Stadium;design:ClubDesign;}
+/** Eight original club badge silhouettes derived from venue/mascot identity. */
+export function clubCrestStyle(stadium:Stadium,design:ClubDesign){
+  return venueSeed(stadium.name+'|'+stadium.mark+'|'+design.name)%8;
+}
+export function drawHdClubCrest(g:Graphics,{x,y,stadium,design}:ClubCrestOptions){
+  const style=clubCrestStyle(stadium,design),color=hex(design.color),trim=hex(design.trim);
+  const vertices=[6,8,10,5,8,12,6,4][style]!;
+  const badge=(radius:number,c:number,alpha=1)=>{
+    const points=Array.from({length:vertices},(_,i)=>{
+      const a=i*Math.PI*2/vertices-Math.PI/2,r=(style===2||style===5)&&i%2?radius*.82:radius;
+      return {x:x+Math.cos(a)*r,y:y+Math.sin(a)*r*.76};
+    });
+    g.fillStyle(c,alpha);g.fillPoints(points,true);
+  };
+  badge(35,0x19312d,.9);badge(32,trim);badge(28,tint(color,.12));badge(24,tint(color,-.42));
+  g.lineStyle(1,trim,.64);g.strokeEllipse(x,y,42,30);
+  for(const sign of [-1,1]){
+    triangle(g,x+sign*23,y-6,x+sign*32,y,x+sign*23,y+6,trim,.9);
+  }
+}
+
 /** Architecture sits outside the grandstands; spectator rows are drawn separately. */
 export function drawHdVenue(g:Graphics,o:HdStadiumOptions) {
-  const {length:L,width:W,stadium:s,design,night}=o,{family,seed}=venueIdentity(s),rng=random(seed);
+  const {length:L,width:W,stadium:s,design,night,quality}=o,{family,seed}=venueIdentity(s),rng=random(seed);
   const wall=tint(s.wall,-.20),shade=tint(s.wall,-.50),roof=s.roof,trim=hex(design.trim),lamp=night?0xf7db8f:tint(roof,.25);
   const rear=-6-s.tiers*1.5;
   // Projected plazas, perimeter walkways, retaining walls and service doors.
@@ -199,12 +328,33 @@ export function drawHdVenue(g:Graphics,o:HdStadiumOptions) {
       }
       if(s.style==='empire'){screenLine(g,bx+bw2*.4,base-h,bx+bw2*.4,base-h-20,roof,2);ellipse(g,bx+bw2*.4,base-h-20,5,5,lamp);}
     }
+    // Deep side panels, roof eaves and stone/apron highlights add dimensional
+    // relief to the club-specific skyline instead of a flat wall silhouette.
+    if(quality!=='low'){
+      const sideWidth=8+Math.floor(rng()*6);
+      g.fillStyle(shade,.78);
+      g.fillPoints([{x:bx+bw-.5,y:base-20},{x:bx+bw+sideWidth,y:base-25},{x:bx+bw+sideWidth,y:base-7},{x:bx+bw-.5,y:base}],true);
+      screenLine(g,bx+bw,base-20,bx+bw+sideWidth,base-25,tint(roof,.1),2,.9);
+      rect(g,bx,base-4,bw,3,tint(roof,-.2),.83);
+    }
     // Terrace beams and a little club-colored pennant on each module.
     screenLine(g,p.x-bw*.48,base+1,p.x+bw*.48,base+1,roof,3);
     screenLine(g,q.x,q.y-7,q.x,q.y+16,shade,3);
     const flagX=p.x+bw*.37,flagY=base-h*.44;
     screenLine(g,flagX,flagY,flagX,flagY+16,tint(roof,.12),1);
     triangle(g,flagX,flagY,flagX+11,flagY+4,flagX,flagY+8,trim,.9);
+  }
+  // Distinct end-plaza entrance landmarks remain behind the spectator boundary.
+  for(const x of [-11,L+11]){
+    const p=project({x,y:W+4.2}),sgn=x<0?-1:1;
+    ellipse(g,p.x+7,p.y+5,97,23,shade,.55);
+    rect(g,p.x-38,p.y-40,76,40,shade);rect(g,p.x-36,p.y-38,72,35,wall);
+    g.fillStyle(tint(roof,-.32));g.fillPoints([{x:p.x-39,y:p.y-39},{x:p.x+38,y:p.y-39},{x:p.x+54,y:p.y-51},{x:p.x-22,y:p.y-51}],true);
+    rect(g,p.x-14,p.y-23,28,23,0x1c303b);rect(g,p.x-33,p.y-31,66,7,trim);
+    for(let j=0;j<4;j++)rect(g,p.x-29+j*16,p.y-21,5,7,lamp,.86);
+    const flagX=p.x+sgn*43;
+    screenLine(g,flagX,p.y-5,flagX,p.y-66,roof,3);
+    triangle(g,flagX,p.y-66,flagX+sgn*24,p.y-58,flagX,p.y-45,trim);
   }
   // Near-side entrance gates and concession bays, behind the spectators.
   for(let x=-3;x<L;x+=12){
@@ -247,23 +397,35 @@ export function boardView(state:HdStadiumState){
   const q=state.quarter===5||state.quarter==='OT'?'OT':typeof state.quarter==='number'?'Q'+state.quarter:state.quarter;
   return {score:abbr(state.homeAbbr,'HOME')+' '+score(state.homeScore)+'  ·  '+score(state.awayScore)+' '+abbr(state.awayAbbr,'AWAY'),clock:q+'   '+state.clock,excited:clamp(state.excited,0,1)};
 }
+export function boardMessage(state:HdStadiumState){
+  const team=state.celebratingAbbr?.slice(0,4).toUpperCase()??'';
+  const text=state.event==='touchdown'?'TOUCHDOWN':state.event==='interception'?'INTERCEPTION':state.event==='safety'?'SAFETY':state.event==='halftime'?'HALFTIME':state.event==='final'?(state.championship?'CHAMPIONSHIP FINAL':'FINAL SCORE'):'';
+  return text+(team&&text?' · '+team:'');
+}
+/** A home mascot cheers only for its own club, whereas league-controlled
+ * neutral venues may recognize either club's great play. */
+export function mascotCelebrates(state:HdStadiumState,design:ClubDesign,stadium:Stadium){
+  const scoringEvent=state.event==='touchdown'||state.event==='interception'||state.event==='safety';
+  const neutral=stadium.mark==='RF'||stadium.mark==='CB';
+  return scoringEvent&&(neutral||!state.celebratingAbbr||state.celebratingAbbr.toUpperCase()===design.abbr.toUpperCase());
+}
 function drawBoard(g:Graphics,p:BoardPosition,o:HdStadiumOptions,st:HdStadiumState,index:number){
   const {x,y}=p,v=o.stadium,accent=hex(o.design.trim),color=hex(o.design.color),hype=clamp(st.excited,0,1),pulse=Math.floor(st.time/180);
   // Layered frame, truss, recess, lens and LED matrix with scrolling LED border.
-  rect(g,x-44,y+18,7,30,tint(v.wall,-.38));rect(g,x+37,y+18,7,30,tint(v.wall,-.38));
-  screenLine(g,x-40,y+44,x+40,y+20,v.roof,2,.68);screenLine(g,x+40,y+44,x-40,y+20,v.roof,2,.68);
-  rect(g,x-93,y-35,186,61,0x0e1b29,.94);rect(g,x-90,y-32,180,55,v.roof);rect(g,x-87,y-29,174,49,tint(v.wall,-.40));
-  rect(g,x-84,y-26,168,43,0x102737);rect(g,x-82,y-24,164,12,tint(color,-.40),.88);
+  rect(g,x-44,y+24,7,25,tint(v.wall,-.38));rect(g,x+37,y+24,7,25,tint(v.wall,-.38));
+  screenLine(g,x-40,y+47,x+40,y+25,v.roof,2,.68);screenLine(g,x+40,y+47,x-40,y+25,v.roof,2,.68);
+  rect(g,x-93,y-43,186,77,0x0e1b29,.94);rect(g,x-90,y-40,180,71,v.roof);rect(g,x-87,y-37,174,65,tint(v.wall,-.40));
+  rect(g,x-84,y-34,168,59,0x102737);rect(g,x-82,y-32,164,17,st.event?tint(color,.05):tint(color,-.40),.94);
   for(let i=0;i<27;i++){
-    const c=(i+pulse+index*3)%8<3?accent:tint(accent,-.65);
-    rect(g,x-78+i*6,y-31,3,2,c,.9);rect(g,x-78+i*6,y+18,3,2,c,.9);
+    const c=(i+pulse+index*3)%8<(st.event?5:3)?accent:tint(accent,-.65);
+    rect(g,x-78+i*6,y-39,3,2,c,.9);rect(g,x-78+i*6,y+27,3,2,c,.9);
   }
   // Ribbon cheering meters illuminate more segments as the home crowd warms up.
   for(let i=0;i<13;i++){
     const active=i/13<hype;
-    rect(g,x-75+i*12,y+9,9,3,active?(i<8?0x69d8b1:accent):0x253f4d,active?.95:.7);
+    rect(g,x-75+i*12,y+18,9,3,active?(i<8?0x69d8b1:accent):0x253f4d,active?.95:.7);
   }
-  if(o.night)rect(g,x-91,y-34,182,1,0xe8f5ff,.75);
+  if(o.night)rect(g,x-91,y-42,182,1,0xe8f5ff,.75);
 }
 function drawMascot(g:Graphics,o:HdStadiumOptions,st:HdStadiumState,x:number,y:number){
   const t=st.time/1000,h=clamp(st.excited,0,1),kind=mascotKind(o.design.name,o.stadium.style),color=hex(o.design.color),trim=hex(o.design.trim);
@@ -322,50 +484,87 @@ function drawMascot(g:Graphics,o:HdStadiumOptions,st:HdStadiumState,x:number,y:n
   }
 }
 
+export interface StadiumFirework{x:number;y:number;color:number;alpha:number;size:number;}
+/** Quiet, slow-fading decorative bursts only on championship finals. All
+ * origins are beyond the playable boundary; no flashes or full-screen wash. */
+export function stadiumFireworks(o:HdStadiumOptions,st:HdStadiumState):StadiumFirework[]{
+  if(st.event!=='final'||!st.championship)return [];
+  const count=o.quality==='low'?2:3,points=o.quality==='low'?10:o.quality==='balanced'?14:20;
+  const focus=clamp(st.focusYard??o.length/2,1,o.length-1),particles:StadiumFirework[]=[];
+  const palette=[hex(o.design.trim),0xffdeb0,0xbce4ff,0xf1ecd9,hex(o.design.color)];
+  for(let burst=0;burst<count;burst++){
+    const clock=st.time+burst*877,age=(clock%2600+2600)%2600/2600;
+    const cycle=Math.floor(clock/2600);
+    const p=project({x:clamp(focus+(burst-1)*7,0,o.length),y:o.width+5.5});
+    const r=12+age*72,px=p.x+Math.sin(cycle*2.11+burst)*23,py=p.y-95-burst*22;
+    for(let i=0;i<points;i++){
+      const a=i/points*Math.PI*2+cycle*.52+burst*.67,radius=r*(.82+.18*Math.sin(i*2.7+cycle));
+      particles.push({x:px+Math.cos(a)*radius,y:py+Math.sin(a)*radius*.72+age*age*32,
+        color:palette[(burst+i)%palette.length]!,alpha:Math.min(.64,.7*(1-age)*(1-age)),size:o.quality==='low'?2:2.5});
+    }
+  }
+  return particles;
+}
 /** One cached graphics layer + text labels, rebuilt only when stadium changes. */
 export class HdStadiumLive {
   private g:Graphics;
-  private labels:{score:Phaser.GameObjects.Text;clock:Phaser.GameObjects.Text}[]=[];
+  private labels:{score:Phaser.GameObjects.Text;clock:Phaser.GameObjects.Text;message:Phaser.GameObjects.Text}[]=[];
   private positions:BoardPosition[]=[];
   private signature='';
   private lastTime=-Infinity;
+  private lastEvent='';
   private mascotX:number|undefined;
   constructor(private scene:Phaser.Scene){
     this.g=scene.add.graphics().setDepth(-1.35);
   }
   draw(o:HdStadiumOptions,state:HdStadiumState) {
-    const sig=JSON.stringify([o.length,o.width,o.stadium.name,o.stadium.style,o.stadium.tiers,o.design.color,o.design.trim,o.night,o.design.name]);
+    const sig=JSON.stringify([o.length,o.width,o.stadium.name,o.stadium.style,o.stadium.tiers,o.design.color,o.design.trim,o.night,o.design.name,o.quality]);
     const changed=sig!==this.signature;
     if(changed){
-      this.signature=sig;this.labels.forEach(t=>{t.score.destroy();t.clock.destroy();});
+      this.signature=sig;this.labels.forEach(t=>{t.score.destroy();t.clock.destroy();t.message.destroy();});
       this.positions=boardPositions(o.length,o.stadium.tiers);
       this.labels=this.positions.map(({x,y})=>{
         const style={fontFamily:'monospace',fontStyle:'bold',color:'#ecf9dc'};
         return {
-          score:this.scene.add.text(x,y-11,'',{...style,fontSize:'13px'}).setOrigin(.5).setDepth(-1.30),
-          clock:this.scene.add.text(x,y+2,'',{...style,fontSize:'10px',color:'#c7e5f0'}).setOrigin(.5).setDepth(-1.30)
+          score:this.scene.add.text(x,y-4,'',{...style,fontSize:'13px'}).setOrigin(.5).setDepth(-1.30),
+          clock:this.scene.add.text(x,y+10,'',{...style,fontSize:'10px',color:'#c7e5f0'}).setOrigin(.5).setDepth(-1.30),
+          message:this.scene.add.text(x,y-23,'',{...style,fontSize:'9px',color:'#f5dfa1'}).setOrigin(.5).setDepth(-1.30)
         };
       });
       this.mascotX=undefined;
     }
-    if(!changed&&state.time-this.lastTime<85&&state.time>=this.lastTime)return;
+    const message=boardMessage(state);
+    if(!changed&&message===this.lastEvent&&state.time-this.lastTime<stadiumBudget(o.quality).boardInterval&&state.time>=this.lastTime)return;
+    this.lastEvent=message;
     const view=boardView(state);
     const elapsed=clamp(state.time-this.lastTime,0,500);
     this.lastTime=state.time;this.g.clear();
     this.positions.forEach((p,i)=>{
       drawBoard(this.g,p,o,state,i);
       const label=this.labels[i]!;
-      label.score.setText(view.score);label.clock.setText(view.clock);
+      label.score.setText(view.score);label.clock.setText(view.clock);label.message.setText(message||o.stadium.mark+' · FLAG LEAGUE');
     });
     const target=clamp((state.focusYard??o.length/2)+10,0,o.length-1)+Math.sin(state.time/1300)*1.1;
     this.mascotX=this.mascotX===undefined?target:this.mascotX+(target-this.mascotX)*(1-Math.exp(-elapsed/450));
     const p=project({x:this.mascotX,y:o.width+2.8});
-    drawMascot(this.g,o,state,p.x,p.y);
+    const celebrating=mascotCelebrates(state,o.design,o.stadium);
+    drawMascot(this.g,o,celebrating?{...state,excited:Math.max(.85,state.excited)}:state,p.x,p.y);
+    for(const spark of stadiumFireworks(o,state)){
+      rect(this.g,spark.x,spark.y,spark.size,spark.size,spark.color,spark.alpha);
+    }
+    if(celebrating){
+      // Tiny paper streamers stay beside the mascot, outside the playing field.
+      const count=stadiumBudget(o.quality).celebrationParticles;
+      for(let i=0;i<count;i++){
+        const f=(state.time*.001+i/count)%1,x=p.x+Math.sin(i*2.399+f*3)*38*(1+f),y=p.y-75+f*58;
+        rect(this.g,x,y,2+(i%2),3,i%3===0?hex(o.design.color):i%3===1?hex(o.design.trim):0xf8f1c9,.50+.42*(1-f));
+      }
+    }
   }
   clear(){
     this.g.clear();
-    this.labels.forEach(t=>{t.score.setVisible(false);t.clock.setVisible(false);});
+    this.labels.forEach(t=>{t.score.setVisible(false);t.clock.setVisible(false);t.message.setVisible(false);});
     this.signature='';this.lastTime=-Infinity;
   }
-  dispose(){this.g.destroy();this.labels.forEach(t=>{t.score.destroy();t.clock.destroy();});this.labels=[];}
+  dispose(){this.g.destroy();this.labels.forEach(t=>{t.score.destroy();t.clock.destroy();t.message.destroy();});this.labels=[];}
 }

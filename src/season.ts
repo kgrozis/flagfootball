@@ -1,7 +1,8 @@
+import { normalizeDevelopment, developAfterGame, recordRivalry, teamCondition, type Development } from './development';
 import { coachTrainingFactors, earnCoachXP, normalizeTraining } from './coach-skills';
 import { starTeam,starFor } from './star-players';
 import { DEFAULT_RULES,parseRules,type LeagueRules } from './customization';
-import { adjustCareer,newCareer,type Career } from './career';
+import { adjustCareer,newCareer,normalizeCarousel,carouselRatings,type Career } from './career';
 import { conferenceSchedule, expandedSchedule, expandedDivision, EXPANDED_CONFERENCES } from './conferences';
 import { initialDynasty, withSalaries, type Dynasty } from './dynasty';
 import { healthyBook, availableRoster, recoverGame, rollInjury, type Injury, type InjuryBook } from './health';
@@ -41,7 +42,7 @@ export interface Season {
   version:1; team:string; difficulty:DifficultyId; week:number; fixtures:Fixture[];
   seeds:string[]; round:Round|null; playoffs:Fixture[]; champion:string|null; finished:boolean;
   stats:PlayerStats;
-  rules?:LeagueRules; year?:number; rosters?:RosterBook; draft?:DraftState; history?:FranchiseYear[]; draftedYear?:number; leagueSize?:16|24|40; consolationSeeds?:string[]; consolationChampion?:string; divisionChampions?:Record<string,string>; conferenceChampions?:Record<string,string>; career?:Career; injuries?:InjuryBook; legacy?:Legacy; dynasty?:Dynasty; allStar?:{atlantic:number;continental:number}; conferenceFormat?:boolean;
+  rules?:LeagueRules; year?:number; rosters?:RosterBook; draft?:DraftState; history?:FranchiseYear[]; draftedYear?:number; leagueSize?:16|24|40; consolationSeeds?:string[]; consolationChampion?:string; divisionChampions?:Record<string,string>; conferenceChampions?:Record<string,string>; career?:Career; injuries?:InjuryBook; legacy?:Legacy; dynasty?:Dynasty; allStar?:{atlantic:number;continental:number}; conferenceFormat?:boolean; development?:Development;
 }
 export type Standing={team:string; wins:number; losses:number; ties:number; pf:number; pa:number; seed:number};
 const newStats=():PlayerStats=>({games:0,touchdowns:0,completions:0,attempts:0,rushingYards:0,flags:0,interceptions:0,conversions:0});
@@ -84,7 +85,8 @@ export function createSeason(team:string,difficulty:DifficultyId,random:()=>numb
   if(!TEAMS.slice(0,size).some(t=>t.id===team)||!validDifficulty(difficulty))throw new Error('Invalid season settings');
   const ids=TEAMS.slice(0,size).map(t=>t.id);
   for(let i=ids.length-1;i>0;i--){const j=Math.min(i,Math.floor(random()*(i+1)));[ids[i],ids[j]]=[ids[j]!,ids[i]!];}
-  return {version:1,team,difficulty,week:1,fixtures:makeSchedule(ids),seeds:[],round:null,playoffs:[],champion:null,finished:false,stats:newStats(),year:2027,rosters:withSalaries(initialRosters(size===40)),history:[],leagueSize:size,injuries:{},dynasty:initialDynasty(),conferenceFormat:true,career:size===40?newCareer(team):undefined,rules:rules?parseRules(rules)??undefined:undefined};
+  const rosters=withSalaries(initialRosters(size===40));
+  return {version:1,team,difficulty,week:1,fixtures:makeSchedule(ids),seeds:[],round:null,playoffs:[],champion:null,finished:false,stats:newStats(),year:2027,rosters,development:normalizeDevelopment(undefined,rosters),history:[],leagueSize:size,injuries:{},dynasty:initialDynasty(),conferenceFormat:true,career:size===40?newCareer(team):undefined,rules:rules?parseRules(rules)??undefined:undefined};
 }
 export function standings(s:Season):Standing[]{
   const rows=leagueTeams(s).map(t=>({team:t.id,wins:0,losses:0,ties:0,pf:0,pa:0,seed:0}));
@@ -104,7 +106,7 @@ export function possessionProfile(attack:Team,defense:Team,difficulty=1):Possess
   return {pass,run,runPreference:Math.max(.19,Math.min(.58,.35+(attack.ratings.rushing-attack.ratings.passing)*.009))};
 }
 /** Rules-aware simulated match: five possessions each, including conversions. No fabricated fixed scores. */
-export function simulateMatch(home:string,away:string,random:()=>number=Math.random,playoff=false,weather:{speed:number;catching:number}=WEATHER.clear,box?:BoxScore,rosters?:RosterBook,seed=1,health?:{book:InjuryBook;events:Injury[]},context?:{user:string;difficulty:DifficultyId;conversions:{home:number;away:number};training?:{attack:number;defend:number}},timed=false,neutral=false,rules?:LeagueRules):Score{
+export function simulateMatch(home:string,away:string,random:()=>number=Math.random,playoff=false,weather:{speed:number;catching:number}=WEATHER.clear,box?:BoxScore,rosters?:RosterBook,seed=1,health?:{book:InjuryBook;events:Injury[]},context?:{user:string;difficulty:DifficultyId;conversions:{home:number;away:number};training?:{attack:number;defend:number}},timed=false,neutral=false,rules?:LeagueRules,culture?:Record<string,{attack:number;defend:number}>):Score{
   if(rules?.injuries===false)health=undefined;
   const active=health?healthyBook(rosters,health.book,[home,away]):rosters;
   const a=starTeam(home,active,starFor(home,rosters)),b=starTeam(away,active,starFor(away,rosters)),field=timed?{length:80,midfield:40,start:5}:{length:60,midfield:30,start:5};
@@ -112,8 +114,9 @@ export function simulateMatch(home:string,away:string,random:()=>number=Math.ran
   const factor=(isHome:boolean)=>(isHome&&!neutral?1.025:1)*(context&&(isHome?home:away)!==context.user?difficultyFor(context.difficulty).simulation:1);
   const conversion=(side:'home'|'away')=>{if(context)context.conversions[side]++;};
   const applyTraining=(profile:PossessionProfile,isHome:boolean)=>{
-    if(!context?.training)return;
-    const factor=(isHome?home:away)===context.user?context.training.attack:1/context.training.defend;
+    const attack=isHome?home:away,defend=isHome?away:home;
+    const training=context?.training?(attack===context.user?context.training.attack:1/context.training.defend):1;
+    const factor=training*(culture?.[attack]?.attack??1)/(culture?.[defend]?.defend??1);
     profile.pass*=factor;profile.run*=factor;
   };
   for(let d=0;d<(timed?50:10)&&(!timed||seconds>0);d++){
@@ -174,13 +177,18 @@ export function playerAlive(s:Season):boolean{
   return !s.playoffs.some(f=>f.score&&(f.home===s.team||f.away===s.team)&&winner(f)!==s.team);
 }
 function clone(s:Season):Season{return JSON.parse(JSON.stringify(s)) as Season;}
+
+function fixtureCondition(s:Season,team:string){
+  const culture=teamCondition(s,team),staff=carouselRatings(s,team);
+  return {attack:culture.attack*staff.attack,defend:culture.defend*staff.defend};
+}
 /** Advance exactly one week/round, only after user game is resolved or when the user has a bye/is eliminated. */
 function advance(s:Season,random:()=>number){
   const matches=s.round?s.playoffs.filter(f=>f.round===s.round):s.fixtures.filter(f=>f.week===s.week);
   for(const f of matches)if(!f.score){
     f.box={};const health={book:s.injuries??{},events:[] as Injury[]};
-    f.score=simulateMatch(f.home,f.away,random,!!f.round,WEATHER[fixtureWeather(f.id,f.week,s.year)],f.box,s.rosters,f.week*24+Number(f.id.split('-')[1]),health,undefined,leagueSize(s)===40,!!f.round&&f.round!==roundsFor(s)[0],s.rules);
-    f.injuries=health.events;s.injuries=recoverGame(health.book,[f.home,f.away],health.events);
+    f.score=simulateMatch(f.home,f.away,random,!!f.round,WEATHER[fixtureWeather(f.id,f.week,s.year)],f.box,s.rosters,f.week*24+Number(f.id.split('-')[1]),health,undefined,leagueSize(s)===40,!!f.round&&f.round!==roundsFor(s)[0],s.rules,{[f.home]:fixtureCondition(s,f.home),[f.away]:fixtureCondition(s,f.away)});
+    f.injuries=health.events;s.injuries=recoverGame(health.book,[f.home,f.away],health.events);developAfterGame(s,f);
   }
   if(!s.round){
     if(s.week<seasonWeeks(s)){adjustCareer(s,random);s.week++;return;}
@@ -218,6 +226,7 @@ export function recordGame(s:Season,fixtureId:string,points:number,opponentPoint
   if(box)f.box=JSON.parse(JSON.stringify(box));
   f.injuries=injuries;next.injuries=recoverGame(next.injuries??{},[f.home,f.away],injuries);
   f.score=f.home===next.team?{home:points,away:opponentPoints}:{home:opponentPoints,away:points};
+  developAfterGame(next,f);
   next.stats.games++;if(next.career)next.career=earnCoachXP(next.career,points>opponentPoints);
   for(const key of Object.keys(stats) as (keyof typeof stats)[])next.stats[key]+=stats[key];
   advance(next,random);return next;
@@ -232,7 +241,7 @@ export function simulateWeek(s:Season,random:()=>number=Math.random):Season{
   const f=currentFixture(s);
   if(!f)return simulateRound(s,random);
   const box:BoxScore={},health={book:s.injuries??{},events:[] as Injury[]},conversions={home:0,away:0};
-  const score=simulateMatch(f.home,f.away,random,!!f.round,WEATHER[fixtureWeather(f.id,f.week,s.year)],box,s.rosters,f.week*24+Number(f.id.split('-')[1]),health,{user:s.team,difficulty:s.difficulty,conversions,training:coachTrainingFactors(s.career)},leagueSize(s)===40,!!f.round&&f.round!==roundsFor(s)[0],s.rules);
+  const score=simulateMatch(f.home,f.away,random,!!f.round,WEATHER[fixtureWeather(f.id,f.week,s.year)],box,s.rosters,f.week*24+Number(f.id.split('-')[1]),health,{user:s.team,difficulty:s.difficulty,conversions,training:coachTrainingFactors(s.career)},leagueSize(s)===40,!!f.round&&f.round!==roundsFor(s)[0],s.rules,{[f.home]:fixtureCondition(s,f.home),[f.away]:fixtureCondition(s,f.away)});
   const players=Object.values(box).filter(p=>p.team===s.team);
   const sums=(k:keyof typeof players[number])=>players.reduce((n,p)=>n+Number(p[k]??0),0);
   const home=f.home===s.team;
@@ -274,7 +283,7 @@ export function readSeason(raw:string|null):Season|null{
     if(s.rosters&&!goodRoster(s.rosters))return null;
     if(s.draft&&(!goodRoster(s.draft.rosters)||!Array.isArray(s.draft.order)||![16,24,40].includes(s.draft.order.length)||new Set(s.draft.order).size!==s.draft.order.length||!s.draft.order.every(validTeam)||!Array.isArray(s.draft.pool)||!Array.isArray(s.draft.picks)||s.draft.picks.length>s.draft.order.length*(s.draft.rounds??5)))return null;
     for(const f of [...s.fixtures,...s.playoffs])if(f.box&&Object.values(f.box).some(p=>!p||typeof p.id!=='string'||typeof p.name!=='string'||!validTeam(p.team)||STAT_KEYS.some(k=>!Number.isFinite(p[k]))))return null;
-    s.year??=2027;if(s.leagueSize===40){s.career??=newCareer(s.team,s.year);s.career.training=normalizeTraining(s.career.training);}s.rosters=withSalaries(normalizeRosters(s.rosters,leagueSize(s)===40));s.dynasty??=initialDynasty(s.year);s.history??=[];s.injuries??={};if(s.draft){s.draft.rosters=normalizeRosters(s.draft.rosters,s.draft.order.length===40);s.draft.scouted=normalizedScouting(s.draft);}
+    s.year??=2027;if(s.leagueSize===40){s.career??=newCareer(s.team,s.year);s.career.training=normalizeTraining(s.career.training);s.career.carousel=normalizeCarousel(s.career.carousel);}s.rosters=withSalaries(normalizeRosters(s.rosters,leagueSize(s)===40));s.dynasty??=initialDynasty(s.year);s.history??=[];s.injuries??={};s.development=normalizeDevelopment(s.development,s.rosters);for(const f of s.fixtures)if(f.score)recordRivalry(s,f);if(s.draft){s.draft.rosters=withSalaries(normalizeRosters(s.draft.rosters,s.draft.order.length===40));s.draft.scouted=normalizedScouting(s.draft);}
     return s;
   }catch{return null;}
 }

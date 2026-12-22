@@ -40,7 +40,7 @@ export function ageRosters(book:RosterBook|undefined,year:number,legacy:Legacy,i
      const target=33+Array.from(a.id).reduce((sum,c)=>sum+c.charCodeAt(0),0)%6;
      if(!careerEnd&&n<target)return next;
      legacy.retired.push({id:a.id,name:a.name,team,age:n,year,reason:careerEnd?'Career-ending injury':'Retired',hallOfFame:hallEligible(a.id,legacy)});
-     const rookie={...a,id:'replacement-'+year+'-'+a.id,name:'Rookie '+a.name.split(' ').at(-1),age:22,potential:86,rookieYear:year};
+     const rookie={...a,id:'replacement-'+year+'-'+a.id,name:'Rookie '+a.name.split(' ').at(-1),age:22,potential:86,rookieYear:year,contractYears:3};
      for(const k of statKeys)rookie[k]=Math.max(62,Math.min(78,a[k]-5));return rookie;
    };
    r[team]={offense:roster.offense.map(age),defense:roster.defense.map(age),reserves:roster.reserves?.map(age)};
