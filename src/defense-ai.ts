@@ -1,5 +1,6 @@
 import type { Point } from './simulation';
 import type { DifficultyId } from './teams';
+import type { DefenseDisguiseId } from './tactics';
 export type PlayRead={kind:'pass'|'run';index:number;receiver?:number;depth?:number;lane?:number;yards?:number};
 export type DefenseRead={receiver:number|null;depth:number;lane:number;message:string};
 /** Recognize repeated calls and targeted receivers, but only from completed historical reads. */
@@ -37,4 +38,16 @@ export function pursuitTarget(carrier:Point,previous:Point,defender:Point,dt:num
 }
 export function zoneThreat<T extends Point>(players:readonly T[],lane:number,depth:number):T|undefined{
   return players.filter(p=>Math.abs(p.y-lane)<=6).sort((a,b)=>Math.abs(a.y-lane)+Math.abs(a.x-depth)*.35-(Math.abs(b.y-lane)+Math.abs(b.x-depth)*.35))[0];
+}
+
+/** A look can be set from completed play history only, never the offense's current call. */
+export function chooseDefenseDisguise(history:readonly PlayRead[],actualScheme:'man'|'zone'|'blitz'|undefined,level:DifficultyId):DefenseDisguiseId{
+  if(level==='rookie'||level==='pro'||history.length<2)return 'none';
+  // More advanced defenses vary the shell more often, without extra RNG on audibles.
+  const frequency=level==='all-star'?3:2;
+  const recent=history.slice(-3),lastCall=recent.at(-1)!.index;
+  if((history.length+lastCall)%frequency!==0)return 'none';
+  if(actualScheme==='zone')return recent.some(p=>p.kind==='run')?'show-man':'show-blitz';
+  if(actualScheme==='blitz')return 'show-zone';
+  return recent.every(p=>p.kind==='pass')?'show-zone':'show-blitz';
 }

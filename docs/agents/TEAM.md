@@ -32,6 +32,8 @@ When assigning a task, supply the selected role profile, exact owner-approved re
 
 ## Status report format
 
+The chief of staff sends a friendly kickoff and proactive, conversational owner-facing updates roughly every 20–40 seconds when work produces meaningful new evidence. The lead relays those updates if needed. Keep updates grounded and explain what changes mean for the game; do not invent completion estimates or test results.
+
 - **Release / baseline:** version, branch or commit.
 - **Progress:** Completed, in progress, blocked, or not started (with evidence).
 - **Tests:** commands and actual results; list skipped/device-dependent checks.

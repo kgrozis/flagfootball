@@ -1,6 +1,6 @@
 import type { BallVisual } from './ball-visual';
 import { BALL_RENDER_MARGIN, CARRIER_RADIUS_X, CARRIER_RADIUS_Y, MAX_CARRIER_SCALE } from './ball-visual';
-import { fitCamera, projectMatch, type Bounds, type CameraFrame, type Viewport } from './camera';
+import { fitCamera, projectMatch, viewportScale, type Bounds, type CameraFrame, type Viewport } from './camera';
 import type { ReplayBuffer } from './replay';
 import type { Player, Point } from './simulation';
 
@@ -9,7 +9,10 @@ export type ReplayActorSnapshot={player:Player;active:boolean;holdsBall:boolean;
 export type ReplayVisualFrame={
   actors:ReplayActorSnapshot[];ball:BallVisual|undefined;onDefense:boolean;cam:CameraFrame;time:number
 };
-export type ReplayShot<F extends ReplayVisualFrame>={frame:F;progress:number;rate:number;ended:boolean};
+export type ReplayAngle='wide'|'pursuit'|'close';
+export type ReplayCameraMode='auto'|ReplayAngle;
+export const REPLAY_CAMERA_MODES: readonly ReplayCameraMode[] = ['auto','wide','pursuit','close'];
+export type ReplayShot<F extends ReplayVisualFrame>={frame:F;progress:number;rate:number;angle:ReplayAngle;ended:boolean};
 
 export const REPLAY_RATES={normal:.88,pass:.48,finish:.56} as const;
 export const REPLAY_HOLD_MS=450;
@@ -67,7 +70,7 @@ export function replayFrameAt<F extends ReplayVisualFrame>(frames:ReplayBuffer<F
 
 /** Reserve room for every actor (including receiver labels, flags and fatigue
  * badges), the scaled gold possession disc, and the complete airborne trail. */
-export function replaySubjects(frame:ReplayVisualFrame,field:MatchField):{bounds:Bounds;preferred:Point}{
+export function replaySubjects(frame:ReplayVisualFrame,field:MatchField,angle:ReplayAngle='pursuit'):{bounds:Bounds;preferred:Point}{
   const at=(p:Point)=>projectMatch(p,frame.onDefense,field);
   const bounds:Bounds={left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity};
   let focus:Point|undefined;
@@ -79,9 +82,9 @@ export function replaySubjects(frame:ReplayVisualFrame,field:MatchField):{bounds
   };
   for(const actor of frame.actors){
     const p=at(actor.player);
-    include(p,38,100,18);
+    include(p,46,112,22);
     if(actor.holdsBall){
-      include(p,CARRIER_RADIUS_X*MAX_CARRIER_SCALE+6,100,CARRIER_RADIUS_Y*MAX_CARRIER_SCALE+6);
+      include(p,CARRIER_RADIUS_X*MAX_CARRIER_SCALE+6,112,CARRIER_RADIUS_Y*MAX_CARRIER_SCALE+6);
       focus={x:p.x,y:p.y-20};
     }
   }
@@ -92,17 +95,18 @@ export function replaySubjects(frame:ReplayVisualFrame,field:MatchField):{bounds
   }
   if(!Number.isFinite(bounds.left))include(frame.cam,1,1,1);
   const center={x:(bounds.left+bounds.right)/2,y:(bounds.top+bounds.bottom)/2};
-  const preferred=focus?cross(center,focus,.58):center;
+  const preferred=focus&&angle!=='wide'?cross(center,focus,angle==='close'?.82:.58):center;
   return {bounds,preferred};
 }
 
 /** Eased pursuit with a slightly roomier broadcast composition than live play.
  * fitCamera guarantees a safety margin even if a receiver runs the other way. */
-export function replayCamera(frame:ReplayVisualFrame,field:MatchField,viewport:Viewport,previous?:CameraFrame,dt=16.67):CameraFrame{
-  const {bounds,preferred}=replaySubjects(frame,field);
+export function replayCamera(frame:ReplayVisualFrame,field:MatchField,viewport:Viewport,previous?:CameraFrame,dt=16.67,angle:ReplayAngle='pursuit'):CameraFrame{
+  const {bounds,preferred}=replaySubjects(frame,field,angle);
   const composed=fitCamera(bounds,preferred,previous??frame.cam,Math.max(0,dt),viewport,!previous);
   // Never zoom in so much that animated broadcast overlays crowd the actors.
-  return {...composed,zoom:Math.min(1.35,composed.zoom)};
+  const limit=(angle==='wide'?1.05:angle==='close'?1.48:1.35)*viewportScale(viewport);
+  return {...composed,zoom:Math.min(limit,composed.zoom)};
 }
 
 /** Solo instant replay only. Time dilation is presentation-local and advances
@@ -112,7 +116,7 @@ export class HdReplayDirector<F extends ReplayVisualFrame>{
   private held=0;
   private camera:CameraFrame|undefined;
   reset(){this.elapsed=0;this.held=0;this.camera=undefined;}
-  step(frames:ReplayBuffer<F>,delta:number,field:MatchField,viewport:Viewport):ReplayShot<F>|undefined{
+  step(frames:ReplayBuffer<F>,delta:number,field:MatchField,viewport:Viewport,mode:ReplayCameraMode='auto'):ReplayShot<F>|undefined{
     const first=frames.at(0),last=frames.at(frames.length-1);
     if(!first||!last||!frames.length)return undefined;
     const duration=Math.max(0,last.time-first.time),dt=Math.max(0,delta);
@@ -122,8 +126,10 @@ export class HdReplayDirector<F extends ReplayVisualFrame>{
     // the finish. The final pose holds briefly before returning to the result.
     const rate=finished?0:rendered.ball?.kind==='pass'?REPLAY_RATES.pass:
       duration-this.elapsed<FINISH_RAMP_MS?REPLAY_RATES.finish:REPLAY_RATES.normal;
-    this.camera=replayCamera(rendered,field,viewport,this.camera,dt);
-    const shot={frame:{...rendered,cam:{...this.camera}},progress:duration?clamp(this.elapsed/duration,0,1):1,rate,ended:finished&&this.held>=REPLAY_HOLD_MS};
+    const progress=duration?clamp(this.elapsed/duration,0,1):1;
+    const angle:ReplayAngle=mode==='auto'?(finished||progress>.84?'close':progress<.16?'wide':'pursuit'):mode;
+    this.camera=replayCamera(rendered,field,viewport,this.camera,dt,angle);
+    const shot={frame:{...rendered,cam:{...this.camera}},progress,rate,angle,ended:finished&&this.held>=REPLAY_HOLD_MS};
     if(finished)this.held+=dt;
     else this.elapsed=Math.min(duration,this.elapsed+dt*rate);
     return shot;

@@ -75,3 +75,57 @@ describe('HD lighting and precipitation',()=>{
     }
   });
 });
+
+describe('v1.3 environmental quality and cast shadows',()=>{
+  it('reduces cosmetic weather/update budgets but preserves every spectator and its identity',async()=>{
+    const {atmosphereBudget}=await import('../src/hd-atmosphere');
+    expect(atmosphereBudget('low').crowdInterval).toBeGreaterThan(atmosphereBudget('high').crowdInterval);
+    expect(atmosphereBudget('balanced').weatherScale).toBeGreaterThan(atmosphereBudget('low').weatherScale);
+    expect(atmosphereBudget('low').shadowLayers).toBeLessThan(atmosphereBudget('high').shadowLayers);
+    expect(createCrowdSections({...base,quality:'low'})).toEqual(createCrowdSections({...base,quality:'high'}));
+    const options:WeatherOptions={weather:'rain',night:true,time:2000,frame:{x:400,y:200,zoom:1},viewport:{width:1650,height:855}};
+    expect(weatherParticles({...options,quality:'low'}).length).toBeLessThan(weatherParticles({...options,quality:'balanced'}).length);
+    expect(weatherParticles({...options,quality:'high'}).length).toBe(180);
+    expect(weatherParticles({...options,quality:'low'}).length).toBeGreaterThan(0);
+  });
+  it('uses actual lamp positions for bounded opposing nighttime shadows',async()=>{
+    const {castShadowVectors}=await import('../src/hd-atmosphere');
+    const options={night:true,time:0,weather:'clear' as const,length:80,width:35,x:550,y:100};
+    const high=castShadowVectors({...options,quality:'high'});
+    expect(high).toHaveLength(2);
+    expect(high[0]!.strength).toBeGreaterThan(high[1]!.strength);
+    expect(high.every(s=>Math.hypot(s.dx,s.dy)<=22.001&&s.strength>0)).toBe(true);
+    expect(castShadowVectors({...options,x:800,y:90})).not.toEqual(high);
+    expect(castShadowVectors({...options,quality:'low'})).toHaveLength(1);
+    expect(castShadowVectors({...options,night:false,quality:'high'})).toHaveLength(1);
+  });
+  it('uses venue-safe aisles shared by crowd sections and grandstand stairs',async()=>{
+    const {crowdAisles}=await import('../src/hd-atmosphere');
+    for(const side of [-1,1] as const){
+      const aisles=crowdAisles(80,side);
+      expect(aisles.length).toBeGreaterThan(9);
+      expect(aisles.at(-1)).toBeLessThanOrEqual(80+(side===-1?8:6));
+      expect(aisles[1]!-aisles[0]!).toBeCloseTo(23*.39,10);
+    }
+  });
+});
+
+it('emits bounded replay-safe snow breath/foot marks, rain splashes and dive turf',async()=>{
+  const {playerEffectParticles}=await import('../src/hd-atmosphere');
+  const base={x:250,y:300,time:10,identity:'test',facing:'E' as const,pose:'run' as const};
+  let snow=playerEffectParticles({...base,weather:'snow'});
+  // Some breath cycles are between puffs, so sample a deterministic interval.
+  for(let t=200;t<1800&&!snow.some(p=>p.kind==='breath');t+=200)snow=playerEffectParticles({...base,time:t,weather:'snow'});
+  expect(snow.some(p=>p.kind==='breath')).toBe(true);
+  expect(snow.some(p=>p.kind==='footprint')).toBe(true);
+  const rain=playerEffectParticles({...base,weather:'rain'});
+  expect(rain.length).toBe(5);
+  expect(rain.every(p=>p.kind==='splash'&&p.alpha<=.64)).toBe(true);
+  expect(playerEffectParticles({...base,weather:'rain',quality:'low'}).length).toBeLessThan(rain.length);
+  expect(playerEffectParticles({...base,weather:'rain'})).toEqual(rain);
+  expect(playerEffectParticles({...base,weather:'clear',pose:'idle'})).toEqual([]);
+  const turf=playerEffectParticles({...base,weather:'clear',pose:'dive',poseProgress:.4});
+  expect(turf.length).toBe(8);
+  expect(turf.every(p=>p.kind==='turf'&&Math.hypot(p.x-base.x,p.y-base.y)<60)).toBe(true);
+  expect(playerEffectParticles({...base,pose:'dive',poseProgress:1})).toEqual([]);
+});

@@ -74,7 +74,7 @@
   display:flex;gap:4px;align-items:center;justify-content:center;width:100%;overflow:hidden;margin-bottom:5px;
 }
 .hd-enter-athlete{display:grid;justify-items:center;position:relative;width:clamp(19px,3.2vw,34px);animation:hd-entry-step .6s ease-out var(--delay,0ms) both;}
-.hd-enter-head{width:43%;height:clamp(7px,1vw,11px);background:linear-gradient(180deg,#342e32 0 27%,var(--skin) 28% 100%);border-radius:3px 3px 2px 2px;box-shadow:inset -2px -1px #3f273240;}
+.hd-enter-head{width:43%;height:clamp(7px,1vw,11px);background:linear-gradient(180deg,var(--hair,#342e32) 0 27%,var(--skin) 28% 100%);border-radius:3px 3px 2px 2px;box-shadow:inset -2px -1px #3f273240;}
 .hd-enter-legs{position:relative;width:49%;height:clamp(5px,1vw,10px);background:linear-gradient(90deg,#192939 0 40%,transparent 40% 60%,#233448 60% 100%);}
 .hd-enter-legs::after{content:"";position:absolute;bottom:0;left:-15%;right:-15%;height:30%;background:linear-gradient(90deg,#c5d7df 0 39%,transparent 39% 61%,#aabdc8 61% 100%);}
 .hd-enter-jersey {
@@ -95,7 +95,13 @@
 .hd-enter-number{font-size:clamp(10px,1.4vw,15px);font-weight:900;color:#fff;text-shadow:1px 1px #0b1526,-1px 0 #0b1526;position:relative;z-index:1;}
 .hd-enter-name,.hd-enter-star{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .hd-enter-name{font-size:clamp(12px,1.9vw,20px);font-weight:900;}
-.hd-enter-star{font-size:10px;color:#f5dc9b;margin-top:3px;}
+.hd-enter-star{font-size:10px;color:#f5dc9b;margin-top:4px;display:flex;align-items:center;justify-content:center;max-width:100%;gap:6px;}
+.hd-athlete-portrait{width:35px;height:35px;object-fit:contain;background:linear-gradient(145deg,#557387,#1b2e43 75%);border:1px solid #8aa4b275;border-radius:3px;image-rendering:pixelated;flex:none;}
+.hd-enter-star-text{min-width:0;text-align:left;display:grid;gap:2px;}
+.hd-star-name,.hd-star-ability{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;}
+.hd-star-name{font-size:11px;}
+.hd-star-ability{font-size:9px;color:#b9c9d3;}
+.hd-broadcast-touchdown .hd-athlete-portrait{width:46px;height:46px;border-color:var(--celebrate-trim,#d7c67a);}
 .hd-enter-center{display:grid;justify-items:center;gap:3px;text-align:center;}
 .hd-enter-kicker{font-size:9px;color:#a6bdce;letter-spacing:.16em;font-weight:bold;}
 .hd-enter-versus{font-weight:1000;font-size:30px;font-style:italic;letter-spacing:-2px;color:#f1da8b;line-height:1;text-shadow:0 3px #082034;}
@@ -127,6 +133,9 @@
 .arena .replay-banner{border-left:4px solid #d4bb69;border-radius:3px;box-shadow:0 2px 8px #1017218a;}
 .arena .replay-banner[data-speed] strong::after{content:"  ·  " attr(data-speed) "×";color:#f4eacc;font-size:10px;white-space:nowrap;}
 .arena .replay-banner[data-speed="0"] strong::after{content:"  ·  FREEZE FRAME";}
+.arena .replay-banner[data-speed][data-angle] strong::after{content:"  ·  " attr(data-angle) "  ·  " attr(data-speed) "×";text-transform:uppercase;}
+.arena .replay-banner[data-speed="0"][data-angle] strong::after{content:"  ·  " attr(data-angle) "  ·  FREEZE FRAME";}
+.arena .replay-banner::after{content:"";position:absolute;bottom:-1px;left:0;height:3px;background:#f4d477;width:var(--replay-progress,0%);pointer-events:none;}
 @keyframes hd-card-in{from{opacity:0;transform:translate(-50%,12px);}to{opacity:1;transform:translate(-50%,0);}}
 @keyframes hd-team-in{from{transform:translateX(-35px);opacity:0;}to{transform:translateX(0);opacity:1;}}
 @keyframes hd-team-in-reverse{from{transform:translateX(35px);opacity:0;}to{transform:translateX(0);opacity:1;}}
@@ -144,7 +153,12 @@
   .hd-broadcast-entrance{grid-template-columns:minmax(0,1fr) 42px minmax(0,1fr);padding:4px;gap:3px;}
   .hd-enter-team{padding:3px 1px;}
   .hd-enter-formation{gap:1px;margin-bottom:2px;}
-  .hd-enter-star{font-size:8px;margin-top:2px;}
+  .hd-enter-star{font-size:8px;margin-top:2px;gap:3px;}
+  .hd-athlete-portrait{width:23px;height:23px;}
+  .hd-star-name{font-size:9px;}
+  .hd-star-ability{font-size:7px;}
+  .hd-broadcast-touchdown .hd-athlete-portrait{width:26px;height:26px;}
+  .arena .replay-banner[data-speed][data-angle] strong::after{font-size:8px;}
   .hd-enter-name{font-size:11px;}
   .hd-enter-kicker{font-size:6px;letter-spacing:0;}
   .hd-enter-versus{font-size:17px;letter-spacing:0;}

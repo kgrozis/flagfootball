@@ -1,7 +1,7 @@
 import { describe,it,expect } from 'vitest';
-import { HdReplayDirector,interpolateReplayFrame,replayFrameAt,replaySubjects,replayCamera,REPLAY_RATES,REPLAY_HOLD_MS,type ReplayVisualFrame } from '../src/hd-replay';
+import { HdReplayDirector,interpolateReplayFrame,replayFrameAt,replaySubjects,replayCamera,REPLAY_RATES,REPLAY_HOLD_MS,REPLAY_CAMERA_MODES,type ReplayVisualFrame } from '../src/hd-replay';
 import { ReplayBuffer } from '../src/replay';
-import { GAME_VIEWPORT, projectMatch } from '../src/camera';
+import { GAME_VIEWPORT, projectMatch, relativeCameraZoom } from '../src/camera';
 import { FIELD,BIG_FIELD,type Player } from '../src/simulation';
 import type { BallVisual } from '../src/ball-visual';
 
@@ -86,5 +86,40 @@ describe('HD cinematic replay',()=>{
     expect(elapsed).toBeLessThan(3000);
     director.reset();
     expect(director.step(buffer,16,FIELD,GAME_VIEWPORT)).toMatchObject({progress:0,ended:false});
+  });
+});
+
+
+describe('v1.3 replay camera presets',()=>{
+  it('automatically composes opening, pursuit and final shots, or honors a selected preset',()=>{
+    const a=frame(0,[actor(player(0,15,12),true)]);
+    const b=frame(200,[actor(player(0,15,12))],pass(25,.2));
+    const c=frame(900,[actor(player(1,24,14),true)]);
+    const buffer=recorder(a,b,c);
+    for(const mode of REPLAY_CAMERA_MODES){
+      const director=new HdReplayDirector<ReturnType<typeof frame>>(),angles=new Set<string>();
+      let shot=director.step(buffer,16,FIELD,GAME_VIEWPORT,mode)!;
+      for(let elapsed=16;elapsed<4000&&!shot.ended;elapsed+=16){
+        angles.add(shot.angle);shot=director.step(buffer,16,FIELD,GAME_VIEWPORT,mode)!;
+      }
+      expect(shot.ended).toBe(true);
+      expect(angles).toEqual(new Set(mode==='auto'?['wide','pursuit','close']:[mode]));
+    }
+  });
+  it('every camera preset keeps all players and ball in view at each graphics quality',()=>{
+    const a=frame(10,[actor(player(0,15,12),true),actor(player(1,19,14))]);
+    const angles=['wide','pursuit','close'] as const;
+    for(const angle of angles){
+      const standard=replayCamera(a,FIELD,GAME_VIEWPORT,undefined,16,angle);
+      for(const viewport of [{width:1100,height:570},{width:2200,height:1140},{width:3840,height:1990}]){
+        const camera=replayCamera(a,FIELD,viewport,undefined,16,angle),{bounds}=replaySubjects(a,FIELD,angle);
+        expect(relativeCameraZoom(camera.zoom,viewport)).toBeCloseTo(standard.zoom,3);
+        expect((bounds.left-camera.x)*camera.zoom).toBeGreaterThanOrEqual(-viewport.width*.87/2-.001);
+        expect((bounds.right-camera.x)*camera.zoom).toBeLessThanOrEqual(viewport.width*.87/2+.001);
+        expect((bounds.top-camera.y)*camera.zoom).toBeGreaterThanOrEqual(-viewport.height*.73/2-.001);
+        expect((bounds.bottom-camera.y)*camera.zoom).toBeLessThanOrEqual(viewport.height*.73/2+.001);
+      }
+    }
+    expect(replayCamera(a,FIELD,GAME_VIEWPORT,undefined,16,'wide').zoom).toBeLessThan(replayCamera(a,FIELD,GAME_VIEWPORT,undefined,16,'close').zoom);
   });
 });

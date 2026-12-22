@@ -31,7 +31,29 @@ export const STADIUMS:Record<string,Stadium>={
 // Expansion stadium palettes and architecture are derived from the original fictional clubs.
 const styles:StadiumStyle[]=['winter','coastal','castle','foundry','prairie','skyline','brick','winter','harbor','ridge','music','prairie','mountain','mountain','desert','ranch'];
 const venueNames=['Snowbelt Arena','Trident Harbor','Blackwing Stadium','Motorworks Field','Gold Rush Grounds','Meteor Landing','Falcon Hill','Cinderworks','Harpoon Point','Railroad Park','Rhythm Bowl','Cyclone Junction','Bighorn Valley','Salt Summit','Desert Dash','Bison Range'];
-TEAMS.slice(24).forEach((t,i)=>{const c=parseInt(t.color.slice(1),16),trim=parseInt(t.trim.slice(1),16);STADIUMS[t.id]=venue(venueNames[i]!,styles[i]!,0x233b48,c,0x314052,c,[0x31774b,0x3d8c57],trim,3+i%4,t.abbr);});
+// The expansion clubs no longer share the same flat background and turf palette.
+// Environment-specific stone, track and plant colors are mixed with the club colors.
+const blend=(a:number,b:number,k:number)=>[16,8,0].reduce((out,shift)=>out|(Math.round((a>>shift&255)*(1-k)+(b>>shift&255)*k)<<shift),0);
+const regionalPalette:Partial<Record<StadiumStyle,[number,number,number,number,number]>>={
+  winter:[0x40566c,0x829fb2,0x416078,0x337f58,0x468d68],
+  coastal:[0x29707b,0xc8b990,0x25666d,0x3d8658,0x4d9c67],
+  castle:[0x4b4b59,0x767986,0x3e455c,0x317b50,0x488e59],
+  foundry:[0x3e4045,0x806f5d,0x454649,0x387b4d,0x4b945b],
+  prairie:[0x786943,0xb5996b,0x60523e,0x48864b,0x5c9855],
+  skyline:[0x333e52,0x647b93,0x3a4a65,0x2c7953,0x398f5e],
+  brick:[0x694d43,0x9b7462,0x60443e,0x389059,0x4f9e69],
+  harbor:[0x34566d,0x7394aa,0x384e72,0x327c59,0x428f65],
+  ridge:[0x44586b,0x839aab,0x4c6480,0x357c4f,0x518f5b],
+  music:[0x554751,0x956f66,0x6c4d54,0x367e50,0x489659],
+  mountain:[0x455360,0x778c9d,0x56677b,0x2b7954,0x438c60],
+  desert:[0x956341,0xc39d68,0x745946,0x518b50,0x659f58],
+  ranch:[0x746147,0xb28b59,0x655747,0x438351,0x55955d]
+};
+TEAMS.slice(24).forEach((t,i)=>{
+  const c=parseInt(t.color.slice(1),16),trim=parseInt(t.trim.slice(1),16),style=styles[i]!;
+  const [ground,track,wall,g1,g2]=regionalPalette[style]??[0x233b48,0x6b8390,0x314052,0x31774b,0x3d8c57];
+  STADIUMS[t.id]=venue(venueNames[i]!,style,blend(ground,c,.12),blend(track,trim,.14),blend(wall,c,.22),blend(wall,c,.7),[g1,g2],trim,3+i%4,t.abbr);
+});
 STADIUMS['neutral']=venue('Champions Plaza','skyline',0x263440,0x748a98,0x3b4a61,0x566ca2,[0x2d8050,0x3b925e],0xffd77a,6,'RF');
 STADIUMS['consolation']=venue('Comet Bowl','dome',0x252f50,0x7167a7,0x353759,0x6860a4,[0x31774b,0x3d8c57],0xf2cb81,5,'CB');
 export function stadiumFor(id:string):Stadium{return STADIUMS[id]??STADIUMS.lake!;}

@@ -1,13 +1,13 @@
 import {describe,expect,test} from 'vitest';
-import {ATHLETE_SIZE, ATHLETE_ORIGIN, ATHLETE_DIRECTIONS, athleteFacing, athleteFrame, rasterAthlete, type AthleteAppearance, type AthletePose} from '../src/hd-athletes';
+import {ATHLETE_SIZE, ATHLETE_ORIGIN, ATHLETE_DIRECTIONS, ATHLETE_POSE_FRAMES, athleteFacing, athleteFrame, athleteScale, MAX_ATHLETE_SCALE, rasterAthlete, rasterAthletePortrait, athleteTraits, type AthleteAppearance, type AthletePose} from '../src/hd-athletes';
 
 const athlete:AthleteAppearance={identity:'lake-city-1',number:87,color:0x235eac,trim:0xf8d877,flagColor:0xffd34a};
-const poses:AthletePose[]=['idle','run','snap','throw','catch','pull','tired','celebrate'];
+const poses:AthletePose[]=['idle','run','snap','throw','catch','pull','dive','tired','celebrate'];
 const unique=(rasters:Uint8ClampedArray[])=>new Set(rasters.map(r=>Buffer.from(r).toString('base64'))).size;
 describe('HD athlete art',()=>{
   test('raster fits true 64×64 transparent frame and established turf anchors',()=>{
     for(const dir of ATHLETE_DIRECTIONS)for(const pose of poses){
-      for(let frame=0;frame<8;frame++){
+      for(let frame=0;frame<ATHLETE_POSE_FRAMES[pose].count;frame++){
         const r=rasterAthlete(athlete,dir,pose,frame);
         expect(r.length).toBe(64*64*4);
         expect(r[3]).toBe(0);expect(r[r.length-1]).toBe(0);
@@ -37,17 +37,34 @@ describe('HD athlete art',()=>{
   test('directional walking and all action poses have unique artwork',()=>{
     const runs=ATHLETE_DIRECTIONS.map(d=>rasterAthlete(athlete,d,'run',3));
     expect(unique(runs)).toBe(8);
-    const cycle=Array.from({length:8},(_,i)=>rasterAthlete(athlete,'SE','run',i));
-    expect(unique(cycle)).toBe(8);
-    expect(unique(poses.map(p=>rasterAthlete(athlete,'SE',p,1)))).toBe(8);
+    for(const pose of poses){
+      const count=ATHLETE_POSE_FRAMES[pose].count;
+      expect(count).toBeGreaterThanOrEqual(6);expect(count).toBeLessThanOrEqual(12);
+      for(const dir of ATHLETE_DIRECTIONS)expect(unique(Array.from({length:count},(_,i)=>rasterAthlete(athlete,dir,pose,i))),pose+' '+dir).toBe(count);
+    }
+    expect(unique(poses.map(p=>rasterAthlete(athlete,'SE',p,1)))).toBe(poses.length);
+  });
+  test('identity traits span distinct builds, complexions and hair; matching portraits retain their uniform',()=>{
+    const traits=Array.from({length:256},(_,i)=>athleteTraits('player-'+i));
+    for(const field of ['build','skin','haircut','height'] as const)expect(new Set(traits.map(t=>t[field])).size).toBeGreaterThanOrEqual(3);
+    const portrait=rasterAthletePortrait(athlete),same=rasterAthletePortrait({...athlete});
+    expect(portrait.length).toBe(64*64*4);expect(portrait).toEqual(same);
+    expect(portrait).not.toEqual(rasterAthletePortrait({...athlete,identity:'another-player'}));
+    expect(portrait).not.toEqual(rasterAthletePortrait({...athlete,color:'#a42216'}));
   });
   test('maps projected screen movement to eight directional sprites',()=>{
     const motion=[[0,-3],[3,-3],[3,0],[3,3],[0,3],[-3,3],[-3,0],[-3,-3]];
     expect(motion.map(([x,y])=>athleteFacing(x!,y!))).toEqual(ATHLETE_DIRECTIONS);
     expect(athleteFacing(0,0,'SW')).toBe('SW');
     expect(athleteFacing(NaN,1,'NE')).toBe('NE');
-    expect(athleteFrame('run',74*8)).toBe(0);
-    expect(athleteFrame('run',-74)).toBe(7);
+    expect(athleteFrame('run',ATHLETE_POSE_FRAMES.run.period*ATHLETE_POSE_FRAMES.run.count)).toBe(0);
+    expect(athleteFrame('run',-ATHLETE_POSE_FRAMES.run.period)).toBe(11);
+    expect(athleteFrame('throw',999,0)).toBe(0);
+    expect(athleteFrame('throw',0,.5)).toBe(4);
+    expect(athleteFrame('throw',0,1)).toBe(7);
+    expect(athleteFrame('dive',0,1.1)).toBe(7);
+    expect(athleteScale(.4)).toBeLessThanOrEqual(MAX_ATHLETE_SCALE);
+    expect(athleteScale(.4)).toBeGreaterThan(athleteScale(1.5));
   });
 });
 

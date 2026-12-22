@@ -1,8 +1,25 @@
 # Retro Flag 🏈
 
-**v1.2 — Game Day Edition**
+**v1.3 — League Legends: HD Edition**
 
 An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 40 original teams, a full league season, and six difficulty levels. Built as a father-son project.
+
+## What's new in 1.3
+
+- **HD-2D, upgraded:** original, more detailed 64 × 64 player sprites in eight directions, with 6–12 pose frames, varied faces/builds/numbers, prominent flags and a dedicated dive animation. Enhanced team venues, weather-sensitive turf, grandstands, moving shadows, crowds, video boards and athlete portraits. Cosmetic snow breath and footprints, rain splashes, diving turf particles and championship fireworks add atmosphere. No change to the yard-based rules engine or the original diagonal projection.
+- **Graphics presets and cameras:** select Low (1100 × 570), Medium (1650 × 855, the default), High (2200 × 1140), or Ultra (3840 × 1990, an experimental 4K-wide backing store) from the match toolbar. Dynamic follows the ball while fitting the passing pocket and receivers; Full field stays wide; Broadcast gives a roomier pursuit view. Preferences are local and persist. Solo replay offers Auto, Wide, Pursuit and Close framing with slow motion. These are not different 3D viewpoints.
+- **New on-field tactics:** pre-snap receiver hot routes, including slant-and-go and out-and-up double moves; play action with a fake handoff that keeps the ball with the QB and briefly delays throwing; show man, zone or blitz on defense before executing the selected coverage. Play action cannot be used in pass-only zones or stacked with a pump fake. Hot routes, play action and disguise reset with the down. Online tactics use the server's role/phase checks; disguise is visual deception, not concealed data against a modified client.
+- **Dynasty depth:** player chemistry, personalities and morale, bounded effects on play and simulation, one weekly training session (including byes and eligible playoff rounds), player development toward potential, contract years/negotiation and expiring contracts, coordinator recruitment with staff movement history, and rivalry series trophies based on actual scores. Existing season saves migrate; old seasons retain their schedule.
+- **Gamepad support:** standard-mapped gamepads control gameplay in compatible browsers alongside keyboard/touch. Menus still use mouse, keyboard or touch; physical controller support and device frame rates are not certified.
+
+### How to play 1.3
+
+- Before snapping a pass, select a receiver in **Hot route receiver**, then choose a route; the field diagram changes immediately. **Play action** enables a fake handoff on eligible downs. Wait until the passing controls activate, then throw. On defense, pick the actual call, then use **Show coverage** to disguise the pre-snap alignment.
+- On a standard Xbox-style / PlayStation-style controller: left stick or D-pad moves. A / Cross snaps, pulls a flag or continues; in the QB pocket A/B/X/Y (Cross/Circle/Square/Triangle) target receivers 1–4. Left bumper audibles before the snap or pump fakes; right bumper jukes/sprints. Triggers cycle plays/coverages before the snap. On defense B/Circle dives, X/Square contests a pass and Y/Triangle switches defender. A/B choose the extra point. Start calls timeout; Back/Share declares a legal punt. Neutralize the stick/buttons after reconnecting.
+- In **Season**, open Player development, Contract negotiations, League coaching carousel and Rivalry trophies & history to manage your club. Training is a once-per-week decision; standalone Training practice remains separate from dynasty. Pick boosts based on actual player needs.
+- Start on Medium or Low for older/mobile devices; High/Ultra use more resources. No guaranteed 60 FPS or physical iOS performance claims.
+
+See [the 1.3 acceptance plan](docs/v1.3-plan.md) for scope, evidence and deferred work.
 
 ## What's new in 1.2
 
@@ -53,8 +70,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# Optional: to play the v1.2 feature branch before it merges:
-# git switch --track origin/feature/retro-flag-v1.2
+# Optional: to play the v1.3 feature branch before it merges:
+# git switch --track origin/feature/retro-flag-v1.3
 npm ci
 npm run dev
 ```

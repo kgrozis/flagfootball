@@ -42,3 +42,57 @@ describe('HD stadium presentation',()=>{
     expect(boardView({...state,quarter:5,excited:-2}).excited).toBe(0);
   });
 });
+
+describe('v1.3 venue detail and celebration',()=>{
+  it('adds actual stair geometry outside both sidelines',async()=>{
+    const {grandstandTiers}=await import('../src/hd-stadium');
+    const tiers=grandstandTiers(80,35,7);
+    expect(tiers.filter(t=>t.side===-1)).toHaveLength(7);
+    expect(tiers.filter(t=>t.side===1)).toHaveLength(3);
+    expect(tiers.every(t=>t.back<t.front&&(t.front<0||t.back>35))).toBe(true);
+  });
+  it('derives many original crest silhouettes and colorful expansion stadium palettes',async()=>{
+    const {clubCrestStyle}=await import('../src/hd-stadium');
+    const {defaultDesign}=await import('../src/customization');
+    expect(new Set(TEAMS.map(t=>clubCrestStyle(STADIUMS[t.id]!,defaultDesign(t.id)))).size).toBe(8);
+    expect(new Set(TEAMS.slice(24).map(t=>STADIUMS[t.id]!.ground)).size).toBeGreaterThan(12);
+    expect(new Set(TEAMS.slice(24).map(t=>STADIUMS[t.id]!.grass.join('|'))).size).toBeGreaterThan(8);
+  });
+  it('keeps game scores accessible while the stadium board reacts to current events',async()=>{
+    const {boardMessage,stadiumBudget}=await import('../src/hd-stadium');
+    const state={time:3100,homeScore:18,awayScore:3,clock:'0:55',quarter:3,excited:.9,homeAbbr:'LKC',awayAbbr:'RHK'};
+    expect(boardMessage(state)).toBe('');
+    expect(boardMessage({...state,event:'touchdown',celebratingAbbr:'LKC'})).toBe('TOUCHDOWN · LKC');
+    expect(boardMessage({...state,event:'interception',celebratingAbbr:'RHK'})).toBe('INTERCEPTION · RHK');
+    expect(boardMessage({...state,event:'halftime'})).toBe('HALFTIME');
+    expect(boardView({...state,event:'final'}).score).toBe('LKC 18  ·  03 RHK');
+    expect(stadiumBudget('low').bladeDensity).toBeLessThan(stadiumBudget('balanced').bladeDensity);
+    expect(stadiumBudget('low').celebrationParticles).toBeGreaterThan(0);
+    expect(stadiumBudget('high').celebrationParticles).toBeGreaterThan(stadiumBudget('low').celebrationParticles);
+  });
+});
+
+it('does not make the home mascot celebrate a rival scoring play',async()=>{
+  const {mascotCelebrates}=await import('../src/hd-stadium');
+  const {defaultDesign}=await import('../src/customization');
+  const design=defaultDesign('lake'),state={time:4000,homeScore:6,awayScore:12,clock:'1:50',quarter:2,excited:.6,event:'touchdown' as const,celebratingAbbr:design.abbr};
+  expect(mascotCelebrates(state,design,STADIUMS.lake!)).toBe(true);
+  expect(mascotCelebrates({...state,celebratingAbbr:'RHK'},design,STADIUMS.lake!)).toBe(false);
+  expect(mascotCelebrates({...state,celebratingAbbr:'RHK'},design,STADIUMS.neutral!)).toBe(true);
+  expect(mascotCelebrates({...state,event:'halftime'},design,STADIUMS.lake!)).toBe(false);
+});
+
+it('restricts bounded decorative fireworks to actual championship finals',async()=>{
+  const {stadiumFireworks,boardMessage}=await import('../src/hd-stadium');
+  const {defaultDesign}=await import('../src/customization');
+  const o={length:80,width:35,stadium:STADIUMS.neutral!,design:defaultDesign('lake'),night:true};
+  const state={time:1300,homeScore:24,awayScore:12,clock:'0:00',quarter:4,excited:1,focusYard:20,event:'final' as const,championship:true};
+  const sparks=stadiumFireworks(o,state);
+  expect(sparks).toHaveLength(60);
+  expect(stadiumFireworks(o,{...state,championship:false})).toEqual([]);
+  expect(stadiumFireworks(o,{...state,event:'touchdown'})).toEqual([]);
+  expect(stadiumFireworks({...o,quality:'low'},state)).toHaveLength(20);
+  expect(stadiumFireworks(o,state)).toEqual(sparks);
+  expect(sparks.every(s=>s.alpha>=0&&s.alpha<=.64&&Number.isFinite(s.x)&&Number.isFinite(s.y))).toBe(true);
+  expect(boardMessage(state)).toBe('CHAMPIONSHIP FINAL');
+});

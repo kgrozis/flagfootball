@@ -1,13 +1,15 @@
+import './v13-dynasty.css';
+import { TRAINING_FOCUS, canTrain, trainWeek, trainingKey, cultureOf, condition, matchCondition, personality, type TrainingFocus } from './development';
 import './v12-dynasty.css';
 import { COACH_SKILLS, normalizeTraining, unlockCoachSkill, skillBonuses } from './coach-skills';
 import { combineReport, normalizedScouting, scoutingBudget } from './draft-combine';
 import { scoutingReport, type ScoutingReport } from './scouting';
 import { DEFAULT_RULES,parseRules,type LeagueRules,clubDesign,currentDesigns,validateDesigns,parseDesign,saveDesigns,STYLES,FAN_TYPES } from './customization';
 import { CONFERENCES, conferencesFor, divisionOf, divisionRivals, rivalryName, powerRankings } from './conferences';
-import { SALARY_CAP, capFor, annualSalary, payroll, rosterPlayers, tradePlayer, signFreeAgent, releasePlayer, initialDynasty } from './dynasty';
+import { SALARY_CAP, capFor, annualSalary, payroll, rosterPlayers, tradePlayer, signFreeAgent, releasePlayer, initialDynasty, contractYears, askingSalary, negotiateContract } from './dynasty';
 import { allStarEligible, showcase, simulateAllStar } from './allstar';
 import { leagueLegacy } from './legacy';
-import { acceptJob,hireCoordinator,coachFor,staffRatings } from './career';
+import { acceptJob,hireCoordinator,coachFor,staffRatings,coachingMarket,recruitCoordinator,opponentStaff } from './career';
 import { awardRaces, statLeaders, championshipMVP, teamAwards, weeklyPlayers, seasonBox } from './awards';
 import { beginDraft, selectProspect, finishDraft, draftChoices, draftComplete, replacement, draftRounds, scoutProspect } from './draft';
 import { overall, athleteRatings, rosterFor } from './rosters';
@@ -102,6 +104,16 @@ export class LeagueUI {
     byId('season-hero').after(makeScoutPanel('season-scouting'));
     const tree=element('section','coach-tree');tree.id='coach-skill-tree';byId('coach-staff').after(tree);
     const combine=element('div','combine-status');combine.id='combine-status';byId('draft-progress').after(combine);
+    const development=element('details','league-section legend-panel');development.id='development-panel';development.append(element('summary','','Player development · chemistry, morale and weekly training'),element('div','legend-content'));byId('season-stats').after(development);
+    const contract=element('details','league-section legend-panel');contract.id='contract-panel';contract.append(element('summary','','Contract negotiations'),element('div','legend-content'));byId('front-office').after(contract);
+    const rivalry=element('details','league-section legend-panel');rivalry.id='rivalry-trophies';rivalry.append(element('summary','','Rivalry trophies & history'),element('div','legend-content'));byId('season-hero').after(rivalry);
+    const carousel=element('section','coach-tree');carousel.id='carousel-panel';byId('coach-staff').after(carousel);
+    const agentOffer=element('div','agent-offer');agentOffer.id='free-agent-offer';agentOffer.hidden=true;
+    const years=element('select');years.id='fa-years';years.append(...[1,2,3,4].map(y=>new Option(y+' yr',String(y))));years.value='2';
+    const annual=element('input');annual.id='fa-salary';annual.type='number';annual.min='1';annual.max='30';annual.step='1';
+    const yearLabel=element('label','','Contract term');yearLabel.append(years);const salaryLabel=element('label','','Offer ($M/year)');salaryLabel.append(annual);
+    agentOffer.append(yearLabel,salaryLabel,element('small','section-note'));byId('transaction-submit').before(agentOffer);
+    for(const id of ['trade-target','fa-years'])byId(id).addEventListener('change',()=>this.refreshFreeAgentOffer());
     this.updateNav();this.setupCreator();
     for(const id of ['playoff-teams','consolation-option','exhibition-format'])select(id).addEventListener('change',()=>this.filterSetupTeams());
   }
@@ -229,7 +241,7 @@ export class LeagueUI {
     const match=currentFixture(this.season);
     if(!match){this.season=simulateRound(this.season);this.save();this.renderSeason();return;}
     this.activeFixtureId=match.id;this.activeRound=match.round?(match.round==='Championship'?playoffGameName(match):match.round+' · '+playoffGameName(match)):'WEEK '+match.week+(leagueSize(this.season)===40?rivalryName(match.home,match.away)?' · '+rivalryName(match.home,match.away):'':isRivalry(match.home,match.away)?' · RIVALRY':'');this.recorded=false;
-    const settings:MatchSettings={home:this.season.team,away:other(match,this.season.team).id,difficulty:this.season.difficulty,playoff:!!match.round,date:leagueDate(match.week,this.season.year),weather:fixtureWeather(match.id,match.week,this.season.year),venue:leagueSize(this.season)===40&&!!match.round&&match.round!==roundsFor(this.season)[0]?(match.consolation?'consolation':'neutral'):match.home,timed:leagueSize(this.season)===40,quarterSeconds:(this.season.rules?.quarterMinutes??3)*60,penalties:this.season.rules?.penalties??true,crowdSupport:(()=>{const row=standings(this.season!).find(r=>r.team===match.home)!;const n=row.wins+row.losses+row.ties;return n?(row.wins+row.ties*.5)/n:.5;})(),staff:leagueSize(this.season)===40?staffRatings(this.season.career,this.season.team,this.season.year??2027):undefined,cpuStaff:leagueSize(this.season)===40?staffRatings(undefined,other(match,this.season.team).id,this.season.year??2027):undefined,night:fixtureNight(match.id,match.week,this.season.year),rosters:this.season.rosters,injuries:this.season.rules?.injuries??true,injuryBook:this.season.injuries};
+    const settings:MatchSettings={home:this.season.team,away:other(match,this.season.team).id,difficulty:this.season.difficulty,playoff:!!match.round,date:leagueDate(match.week,this.season.year),weather:fixtureWeather(match.id,match.week,this.season.year),venue:leagueSize(this.season)===40&&!!match.round&&match.round!==roundsFor(this.season)[0]?(match.consolation?'consolation':'neutral'):match.home,timed:leagueSize(this.season)===40,quarterSeconds:(this.season.rules?.quarterMinutes??3)*60,penalties:this.season.rules?.penalties??true,crowdSupport:(()=>{const row=standings(this.season!).find(r=>r.team===match.home)!;const n=row.wins+row.losses+row.ties;return n?(row.wins+row.ties*.5)/n:.5;})(),staff:leagueSize(this.season)===40?staffRatings(this.season.career,this.season.team,this.season.year??2027):undefined,cpuStaff:leagueSize(this.season)===40?opponentStaff(this.season,other(match,this.season.team).id):undefined,playerCondition:matchCondition(this.season,[this.season.team,other(match,this.season.team).id]),night:fixtureNight(match.id,match.week,this.season.year),rosters:this.season.rosters,injuries:this.season.rules?.injuries??true,injuryBook:this.season.injuries};
     this.startMatch(settings);this.show('game');
   }
   /** Called once when the live game reaches its final score, before the player can leave. */
@@ -267,11 +279,20 @@ export class LeagueUI {
     if(Array.from(target.options).some(o=>o.value===previous))target.value=previous;
     label('transaction-submit',mode==='trade'?'Propose trade':mode==='sign'?'Sign free agent':'Release player');
     btn('transaction-submit').disabled=!!s.draft||!!s.round&&!s.finished||!own||(mode!=='release'&&!target.value);
+    this.refreshFreeAgentOffer();
+  }
+  private refreshFreeAgentOffer(){
+    const s=this.season;if(!s)return;
+    const holder=byId('free-agent-offer'),isFree=select('transaction-type').value==='sign',agent=(s.dynasty??initialDynasty(s.year)).freeAgents.find(p=>p.id===select('trade-target').value);
+    holder.hidden=!isFree||!agent;if(!agent||!isFree)return;
+    const wanted=askingSalary(s,agent,Number(select('fa-years').value),true);
+    byId<HTMLInputElement>('fa-salary').value=String(wanted);
+    holder.querySelector('small')!.textContent='Agent asks $'+wanted+'M/year for this term. Submit a counteroffer or accept.';
   }
   private transact(){
     const s=this.season;if(!s)return;const mode=select('transaction-type').value,own=select('trade-own').value,target=select('trade-target').value;
     if(mode==='release'&&!window.confirm('Release this player and sign a minimum-salary reserve?'))return;
-    const result=mode==='trade'?tradePlayer(s,own,select('trade-partner').value,target):mode==='sign'?signFreeAgent(s,own,target):releasePlayer(s,own);
+    const result=mode==='trade'?tradePlayer(s,own,select('trade-partner').value,target):mode==='sign'?signFreeAgent(s,own,target,{years:Number(select('fa-years').value),salary:Number(byId<HTMLInputElement>('fa-salary').value)}):releasePlayer(s,own);
     this.season=result.season;if(result.ok){this.save();this.renderSeason();}label('transaction-feedback',result.message);
   }
   private renderPower(){
@@ -288,7 +309,7 @@ export class LeagueUI {
     const own=select('trade-own'),previous=own.value;
     own.replaceChildren(...players.map(a=>new Option(a.position+' · '+a.name+' · '+overall(a)+' OVR · $'+annualSalary(a)+'M',a.id)));
     if(players.some(a=>a.id===previous))own.value=previous;
-    const list=byId('payroll-list');list.replaceChildren(...players.map(a=>element('span','payroll-chip',a.position+' · '+a.name+' · $'+annualSalary(a)+'M')));
+    const list=byId('payroll-list');list.replaceChildren(...players.map(a=>element('span','payroll-chip',a.position+' · '+a.name+' · $'+annualSalary(a)+'M · '+contractYears(a)+' yr')));
     const log=byId('transaction-log');log.replaceChildren(...(s.dynasty?.transactions??[]).slice(0,6).map(t=>element('p','section-note',t.year+' W'+t.week+' · '+t.detail)));
     this.renderTransactionChoices();
     const conf=byId('conference-standings'),rows=standings(s);conf.replaceChildren();byId('conference-section').hidden=leagueSize(s)<24;
@@ -310,6 +331,64 @@ export class LeagueUI {
       label('all-star-result',s.allStar?'Final · Atlantic '+s.allStar.atlantic+' – '+s.allStar.continental+' Continental':'Conference stars selected using regular-season performance. Exhibition; does not affect playoff seeding or career stats.');
       btn('all-star-play').hidden=btn('all-star-sim').hidden=!!s.allStar;
     }
+  }
+  private renderDevelopment(s:Season){
+    const content=byId('development-panel').querySelector('.legend-content')!,players=rosterPlayers(rosterFor(s.team,s.rosters)),current=s.development?.lastTraining[s.team];
+    const average=(key:'chemistry'|'morale')=>Math.round(players.reduce((sum,a)=>sum+cultureOf(s,s.team,a)[key],0)/Math.max(1,players.length));
+    const head=element('div','legend-summary');head.append(element('b','legend-meter','Team chemistry '+average('chemistry')+'%'),element('b','legend-meter','Team morale '+average('morale')+'%'));
+    const details=element('p','section-note','Players grow familiar with their club, respond differently to wins and losses, and carry a small rating modifier into games. Traded players must settle into a new team.');
+    const focus=element('select');focus.id='training-focus';for(const [id,f] of Object.entries(TRAINING_FOCUS))focus.append(new Option(f.label,id));
+    const practice=element('button','primary','Run weekly training');practice.id='training-submit';practice.type='button';practice.disabled=!canTrain(s);
+    const training=element('div','legend-form');const trainingLabel=element('label','','Training focus');trainingLabel.append(focus);training.append(trainingLabel,practice);
+    const feedback=element('p','section-note',current?.key===trainingKey(s)?'Completed: '+TRAINING_FOCUS[current.focus].label+(current.improved.length?' · +1 development: '+current.improved.join(', '):' · team culture session'):canTrain(s)?'One session per week (including byes), or playoff round. Healthy eligible players can improve by one point up to their potential.':'Training is unavailable during the draft or offseason.');feedback.id='training-feedback';
+    practice.addEventListener('click',()=>{if(!this.season)return;this.season=trainWeek(this.season,focus.value as TrainingFocus);this.save();this.renderSeason();});
+    const table=element('div','legend-player-table');table.setAttribute('aria-label','Player morale and chemistry');
+    for(const a of players){
+      const c=cultureOf(s,s.team,a),bonus=Math.round((condition(c)-1)*100),row=element('div','legend-player-row');
+      row.append(element('b','',a.position+' · '+a.name),element('span','',personality(a)),element('small','','Chemistry '+c.chemistry+'% · Morale '+c.morale+'%'),element('strong',bonus>=0?'legend-positive':'legend-negative',(bonus>0?'+':'')+bonus+'%'));table.append(row);
+    }
+    content.replaceChildren(head,details,training,feedback,table);
+  }
+  private renderContracts(s:Season){
+    const content=byId('contract-panel').querySelector('.legend-content')!,players=rosterPlayers(rosterFor(s.team,s.rosters)).sort((a,b)=>contractYears(a)-contractYears(b)||a.name.localeCompare(b.name));
+    const own=element('select');own.id='contract-player';own.append(...players.map(a=>new Option(a.name+' · '+a.position+' · '+contractYears(a)+' yr left · $'+annualSalary(a)+'M',a.id)));
+    const years=element('select');years.id='contract-years';years.append(...[1,2,3,4].map(n=>new Option(n+' year(s)',String(n))));years.value='4';
+    const salary=element('input');salary.id='contract-salary';salary.type='number';salary.min='1';salary.max='30';salary.step='1';
+    const msg=element('p','section-note');msg.id='contract-ask';
+    const update=()=>{const a=players.find(p=>p.id===own.value)!;if(!a)return;const wanted=askingSalary(s,a,Number(years.value));salary.value=String(wanted);msg.textContent=a.name+' · '+contractYears(a)+' year(s) left · Agent asks $'+wanted+'M/year. Existing contract must improve in duration or pay.';};
+    own.addEventListener('change',update);years.addEventListener('change',update);update();
+    const submit=element('button','primary','Submit extension offer');submit.id='contract-submit';submit.type='button';submit.disabled=!!s.draft||!!s.round&&!s.finished;
+    const labelFor=(caption:string,input:HTMLElement)=>{const c=element('label','',caption);c.append(input);return c;};
+    const form=element('div','legend-form');form.append(labelFor('Player',own),labelFor('New term',years),labelFor('Annual salary ($M)',salary),submit);
+    const feedback=element('p','section-note');feedback.id='contract-feedback';feedback.setAttribute('role','status');
+    submit.addEventListener('click',()=>{if(!this.season)return;const r=negotiateContract(this.season,own.value,{years:Number(years.value),salary:Number(salary.value)});this.season=r.season;if(r.ok){this.save();this.renderSeason();}label('contract-feedback',r.message);});
+    const expiring=players.filter(a=>contractYears(a)===1);
+    content.replaceChildren(element('p','section-note',expiring.length+' expiring deal(s). Contracts count down at offseason entry. Unsigned players leave for free agency and vacant positions receive minimum-salary reserves.'),form,msg,feedback);
+  }
+  private renderRivalries(s:Season){
+    const content=byId('rivalry-trophies').querySelector('.legend-content')!,games=s.development?.rivalryGames??[],trophies=s.development?.rivalryTrophies??[];
+    const recent=[...games].filter(g=>g.team===s.team).sort((a,b)=>b.year-a.year||b.fixture.localeCompare(a.fixture));
+    const won=trophies.filter(t=>t.team===s.team&&t.winner===s.team).length;
+    content.replaceChildren(element('b','legend-meter',won+' rivalry series trophies'),element('p','section-note','Two regular-season meetings decide each annual series. Wins decide the trophy, followed by total point differential; an exact tie is shared.'));
+    for(const t of [...trophies].filter(t=>t.team===s.team).reverse()){
+      const result=t.winner===s.team?'Won':t.winner===null?'Shared':'Lost to '+getTeam(t.winner).name;
+      content.append(element('div','legend-rivalry-trophy',t.year+' · '+t.name+' vs. '+getTeam(t.rival).name+' · '+result));
+    }
+    for(const g of recent.slice(0,60))content.append(element('div','legend-rivalry-game',g.year+' · '+getTeam(g.rival).name+' · '+(g.ours>g.theirs?'W':g.ours<g.theirs?'L':'T')+' '+g.ours+'–'+g.theirs));
+    if(!recent.length)content.append(element('p','section-note','Play or simulate a rivalry game to start your history.'));
+  }
+  private renderCarousel(s:Season){
+    const panel=byId('carousel-panel'),c=s.career;panel.hidden=!c;if(!c)return;
+    panel.replaceChildren(element('h3','','League coaching carousel'),element('p','section-note','Recruit one external coordinator per role each season. Their old club promotes a replacement; both staffs affect future matches.'));
+    for(const role of ['OC','DC'] as const){
+      const market=coachingMarket(s,role),pick=element('select');pick.id='carousel-'+role.toLowerCase();pick.append(...market.map(m=>new Option(getTeam(m.source).name+' · '+m.coach.name+' · '+m.coach.rating+' OVR · '+m.record,m.source)));
+      const submit=element('button','outline','Recruit '+role);submit.id='carousel-recruit-'+role.toLowerCase();submit.type='button';const row=element('div','legend-form'),caption=element('label','',role+' candidate');caption.append(pick);row.append(caption,submit);panel.append(row);
+      const note=element('p','section-note');row.after(note);const update=()=>{const m=market.find(x=>x.source===pick.value);if(!m)return;note.textContent=m.style+' · Current '+role+': '+c.staff[role].name+' ('+c.staff[role].rating+' OVR)';submit.disabled=!!s.draft||!!s.round&&!s.finished||c.fired||m.coach.name===c.staff[role].name||!!c.carousel?.moves.some(x=>x.year===(s.year??2027)&&x.role===role&&x.from!==s.team&&x.to===s.team);};
+      pick.addEventListener('change',update);update();
+      submit.addEventListener('click',()=>{if(!this.season)return;this.season=recruitCoordinator(this.season,role,pick.value);this.save();this.renderSeason();});
+    }
+    const history=element('div','carousel-moves');for(const move of c.carousel?.moves.slice(0,12)??[])history.append(element('p','section-note',move.year+' W'+move.week+' · '+move.detail));
+    panel.append(history);
   }
   private renderNews(){
     if(!this.season)return;
@@ -400,6 +479,7 @@ export class LeagueUI {
       skills.append(column);
     }
     tree.replaceChildren(trainingHead,skills);
+    this.renderCarousel(s);
     label('coach-goal','Owner goal: '+c.goal+' wins · Job security '+c.security+'%'+(c.fired?' · FIRED — accept a new offer before drafting':''));
     const offers=byId('coach-offers');offers.replaceChildren();for(const id of c.offers){const b=element('button','outline','Accept '+getTeam(id).name+' job') as HTMLButtonElement;b.addEventListener('click',()=>{if(window.confirm('Accept this job and coach '+getTeam(id).name+' next season?')){this.season=acceptJob(s,id);this.save();this.renderSeason();}});offers.append(b);}
     const trophies=byId('coach-trophies');trophies.replaceChildren();for(const t of c.trophies)trophies.append(element('div','legacy-card','🏆 '+t.year+' · '+getTeam(t.team).name+' · '+t.title));if(!c.trophies.length)trophies.append(element('p','section-note','Win league titles to fill your trophy room.'));
@@ -409,7 +489,7 @@ export class LeagueUI {
   private renderSeason(){
     if(!this.season){this.openSetup('season',true);return;}
     const s=this.season,team=getTeam(s.team),rows=standings(s),your=rows.find(r=>r.team===s.team)!;
-    this.renderDynasty(s);this.renderCareer(s);
+    this.renderDynasty(s);this.renderCareer(s);this.renderDevelopment(s);this.renderContracts(s);this.renderRivalries(s);
     renderRoster(byId('season-roster'),team.id,s.draft?.rosters??s.rosters,seasonBox(s),s.injuries);
     label('playoff-format',leagueSize(s)===40?playoffCount(s)+' qualify · '+(playoffCount(s)/2)+' per conference'+(s.rules?.consolation===false?' · No Comet Cup':' · Bottom 8 enter Comet Cup'):(leagueSize(s)===24?'All 24 qualify':'Top 12 qualify')+' · seeds 1–'+byeCount(s)+' earn byes · Expansion begins next year');
     const legacy=s.draft?.legacy??leagueLegacy(s),content=byId('legacy-content');

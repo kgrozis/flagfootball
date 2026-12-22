@@ -3,14 +3,17 @@ import { PASS_TYPES, CENTER_ID, type Flight, type Player, type Point, type Simul
 /** Presentation only. Never change a play's timing, trajectory or possession. */
 export const CARRIER_RADIUS_X=31;
 export const CARRIER_RADIUS_Y=17;
-export const MAX_CARRIER_SCALE=1.65;
-export const PASS_RADIUS_X=18;
-export const MAX_PASS_SCALE=1.8;
+export const MAX_CARRIER_SCALE=1.78;
+export const PASS_RADIUS_X=19;
+export const MAX_PASS_SCALE=2;
 export const PASS_HAND_HEIGHT=25;
-export const BALL_RENDER_MARGIN=42;
+export const BALL_RENDER_MARGIN=52;
 
-export function carrierScale(zoom:number){return Math.min(MAX_CARRIER_SCALE,Math.max(1,1.2/zoom));}
-export function passScale(zoom:number){return Math.min(MAX_PASS_SCALE,Math.max(1,1.25/zoom));}
+/** Use zoom normalized against the standard framebuffer, so a higher backing
+ * resolution doesn't make gameplay cues shrink. Cap very wide views to avoid
+ * the gold ring or football overwhelming adjacent players. */
+export function carrierScale(zoom:number){return Math.min(MAX_CARRIER_SCALE,Math.max(1,1.2/Math.max(.001,zoom)));}
+export function passScale(zoom:number){return Math.min(MAX_PASS_SCALE,Math.max(1,1.3/Math.max(.001,zoom)));}
 
 export function visibleBallCarrier(sim:Simulation):Player|undefined {
   if(sim.returning)return sim.defense[sim.returning.id];

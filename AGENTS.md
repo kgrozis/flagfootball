@@ -15,7 +15,7 @@
 
 For substantial multi-feature releases, use the reusable agent role instructions in [docs/agents/TEAM.md](docs/agents/TEAM.md) when the user requests a chief of staff or subagents, or follows the release-team workflow. For a small fix, keep the team proportionate. If parallel agents are unavailable, tell the owners and use the same role checklists sequentially rather than claiming a team is running.
 
-- The project lead owns integration and the final GitHub pull request. The chief of staff manages the agreed feature list, workstream assignments, dependencies, acceptance criteria and factual progress updates.
+- The project lead owns integration and the final GitHub pull request. The chief of staff manages the agreed feature list, workstream assignments, dependencies, acceptance criteria and factual, conversational progress updates. Follow the chief profile’s proactive reporting cadence, naming workstreams, real milestones, blockers and next steps. Relay updates from the chief if their commentary is not visible to the owners.
 - Assign each specialist a distinct file/module scope. Specialists coordinate shared interfaces before coding, add focused tests, and report changed files, verification and limitations. Only the project lead writes to the release branch unless explicitly authorized.
 - Keep independent QA separate from implementation. QA should reproduce issues, examine gameplay fun and balance, test regressions and edge cases, and identify release blockers; the lead fixes blockers and re-tests.
 - Before handing off, run the full required checks and distinguish local results, GitHub checks, device tests and unverified features. Do not merge or publish a release without Kevin and Ryne's approval.
