@@ -70,7 +70,18 @@ export function cameraSubjects(sim: Simulation,mode:CameraMode='dynamic'): { bou
   const bounds=union(subjects),center=centerOf(bounds);
   // Keep the entire passing pocket visible. In pursuit bias toward the runner
   // and leave open space ahead for reading cuts and closing defenders.
-  if(wide)return {bounds,preferred:center};
+  // Lean toward the quarterback and the pocket in Dynamic mode without cropping
+  // a single route runner; fitCamera clamps this preferred framing against every
+  // required bound. Broadcast keeps its neutral wide composition. Once the ball
+  // leaves the quarterback, trace the real flight and hold all targets in view.
+  if(wide){
+    if(mode==='dynamic'&&!sim.flight&&!sim.onDefense&&sim.carrier===0&&sim.play.kind==='pass'){
+      const qb=at(sim.offense[0]!);
+      const pocket={x:qb.x,y:qb.y-28};
+      return {bounds,preferred:mixed(center,pocket,pre?.22:.34)};
+    }
+    return {bounds,preferred:center};
+  }
   const focus=sim.onDefense&&!sim.multiplayer?sim.controlledPlayer:sim.ball;
   const fieldCenter=cameraCenter(sim.onDefense?sim.field.length-focus.x:focus.x,sim.field);
   const heading=sim.returning?-1:1;

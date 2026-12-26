@@ -11,13 +11,22 @@ test('gamepad held snap cannot become a throw and disconnect releases movement',
   await page.clock.install();
   await page.addInitScript(()=>{
     const pad={id:'QA standard controller',index:0,mapping:'standard',connected:true,timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,touched:false,value:0}))};
-    Object.assign(window,{__rfQAPad:pad});
-    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad.connected?pad:null]});
+    const monitor={polls:0};
+    Object.assign(window,{__rfQAPad:pad,__rfQAPadMonitor:monitor});
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{monitor.polls++;return [pad.connected?pad:null];}});
   });
   await page.goto('/');await page.locator('#training-nav').click();await page.locator('#practice-start').click();
   await expect(page.locator('#phase')).toHaveText('PRE-SNAP');
+  // The controller intentionally rearms only after a focused, unblocked
+  // neutral poll. Wait for actual polls rather than assuming 100ms includes
+  // initialization and dialog focus restoration on every CI runner.
+  await page.bringToFront();
+  await expect.poll(()=>page.evaluate(()=>document.hasFocus()&&!document.hidden&&!document.querySelector('dialog[open]'))).toBe(true);
   await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+500));
-  await page.clock.runFor(100);
+  const polls=()=>page.evaluate(()=>(window as unknown as {__rfQAPadMonitor:{polls:number}}).__rfQAPadMonitor.polls);
+  const initialPolls=await polls();
+  for(let elapsed=0;elapsed<1000&&(await polls())<initialPolls+2;elapsed+=50)await page.clock.runFor(50);
+  expect(await polls()).toBeGreaterThanOrEqual(initialPolls+2);
   async function pad(button:boolean,axis=0,connected=true){
     await page.evaluate(({button,axis,connected})=>{
       const p=(window as unknown as {__rfQAPad:{connected:boolean;axes:number[];buttons:{pressed:boolean;touched:boolean;value:number}[]}}).__rfQAPad;
@@ -74,6 +83,7 @@ test('higher backing resolution and camera mode persist and projected receivers 
 
 // Exercise the actual pre-snap controls rather than only the football model.
 test('offensive hot routes and play action affect a practice snap; defense can disguise coverage',async({page})=>{
+  test.setTimeout(60000);
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.clock.install();await page.goto('/?classic=1');
   await page.locator('#training-nav').click();await page.locator('#practice-start').click();
@@ -86,7 +96,12 @@ test('offensive hot routes and play action affect a practice snap; defense can d
   await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+700));
   await page.getByRole('button',{name:'Snap ball'}).click();await expect(page.locator('#offense-tactics')).toBeHidden();
   await page.keyboard.press('1');await expect(page.locator('#passing-stat')).toHaveText('0 / 0');
-  await page.clock.runFor(800);await page.keyboard.press('1');await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
+  // A play-action throw must remain unavailable until the actual fake ends.
+  // Wait for pass controls, advancing bounded animation time; a fixed 800ms
+  // advance can stop before the fake resolves on a slow renderer.
+  for(let elapsed=0;elapsed<2000&&!(await page.locator('#passing').isVisible());elapsed+=50)await page.clock.runFor(50);
+  await expect(page.locator('#passing')).toBeVisible();
+  await page.keyboard.press('1');await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
   await page.clock.resume();
   await page.locator('#training-nav').click();await page.locator('#practice-defense-start').click();
   await expect(page.locator('#defense-tactics')).toBeVisible();

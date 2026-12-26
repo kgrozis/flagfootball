@@ -129,3 +129,36 @@ it('emits bounded replay-safe snow breath/foot marks, rain splashes and dive tur
   expect(turf.every(p=>p.kind==='turf'&&Math.hypot(p.x-base.x,p.y-base.y)<60)).toBe(true);
   expect(playerEffectParticles({...base,pose:'dive',poseProgress:1})).toEqual([]);
 });
+
+describe('1.4 venue-specific crowd and field atmosphere',()=>{
+  it('keeps seat count while assigning both real club colors at a neutral site',()=>{
+    const normal=createCrowdSections(base),neutral=createCrowdSections({...base,neutral:true,rivalColor:0xa23441,rivalTrim:0xdac7ad});
+    expect(neutral.flatMap(t=>t.seats).length).toBe(normal.flatMap(t=>t.seats).length);
+    expect(new Set(neutral.map(t=>t.color))).toEqual(new Set([base.color,0xa23441]));
+    expect(neutral).toEqual(createCrowdSections({...base,neutral:true,rivalColor:0xa23441,rivalTrim:0xdac7ad,quality:'low'}));
+  });
+  it('derives personality-dependent, momentum-driven fan banners deterministically',async()=>{
+    const {crowdBannerPose}=await import('../src/hd-atmosphere');
+    const kinds=['flags','drums','wave','intense','chants'] as const;
+    // The personality union uses chant singular in the league; the generic
+    // fallback displays a scarf for that default.
+    const banners=kinds.slice(0,4).map(k=>crowdBannerPose(k as 'flags'|'drums'|'wave'|'intense',100,1,'lake'));
+    expect(new Set(banners.map(p=>p.kind)).size).toBe(4);
+    expect(banners.every(p=>p.active)).toBe(true);
+    expect(crowdBannerPose('flags',100,0,'lake').active).toBe(false);
+    expect(crowdBannerPose('flags',410,1,'lake')).not.toEqual(crowdBannerPose('flags',100,1,'lake'));
+  });
+  it('keeps drifting sun/cloud and wet reflections bounded to turf at every quality',async()=>{
+    const {fieldLightEffects}=await import('../src/hd-atmosphere');
+    const o={length:80,width:35,night:false,time:1200};
+    expect(fieldLightEffects({...o,weather:'clear'}).every(p=>p.kind==='sun')).toBe(true);
+    expect(fieldLightEffects({...o,weather:'cloudy'}).every(p=>p.kind==='cloud')).toBe(true);
+    const wet=fieldLightEffects({...o,weather:'rain'});
+    expect(wet.some(p=>p.kind==='wet')).toBe(true);
+    expect(wet.every(p=>p.alpha<=.18&&p.x-p.rx>=0&&p.x+p.rx<=80&&p.y-p.ry>=0&&p.y+p.ry<=35)).toBe(true);
+    expect(fieldLightEffects({...o,weather:'rain',quality:'low'}).length).toBeLessThan(wet.length);
+    expect(fieldLightEffects({...o,night:true,weather:'rain'}).every(p=>p.kind==='wet')).toBe(true);
+    expect(fieldLightEffects({...o,night:true,weather:'clear'})).toEqual([]);
+    expect(fieldLightEffects({...o,weather:'cloudy',time:3600})).not.toEqual(fieldLightEffects({...o,weather:'cloudy'}));
+  });
+});

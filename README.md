@@ -1,8 +1,24 @@
 # Retro Flag 🏈
 
-**v1.3 — League Legends: HD Edition**
+**v1.4 — Legends: Game Day**
 
 An original 5-on-5 arcade flag football game with a diagonal elevated field, pixel-style players, selectable offensive plays and defensive formations, 40 original teams, a full league season, and six difficulty levels. Built as a father-son project.
+
+## What's new in 1.4
+
+- **Next-generation retro presentation:** original 96 × 96 source athlete art (2.25× the source pixels of v1.3) keeps the same on-field footprint. More detailed faces, body builds, accessories, flowing flags, distinct bullet/touch/lob throws and jumping catches. The team entrance shows the actual roster's original artwork; **Skip** or start the game at any time. Broadcast cues celebrate breakaways, turnovers, touchdowns, halftime, overtime and the championship. Replays retain original throw style. Stadiums have distinct canopy/seat patterns, animated video-board graphics, club-specific lighting, weather-sensitive turf, crowd banners and split-supporter neutral sections.
+- **Player archetypes:** every player has a stable, position-appropriate archetype, separate from the one-per-team star ability. Traits affect real actions in play and are displayed in team rosters, draft and roster management. Simulated possessions approximate attack/defense traits; live play uses individual mechanics. Existing rosters and saves retain player identities and migrate missing traits.
+- **Coach's locker room:** pregame briefing names available players, a plan based on selected strategies, opponent threats, and rating-based matchups to target. A win awards a random 1–4 game balls to eligible recorded positive contributors (fewer if necessary); a loss or tie praises actual standouts and provides specific improvement advice. You can read every speech or select **Listen** where browser text-to-speech is supported. Departing the speech never changes score or clock; Three Stars and halftime coaching remain in place.
+- **Safe dynamic camera:** the passing view favors the quarterback when space permits, while the visible area still fits the entire receiver group and the ball. Use Full field or Broadcast if you prefer a wider view.
+
+### How to play 1.4
+
+- On the pregame screen, read the coach's lineup and matchup advice. Change offense or defense strategy to see an updated speech. Select **Start game** when ready.
+- Open **Team rosters** to see each player's archetype and its perk; during live play the pass/defender buttons have trait descriptions. Make substitutions to fit your game plan.
+- After the final score, read the coach's game balls or locker-room pep talk alongside the announcer's Three Stars and solo highlights. The game balls are based only on the selected team's actual match statistics, not permanent ratings.
+- Continue using the Low/Medium/High/Ultra quality options; the larger source art uses a capped cache. Static stadium geometry is baked once per match/venue/quality signature, while players, weather, and other live effects stay dynamic. 1.4 remains HD-2D, not a rewritten 3D engine. Physical-device performance has not been certified.
+
+See [the 1.4 acceptance plan](docs/v1.4-plan.md) for scope, test evidence and deferred work.
 
 ## What's new in 1.3
 
@@ -70,8 +86,8 @@ Requirements: Node.js 22.12+ (or Node 24) and npm.
 ```sh
 git clone https://github.com/kgrozis/flagfootball.git
 cd flagfootball
-# Optional: to play the v1.3 feature branch before it merges:
-# git switch --track origin/feature/retro-flag-v1.3
+# Optional: to play the v1.4 feature branch before it merges:
+# git switch --track origin/feature/retro-flag-v1.4
 npm ci
 npm run dev
 ```

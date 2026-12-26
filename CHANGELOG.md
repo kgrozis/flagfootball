@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 — Legends: Game Day
+
+- Original native 96 × 96 player sprites with improved hair, jerseys, accessories, skin/body diversity, side flags, pass-style-specific releases, and jumping catches; logical field footprint and inputs unchanged.
+- Skippable roster-matched animated team entrances; event-aware breakaway, turnover, touchdown, halftime, overtime and championship cards. Distinct venue canopy/seating patterns, event-aware video boards, animated perimeter ribbons, tinted lights, cloud/sun patches, wet turf, crowd banners and neutral spectator sections.
+- Ten distinct, persistent, role-compatible archetypes: Gunslinger, Field General, Speed Demon, Route Artist, Clutch Performer, Ball Hawk, Flag Snatcher, Iron Man, Playmaker and Energizer. Bounded live effects, approximate possession simulation factors, and roster/draft metadata.
+- Pregame coach speaks to available players and opponents using chosen strategy and ratings; winning coach awards up to four merit-based game balls with actual stats and defeats/ties receive evidence-based coaching feedback. Optional browser read-aloud.
+- Receiver-safe quarterback-focused dynamic framing and replay pass animations.
+- Cache static field and stadium artwork between venue/quality changes to avoid replaying thousands of Canvas drawing commands each frame; skip hidden stadium rendering in menus. Browser gameplay checks advance bounded simulated animation time rather than depending on runner frame rate.
+- Preserves flag football rules, star abilities, prior save progression, and private online matches.
+
 ## 1.3.0 — League Legends: HD Edition
 
 - Expanded original 64 × 64 athlete artwork, directional animations (6–12 unique pose frames), diving animation, and matching broadcast portraits.

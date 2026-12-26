@@ -173,3 +173,55 @@
   .hd-broadcast-card,.hd-enter-team,.hd-enter-athlete,.hd-enter-jersey{animation:none!important;}
   .hd-broadcast-particles{display:none;}
 }
+
+/* 1.4 original roster-art tunnel introduction: a brief secondary panel with
+   translucent receding tunnel lighting. Only Skip captures a pointer. */
+.hd-broadcast-entrance {
+  width:min(690px,calc(100% - 24px));
+  background:radial-gradient(ellipse at 50% -16%,#b7e6fa3d,transparent 50%),linear-gradient(180deg,#233e56f7,#0d1d2ef7);
+  box-shadow:0 4px 18px #08152290,inset 0 2px #e4f1fa49;
+}
+.hd-enter-team {
+  background:repeating-linear-gradient(115deg,#142a4018 0 9px,transparent 9px 22px),
+    linear-gradient(180deg,color-mix(in srgb,var(--uniform) 48%,#132539),#101f3190 80%);
+  border-bottom:1px solid color-mix(in srgb,var(--uniform-trim) 50%,#2b4152);
+}
+.hd-enter-raster{width:clamp(22px,3.9vw,42px);animation:hd-entry-step .7s ease-out var(--delay,0ms) both;}
+.hd-enter-sprite{
+  width:100%;aspect-ratio:1;background-size:400% 100%;background-position:0 0;background-repeat:no-repeat;
+  image-rendering:pixelated;filter:drop-shadow(0 3px 2px #050e1a80);
+  animation:hd-entry-run .68s steps(3,end) var(--delay,0ms) infinite;
+}
+@keyframes hd-entry-run{from{background-position:0% 0;}to{background-position:100% 0;}}
+.hd-broadcast-layer .hd-entrance-skip{
+  pointer-events:auto!important;color:#e6f1f5;background:#101b2b;border:1px solid #91a8b8;
+  border-radius:3px;padding:4px 7px;min-height:25px;font:700 10px/1 Arial,sans-serif;cursor:pointer;
+}
+.hd-entrance-skip:hover,.hd-entrance-skip:focus-visible{background:#38566d;outline:2px solid #f9dea3;outline-offset:1px;}
+.hd-broadcast-event{
+  bottom:47px;left:50%;width:max-content;max-width:calc(100% - 28px);
+  display:grid;padding:6px 13px 7px;border-left:4px solid var(--event-trim);
+  border-bottom:2px solid var(--event-club);text-align:center;
+  background:linear-gradient(105deg,color-mix(in srgb,var(--event-club) 48%,#152339f2),#102237f2 75%);
+  animation:hd-card-in .3s ease-out both;
+}
+.hd-event-copy{display:grid;gap:1px;min-width:0;}
+.hd-event-title{font-size:15px;font-style:italic;font-weight:900;line-height:1.1;letter-spacing:.05em;color:var(--event-trim,#efdb9a);text-shadow:1px 1px #0b1421;}
+.hd-event-detail{font-size:10px;line-height:1.15;color:#e5edf4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.hd-broadcast-breakaway{padding:4px 9px;}
+.hd-broadcast-breakaway .hd-event-title{font-size:13px;}
+.hd-broadcast-championship{padding:9px 18px;border-bottom-color:#f0d388;}
+.hd-championship-winner .hd-event-title{font-size:20px;color:#f7df99;}
+@media(max-width:700px){
+  .hd-broadcast-entrance{width:calc(100% - 12px);grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);}
+  .hd-enter-raster{width:clamp(14px,4.8vw,27px);}
+  .hd-entrance-skip{font-size:9px;padding:3px 4px;min-height:44px;min-width:44px;}
+  .hd-broadcast-event{bottom:25px;padding:4px 8px;}
+  .hd-event-title{font-size:11px;}
+  .hd-event-detail{font-size:8px;}
+  .hd-broadcast-breakaway .hd-event-title{font-size:10px;}
+  .hd-championship-winner .hd-event-title{font-size:14px;}
+}
+@media(prefers-reduced-motion:reduce){
+  .hd-enter-sprite,.hd-enter-raster,.hd-broadcast-event{animation:none!important;}
+}

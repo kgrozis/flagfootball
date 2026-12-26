@@ -4,10 +4,10 @@ const attrs=['speed','passing','rushing','catching','coverage','flags'] as const
 export class Fatigue {
   private readonly energy=new Map<string,number>();
   get(id:string|undefined){return id?this.energy.get(id)??100:100;}
-  complete(active:readonly string[],roster:readonly string[],seconds:number,carrier?:string){
+  complete(active:readonly string[],roster:readonly string[],seconds:number,carrier?:string,modifiers:Record<string,number>={}){
     const participants=new Set(active);
     for(const id of new Set([...roster,...active])){
-      const delta=participants.has(id)?-Math.min(11,2+seconds*.65+(id===carrier?2:0)):4;
+      const delta=participants.has(id)?-Math.min(11,2+seconds*.65+(id===carrier?2:0))*Math.max(.65,Math.min(1,modifiers[id]??1)):4;
       this.energy.set(id,Math.max(30,Math.min(100,this.get(id)+delta)));
     }
   }

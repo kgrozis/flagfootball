@@ -15,6 +15,7 @@ export interface HdStadiumOptions {
   night: boolean;
   weather?:WeatherId;
   quality?:AtmosphereQuality;
+  neutral?:boolean;
 }
 export interface HdStadiumState {
   time: number;
@@ -31,7 +32,7 @@ export interface HdStadiumState {
   celebratingAbbr?:string;
   championship?:boolean;
 }
-export type StadiumEvent='touchdown'|'interception'|'safety'|'halftime'|'final';
+export type StadiumEvent='touchdown'|'interception'|'safety'|'halftime'|'final'|'overtime'|'breakaway'|'turnover';
 export function stadiumBudget(quality:AtmosphereQuality='high'){
   return {bladeDensity:quality==='low'?.40:quality==='balanced'?1.10:1.7,
     turfDetail:quality==='low'?0:quality==='balanced'?1:2,
@@ -80,6 +81,12 @@ const families:Record<StadiumStyle,VenueFamily>={
 export function venueIdentity(stadium:Stadium) {
   return {family:families[stadium.style],seed:venueSeed(stadium.name+'|'+stadium.mark+'|'+stadium.style)};
 }
+export function venueVisualSignature(stadium:Stadium,design:ClubDesign){
+  const {family,seed}=venueIdentity(stadium);
+  return {family,seed,roof:(['truss','cantilever','arch','gable'] as const)[(seed>>>3)%4]!,
+    mosaic:(['stripe','diamond','chevron','blocks','split'] as const)[seed%5]!,
+    columns:2+(seed>>>8)%3,color:hex(design.color),trim:hex(design.trim)};
+}
 export interface TurfStripe {x:number;end:number;color:number}
 /** Five-yard mowing bands preserve boundaries for any supported field size. */
 export function turfStripes(length:number,colors:readonly [number,number]):TurfStripe[] {
@@ -98,6 +105,12 @@ export function drawHdTurf(g:Graphics,{length:L,width:W,stadium,night,weather,qu
     if(detail.turfDetail)for(let y=0;y<W;y+=4.5)quad(g,band.x,y,band.end,Math.min(y+4.5,W),tint(color,(Math.floor(y/4.5)+band.x/5)%2?.075:-.035));
     quad(g,band.x,0,Math.min(band.end,band.x+.24),W,tint(color,-.08),.5);
     quad(g,Math.max(band.x,band.end-.20),0,band.end,W,tint(color,.14),.35);
+    if(detail.turfDetail===2){
+      // Fine diagonal mower grain, drawn below actual lines and player routes.
+      for(let y=1+(seed%3)*.3;y<W;y+=2.4){
+        line(g,band.x+.24,y,band.end-.2,Math.min(W,y+.35),tint(color,.2),.8,.18);
+      }
+    }
   }
   // Edge wear, turf seam and a gentle highlight along each painted sideline.
   for(const y of [0,W-1]){
@@ -150,11 +163,17 @@ export function grandstandTiers(length:number,width:number,tiers:number):StandTi
   ];
 }
 export function drawHdGrandstands(g:Graphics,{length:L,width:W,stadium:s,design,quality,night}:HdStadiumOptions){
-  const tiers=grandstandTiers(L,W,s.tiers),trim=hex(design.trim),detail=stadiumBudget(quality).turfDetail;
+  const tiers=grandstandTiers(L,W,s.tiers),{trim,color,mosaic}=venueVisualSignature(s,design),detail=stadiumBudget(quality).turfDetail;
   for(const tier of tiers){
     const {side,back,front,row}=tier,start=side===-1?-9:-7,end=L+(side===-1?9:7);
     const riser=tint(s.seats,row%2?-.35:-.47),deck=tint(s.seats,row%2?-.19:-.26);
     quad(g,start,back,end,front,deck);
+    // Club-colored section mosaics underneath spectators make each venue's
+    // terraces identifiable even in a wide broadcast shot.
+    for(let x=start+1;x<end-1;x+=3.4){
+      const i=Math.floor((x-start)/3.4),accent=mosaic==='stripe'?row%3===0:mosaic==='diamond'?(i+row)%5===0:mosaic==='chevron'?(i-row+20)%4===0:mosaic==='blocks'?Math.floor(i/2)%2===row%2:i%5===0;
+      if(accent)quad(g,x,back+.23,Math.min(end-.4,x+2.9),front-.29,row%2?trim:color,night?.16:.27);
+    }
     quad(g,start,back,end,back+.19,tint(s.roof,night?-.32:0),.87);
     quad(g,start,front-.23,end,front,riser);
     // Edge trim appears above the seat shadows on each actual tier.
@@ -356,6 +375,33 @@ export function drawHdVenue(g:Graphics,o:HdStadiumOptions) {
     screenLine(g,flagX,p.y-5,flagX,p.y-66,roof,3);
     triangle(g,flagX,p.y-66,flagX+sgn*24,p.y-58,flagX,p.y-45,trim);
   }
+  // Each venue receives a distinctive structural canopy and club-faced columns,
+  // seeded from its own name/mark/style rather than a single generic stadium.
+  const signature=venueVisualSignature(s,design);
+  for(const [i,xx] of [L*.23,L*.53,L*.81].entries()){
+    const p=project({x:xx,y:rear-1.8}),w=78+((signature.seed>>>(i*5))%35),h=36;
+    const left=p.x-w/2,right=p.x+w/2,base=p.y-18,cap=signature.roof;
+    for(let j=0;j<signature.columns;j++){
+      const x0=left+8+j*(w-16)/Math.max(1,signature.columns-1);
+      rect(g,x0-3,base-h,7,h,shade);rect(g,x0-2,base-h,2,h,tint(roof,.27),.85);
+      rect(g,x0-5,base-4,10,4,wall);
+    }
+    if(cap==='arch'){
+      ellipse(g,p.x,base-h,w+9,20,shade);ellipse(g,p.x,base-h-4,w+8,15,roof);
+      screenLine(g,left,base-h,right,base-h,trim,2);
+    }else if(cap==='gable'){
+      triangle(g,left-7,base-h+2,p.x,base-h-21,right+7,base-h+2,shade);
+      triangle(g,left,base-h,p.x,base-h-19,right,base-h,roof);
+      triangle(g,p.x-22,base-h,p.x,base-h-13,p.x+22,base-h,trim,.9);
+    }else if(cap==='cantilever'){
+      g.fillStyle(roof);g.fillPoints([{x:left-10,y:base-h},{x:right+6,y:base-h},{x:right+17,y:base-h-14},{x:left+2,y:base-h-14}],true);
+      screenLine(g,left-10,base-h,right+6,base-h,trim,3);
+    }else{
+      rect(g,left-3,base-h-11,w+6,15,shade);rect(g,left-3,base-h-11,w+6,3,roof);
+      for(let j=0;j<5;j++){const x0=left+j*w/5;screenLine(g,x0,base-h-8,x0+w/5,base-h+3,roof,2);screenLine(g,x0,base-h+3,x0+w/5,base-h-8,roof,2);}
+    }
+    rect(g,left+1,base-3,w-2,8,shade);rect(g,left+2,base-2,w-4,4,signature.color);rect(g,p.x-5,base-2,10,4,signature.trim);
+  }
   // Near-side entrance gates and concession bays, behind the spectators.
   for(let x=-3;x<L;x+=12){
     const p=project({x,y:W+11});
@@ -399,15 +445,34 @@ export function boardView(state:HdStadiumState){
 }
 export function boardMessage(state:HdStadiumState){
   const team=state.celebratingAbbr?.slice(0,4).toUpperCase()??'';
-  const text=state.event==='touchdown'?'TOUCHDOWN':state.event==='interception'?'INTERCEPTION':state.event==='safety'?'SAFETY':state.event==='halftime'?'HALFTIME':state.event==='final'?(state.championship?'CHAMPIONSHIP FINAL':'FINAL SCORE'):'';
+  const text=state.event==='touchdown'?'TOUCHDOWN':state.event==='interception'?'INTERCEPTION':state.event==='safety'?'SAFETY':state.event==='halftime'?'HALFTIME':state.event==='overtime'?'OVERTIME':state.event==='breakaway'?'BREAKAWAY':state.event==='turnover'?'TURNOVER':state.event==='final'?(state.championship?'CHAMPIONSHIP FINAL':'FINAL SCORE'):'';
   return text+(team&&text?' · '+team:'');
 }
 /** A home mascot cheers only for its own club, whereas league-controlled
  * neutral venues may recognize either club's great play. */
-export function mascotCelebrates(state:HdStadiumState,design:ClubDesign,stadium:Stadium){
+export function mascotCelebrates(state:HdStadiumState,design:ClubDesign,stadium:Stadium,explicitNeutral?:boolean){
   const scoringEvent=state.event==='touchdown'||state.event==='interception'||state.event==='safety';
-  const neutral=stadium.mark==='RF'||stadium.mark==='CB';
+  const neutral=explicitNeutral??(stadium.mark==='RF'||stadium.mark==='CB');
   return scoringEvent&&(neutral||!state.celebratingAbbr||state.celebratingAbbr.toUpperCase()===design.abbr.toUpperCase());
+}
+export function videoPanelPixels(state:HdStadiumState,seed:number,index=0){
+  const pulse=(Math.floor(state.time/185)+index*2+(seed%5))%8,hype=clamp(state.excited,0,1);
+  const rows=state.event==='touchdown'?['01110','01000','11110','10001','10001','01110']:
+    state.event==='interception'||state.event==='turnover'?['00100','01100','11111','01100','00100','00000']:
+    state.event==='safety'?['01110','10001','00010','00100','01000','11111']:
+    state.event==='halftime'?['10001','10001','11111','10001','10001','10001']:
+    state.event==='overtime'?['01110','10001','10001','10001','10001','01110']:
+    state.event==='final'?['11111','10001','01110','00100','00100','01110']:
+    state.event==='breakaway'?['00100','00010','11111','00010','00100','00000']:undefined;
+  const pixels:number[]=[];
+  for(let y=0;y<6;y++)for(let x=0;x<5;x++){
+    if(rows)pixels.push(rows[y]?.[x]==='1'?2:((x+y+pulse)%7===0?1:0));
+    else {
+      const level=Math.round((.4+.6*hype)*(2+3*(.5+.5*Math.sin(pulse*.7+x*1.6+seed%4))));
+      pixels.push(y>=6-level?2:y===5-level?1:0);
+    }
+  }
+  return pixels;
 }
 function drawBoard(g:Graphics,p:BoardPosition,o:HdStadiumOptions,st:HdStadiumState,index:number){
   const {x,y}=p,v=o.stadium,accent=hex(o.design.trim),color=hex(o.design.color),hype=clamp(st.excited,0,1),pulse=Math.floor(st.time/180);
@@ -426,6 +491,19 @@ function drawBoard(g:Graphics,p:BoardPosition,o:HdStadiumOptions,st:HdStadiumSta
     rect(g,x-75+i*12,y+18,9,3,active?(i<8?0x69d8b1:accent):0x253f4d,active?.95:.7);
   }
   if(o.night)rect(g,x-91,y-42,182,1,0xe8f5ff,.75);
+  // Side-mounted animated pixel video tiles show actual event glyphs and
+  // crowd-level waves. They don't invent replay footage/stat lines.
+  if(o.quality!=='low'){
+    const pixels=videoPanelPixels(st,venueIdentity(v).seed,index);
+    for(const side of [-1,1]){
+      const tx=x+side*111-15,ty=y-27;
+      rect(g,tx-2,ty-3,34,43,tint(v.wall,-.52));rect(g,tx,ty,30,37,tint(color,-.52));
+      for(let j=0;j<pixels.length;j++){
+        const value=pixels[j]!,xx=tx+3+(j%5)*5,yy=ty+4+Math.floor(j/5)*5;
+        rect(g,xx,yy,4,4,value===2?accent:value===1?tint(accent,-.35):0x263941,value===0?.72:.93);
+      }
+    }
+  }
 }
 function drawMascot(g:Graphics,o:HdStadiumOptions,st:HdStadiumState,x:number,y:number){
   const t=st.time/1000,h=clamp(st.excited,0,1),kind=mascotKind(o.design.name,o.stadium.style),color=hex(o.design.color),trim=hex(o.design.trim);
@@ -505,6 +583,18 @@ export function stadiumFireworks(o:HdStadiumOptions,st:HdStadiumState):StadiumFi
   }
   return particles;
 }
+function drawLiveRibbons(g:Graphics,o:HdStadiumOptions,st:HdStadiumState){
+  const {length:L,width:W,design,quality}=o,accent=hex(design.trim),club=hex(design.color),hype=clamp(st.excited,0,1),tick=Math.floor(st.time/(quality==='low'?240:170));
+  for(const y of [-3.8,W+3.2]){
+    quad(g,-4,y,L+4,y+.23,0x192e3c,.92);
+    const step=quality==='low'?3:1.8;
+    for(let x=-3.5,i=0;x<L+3.5;x+=step,i++){
+      const active=(i+tick)%9<Math.floor(2+hype*5),scoring=st.event==='touchdown'||st.event==='final';
+      quad(g,x,y+.04,Math.min(L+3.5,x+step*.74),y+.19,active?(scoring?0xe9db99:accent):tint(club,-.29),active?.86:.58);
+    }
+  }
+}
+
 /** One cached graphics layer + text labels, rebuilt only when stadium changes. */
 export class HdStadiumLive {
   private g:Graphics;
@@ -538,7 +628,7 @@ export class HdStadiumLive {
     this.lastEvent=message;
     const view=boardView(state);
     const elapsed=clamp(state.time-this.lastTime,0,500);
-    this.lastTime=state.time;this.g.clear();
+    this.lastTime=state.time;this.g.clear();drawLiveRibbons(this.g,o,state);
     this.positions.forEach((p,i)=>{
       drawBoard(this.g,p,o,state,i);
       const label=this.labels[i]!;
@@ -547,7 +637,7 @@ export class HdStadiumLive {
     const target=clamp((state.focusYard??o.length/2)+10,0,o.length-1)+Math.sin(state.time/1300)*1.1;
     this.mascotX=this.mascotX===undefined?target:this.mascotX+(target-this.mascotX)*(1-Math.exp(-elapsed/450));
     const p=project({x:this.mascotX,y:o.width+2.8});
-    const celebrating=mascotCelebrates(state,o.design,o.stadium);
+    const celebrating=mascotCelebrates(state,o.design,o.stadium,o.neutral);
     drawMascot(this.g,o,celebrating?{...state,excited:Math.max(.85,state.excited)}:state,p.x,p.y);
     for(const spark of stadiumFireworks(o,state)){
       rect(this.g,spark.x,spark.y,spark.size,spark.size,spark.color,spark.alpha);

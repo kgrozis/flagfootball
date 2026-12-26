@@ -1,3 +1,4 @@
+import { withArchetype } from './archetypes';
 import { cultureOf,normalizeDevelopment,personality } from './development';
 import { overall, rosterFor, type Athlete, type Position, type Roster, type RosterBook } from './rosters';
 import type { Season } from './season';
@@ -22,13 +23,13 @@ export function freeAgentClass(year:number):Athlete[]{
     const stat=(n:number,adj=0)=>Math.max(55,Math.min(96,base+((seed+n*7)%9)-4+adj));
     const a:Athlete={id:'fa-'+year+'-'+j+'-'+i,name:FIRST[(j+i)%FIRST.length]+' '+LAST[(i*3+j)%LAST.length],number:0,position,age:24+seed%8,potential:Math.min(97,base+6),
       speed:stat(0),passing:stat(1,position==='QB'?3:-20),rushing:stat(2,position==='RB'?6:-3),catching:stat(3,position==='WR'?5:0),coverage:stat(4,position==='CB'||position==='S'?4:0),flags:stat(5,position==='RUSH'?5:0)};
-    return {...a,salary:annualSalary(a)};
+    return withArchetype({...a,salary:annualSalary(a)});
   }));
 }
 export const initialDynasty=(year=2027):Dynasty=>({freeAgents:freeAgentClass(year),transactions:[]});
 export const withSalaries=(book:RosterBook):RosterBook=>Object.fromEntries(Object.entries(book).map(([id,r])=>{const salary=(a:Athlete)=>({...a,salary:annualSalary(a),contractYears:contractYears(a)});return [id,{offense:r.offense.map(salary),defense:r.defense.map(salary),reserves:r.reserves?.map(salary)}];}));
 export function replaceAthlete(r:Roster,old:Athlete,next:Athlete):Roster{
-  const replace=(a:Athlete)=>a.id===old.id?{...next,number:a.number,salary:annualSalary(next),contractYears:contractYears(next)}:a;
+  const replace=(a:Athlete)=>a.id===old.id?withArchetype({...next,number:a.number,salary:annualSalary(next),contractYears:contractYears(next)}):a;
   return {offense:r.offense.map(replace),defense:r.defense.map(replace),reserves:r.reserves?.map(replace)};
 }
 export type MoveResult={season:Season;message:string;ok:boolean};
@@ -106,7 +107,7 @@ export function advanceContracts(book:RosterBook,year:number):RosterBook{
     if(a.rookieYear===year)return {...a,contractYears:contractYears(a)};
     const years=contractYears(a);
     if(years>1)return {...a,contractYears:years-1};
-    return {id:'replacement-'+year+'-contract-'+a.id,name:'Reserve '+a.position,number:a.number,position:a.position,age:23,rookieYear:year,potential:77,speed:65,passing:65,rushing:65,catching:65,coverage:65,flags:65,salary:1,contractYears:1};
+    return withArchetype({id:'replacement-'+year+'-contract-'+a.id,name:'Reserve '+a.position,number:a.number,position:a.position,age:23,rookieYear:year,potential:77,speed:65,passing:65,rushing:65,catching:65,coverage:65,flags:65,salary:1,contractYears:1});
   };
   return Object.fromEntries(Object.entries(book).map(([team,r])=>[team,{offense:r.offense.map(advance),defense:r.defense.map(advance),reserves:r.reserves?.map(advance)}]));
 }
