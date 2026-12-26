@@ -11,13 +11,22 @@ test('gamepad held snap cannot become a throw and disconnect releases movement',
   await page.clock.install();
   await page.addInitScript(()=>{
     const pad={id:'QA standard controller',index:0,mapping:'standard',connected:true,timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,touched:false,value:0}))};
-    Object.assign(window,{__rfQAPad:pad});
-    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad.connected?pad:null]});
+    const monitor={polls:0};
+    Object.assign(window,{__rfQAPad:pad,__rfQAPadMonitor:monitor});
+    Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{monitor.polls++;return [pad.connected?pad:null];}});
   });
   await page.goto('/');await page.locator('#training-nav').click();await page.locator('#practice-start').click();
   await expect(page.locator('#phase')).toHaveText('PRE-SNAP');
+  // The controller intentionally rearms only after a focused, unblocked
+  // neutral poll. Wait for actual polls rather than assuming 100ms includes
+  // initialization and dialog focus restoration on every CI runner.
+  await page.bringToFront();
+  await expect.poll(()=>page.evaluate(()=>document.hasFocus()&&!document.hidden&&!document.querySelector('dialog[open]'))).toBe(true);
   await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+500));
-  await page.clock.runFor(100);
+  const polls=()=>page.evaluate(()=>(window as unknown as {__rfQAPadMonitor:{polls:number}}).__rfQAPadMonitor.polls);
+  const initialPolls=await polls();
+  for(let elapsed=0;elapsed<1000&&(await polls())<initialPolls+2;elapsed+=50)await page.clock.runFor(50);
+  expect(await polls()).toBeGreaterThanOrEqual(initialPolls+2);
   async function pad(button:boolean,axis=0,connected=true){
     await page.evaluate(({button,axis,connected})=>{
       const p=(window as unknown as {__rfQAPad:{connected:boolean;axes:number[];buttons:{pressed:boolean;touched:boolean;value:number}[]}}).__rfQAPad;
