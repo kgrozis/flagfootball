@@ -3,8 +3,8 @@ import { test, expect, type Page } from '@playwright/test';
 // Live keyboard and pointer controls still drive the real game. Bound gameplay
 // waits by simulated animation time rather than the CI machine's render speed.
 async function freezePresnap(page:Page){await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1000));}
-async function advanceUntil(page:Page,budgetMs:number,ready:()=>Promise<boolean>){
-  for(let elapsed=0;elapsed<budgetMs&&!(await ready());elapsed+=250)await page.clock.runFor(Math.min(250,budgetMs-elapsed));
+async function advanceUntil(page:Page,budgetMs:number,ready:()=>Promise<boolean>,stepMs=250){
+  for(let elapsed=0;elapsed<budgetMs&&!(await ready());elapsed+=stepMs)await page.clock.runFor(Math.min(stepMs,budgetMs-elapsed));
 }
 async function moveToResult(page:Page,budgetMs:number){
   await page.keyboard.down('a');
@@ -451,9 +451,12 @@ test('gold possession indicator follows a snap and catch, and oversized pass ret
   await page.getByRole('button',{name:/Jet Stream/}).click();
   await freezePresnap(page);
   await page.getByRole('button',{name:'Snap ball'}).click();
-  await page.clock.runFor(100);
+  // The snap animation lasts 180ms of simulated time. Advance in small
+  // increments until the QB actually has the ball, not a fixed 100ms.
+  await advanceUntil(page,500,async()=>(await field.getAttribute('data-ball-carrier'))==='home:0',25);
   await expect(field).toHaveAttribute('data-ball-carrier','home:0');
-  await page.keyboard.press('1');await page.clock.runFor(50);
+  await page.keyboard.press('1');
+  await advanceUntil(page,250,async()=>(await field.getAttribute('data-ball-visual'))==='pass',25);
   await expect(field).toHaveAttribute('data-ball-visual','pass');
   await expect(field).toHaveAttribute('data-ball-carrier','');
   expect(Number(await field.getAttribute('data-ball-diameter'))).toBeGreaterThanOrEqual(36);
