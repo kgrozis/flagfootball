@@ -1,9 +1,10 @@
 import { TEAMS, getTeam, type Team } from './teams';
+import { withArchetype, type ArchetypeId } from './archetypes';
 
 export type Position='QB'|'WR'|'RB'|'FLEX'|'RUSH'|'CB'|'S';
 export interface Athlete {
   id:string; name:string; number:number; position:Position;
-  rookieYear?:number; age?:number; potential?:number; salary?:number; contractYears?:number;
+  archetype?:ArchetypeId; rookieYear?:number; age?:number; potential?:number; salary?:number; contractYears?:number;
   speed:number; passing:number; rushing:number; catching:number; coverage:number; flags:number;
 }
 export interface Roster { offense:readonly Athlete[]; defense:readonly Athlete[]; reserves?:readonly Athlete[] }
@@ -17,12 +18,12 @@ const rosters=new Map<string,Roster>(TEAMS.map((team,t)=>{
   const players=positions.map((position,i):Athlete=>{
     const variation=(salt:number)=>((t*11+i*7+salt*3)%9)-4;
     const rating=(base:number,salt:number,modifier=0)=>clamp(base+variation(salt)+modifier);
-    return {id:team.id+'-'+i,name:first[(t*10+i)%first.length]+' '+last[(Math.floor((t*10+i)/first.length)*3+i*7)%last.length]+(t>=24?' '+team.abbr:''),
+    return withArchetype({id:team.id+'-'+i,name:first[(t*10+i)%first.length]+' '+last[(Math.floor((t*10+i)/first.length)*3+i*7)%last.length]+(t>=24?' '+team.abbr:''),
       number:numbers[i]!,position,age:21+(t*7+i*3)%12,potential:75+(t*13+i*7)%24,speed:rating(r.speed,0,position==='WR'||position==='CB'?3:position==='QB'?-3:0),
       passing:rating(r.passing,1,position==='QB'?0:-20),rushing:rating(r.rushing,2,position==='RB'?4:position==='FLEX'?1:-5),
       catching:rating(r.passing,3,position==='WR'?4:position==='QB'?-15:0),
       coverage:rating(r.coverage,4,position==='CB'||position==='S'?3:position==='RUSH'?-5:0),
-      flags:rating(r.flags,5,position==='RUSH'?4:0)};
+      flags:rating(r.flags,5,position==='RUSH'?4:0)});
   });
   // Preserve the neutral Lake City / Red Hawks baseline while still distinguishing athletes.
   return [team.id,{offense:players.slice(0,5),defense:players.slice(5,10),reserves:players.slice(10)}];
@@ -34,13 +35,13 @@ export function expandRoster(r:Roster,id:string):Roster{
   for(let i=reserves.length;i<15;i++){
     const position=roles[i-2]??'FLEX',base=[...r.offense,...r.defense].find(a=>a.position===position)!;
     const value=(n:number)=>Math.max(55,n-7-(i%4));
-    reserves.push({...base,id:id+'-bench-'+i,name:'Reserve '+base.name+' '+(i+1),number:50+i,age:21+i%9,potential:Math.max(78,base.potential??85),salary:2,speed:value(base.speed),passing:value(base.passing),rushing:value(base.rushing),catching:value(base.catching),coverage:value(base.coverage),flags:value(base.flags)});
+    reserves.push(withArchetype({...base,archetype:undefined,id:id+'-bench-'+i,name:'Reserve '+base.name+' '+(i+1),number:50+i,age:21+i%9,potential:Math.max(78,base.potential??85),salary:2,speed:value(base.speed),passing:value(base.passing),rushing:value(base.rushing),catching:value(base.catching),coverage:value(base.coverage),flags:value(base.flags)}));
   }return {...r,reserves};
 }
 export function normalizeRosters(book?:RosterBook,expanded=false):RosterBook{
   return Object.fromEntries(TEAMS.slice(0,expanded||Object.keys(book??{}).length>=40?40:24).map(t=>{
     const base=rosters.get(t.id)!,existing=book?.[t.id]??base,old=expanded?expandRoster(existing,t.id):existing;
-    const enrich=(a:Athlete,i:number)=>({...a,age:a.age??(a.rookieYear?22:base.offense.concat(base.defense)[i]?.age??25),potential:a.potential??Math.max(80,overall(a))});
+    const enrich=(a:Athlete,i:number)=>withArchetype({...a,age:a.age??(a.rookieYear?22:base.offense.concat(base.defense)[i]?.age??25),potential:a.potential??Math.max(80,overall(a))});
     return [t.id,{offense:old.offense.map(enrich),defense:old.defense.map((a,i)=>enrich(a,i+5)),reserves:(old.reserves??base.reserves??[]).map((a,i)=>enrich(a,i+10))}];
   }));
 }

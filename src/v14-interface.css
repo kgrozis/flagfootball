@@ -1,0 +1,19 @@
+.coach-briefing{border:1px solid #728696;border-left:4px solid #e6bd66;background:linear-gradient(135deg,#1a2c40,#182329);border-radius:6px;padding:12px;margin:10px 0;color:#eef3ef;text-align:left}
+.coach-briefing header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.coach-briefing header img{width:48px;height:60px;object-fit:contain;image-rendering:pixelated;background:#101b28;border-radius:5px}
+.coach-briefing h3{font-size:17px;color:#ffe18c;margin:0 0 2px}
+.coach-briefing .coach-opening,.coach-briefing .coach-closing{font-size:12px;margin:8px 0;line-height:1.5}
+.coach-briefing ul{padding-left:18px;margin:8px 0;display:grid;gap:5px}
+.coach-briefing li{font-size:12px;line-height:1.45}
+.coach-briefing .coach-listen{font-size:10px;padding:5px 8px;margin:0 0 0 auto;align-self:flex-start;white-space:nowrap}
+.coach-briefing .game-ball-list{display:grid;gap:6px;padding:0;list-style:none}
+.coach-briefing .game-ball-list li{display:grid;gap:3px;border:1px solid #9a8039;background:#32332c;padding:7px 9px;border-radius:4px}
+.coach-briefing .game-ball-list b{color:#ffe08b}
+.coach-briefing .game-ball-list small{color:#e2dfce}
+.coach-briefing .coach-closing{font-weight:600;color:#ffe18c}
+#postgame-coach{margin:8px 0 12px}
+#result:has(#postgame-coach:not([hidden])){max-height:95%;overflow:auto;width:min(660px,94%);padding:14px}
+@media(min-width:700px){#postgame-coach .game-ball-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#result:has(#postgame-coach:not([hidden])){padding:9px}}
+@media(max-width:650px){.coach-briefing{padding:8px}.coach-briefing h3{font-size:14px}.coach-briefing header img{width:36px;height:45px}.coach-briefing li,.coach-briefing .coach-opening,.coach-briefing .coach-closing{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.coach-briefing *{animation:none!important}}

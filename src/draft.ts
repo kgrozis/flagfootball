@@ -1,3 +1,4 @@
+import { withArchetype } from './archetypes';
 import { normalizeDevelopment } from './development';
 import { rookieCeiling,normalizedScouting,scoutingBudget } from './draft-combine';
 import { newCareer } from './career';
@@ -24,7 +25,7 @@ export function rookiePool(year:number,expanded=false):Athlete[]{
     const rookie:Athlete={id:'rookie-'+year+'-'+index,name:name+' '+surnames[(i*5+r*3+year)%surnames.length]!,number:0,position,rookieYear:year,age:21+index%3,potential:Math.min(99,quality+5),
       speed:val(0,position==='WR'||position==='CB'?4:0),passing:val(1,position==='QB'?5:-20),rushing:val(2,position==='RB'?5:-4),
       catching:val(3,position==='WR'?5:0),coverage:val(4,position==='CB'||position==='S'?5:0),flags:val(5,position==='RUSH'?5:0)};
-    return {...rookie,potential:rookieCeiling(rookie)};
+    return withArchetype({...rookie,potential:rookieCeiling(rookie)});
   }));
 }
 export function currentDraftTeam(d:DraftState){return d.picks.length<draftRounds(d)*d.order.length?d.order[d.picks.length%d.order.length]:undefined;}
@@ -42,7 +43,7 @@ export function replacement(d:DraftState,team:string,prospect:Athlete):Athlete|u
 export function draftChoices(d:DraftState,team:string){return d.pool.filter(p=>replacement(d,team,p)).sort((a,b)=>overall(b)-overall(a)||a.id.localeCompare(b.id));}
 function addPick(d:DraftState,team:string,prospect:Athlete){
   const old=replacement(d,team,prospect);if(!old)return false;
-  const rookie={...prospect,number:old.number,salary:Math.min(annualSalary(prospect),annualSalary(old)),contractYears:3};const r=d.rosters[team]!;
+  const rookie=withArchetype({...prospect,number:old.number,salary:Math.min(annualSalary(prospect),annualSalary(old)),contractYears:3});const r=d.rosters[team]!;
   d.rosters[team]={offense:r.offense.map(a=>a.id===old.id?rookie:a),defense:r.defense.map(a=>a.id===old.id?rookie:a),reserves:r.reserves?.map(a=>a.id===old.id?rookie:a)};
   d.pool=d.pool.filter(p=>p.id!==prospect.id);
   d.picks.push({team,round:Math.floor(d.picks.length/d.order.length)+1,number:d.picks.length+1,athlete:rookie,replaced:old.name});return true;

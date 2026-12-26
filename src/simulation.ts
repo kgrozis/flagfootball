@@ -1,3 +1,4 @@
+import { archetypeFor, archetypeMovement, archetypeRoute, archetypeThrow, archetypeCatch, archetypeFlag, archetypeInterception, archetypeJuke, archetypeCatchGrace, archetypeFatigue, clutchRatings, clutchSituation, archetypePossessionFactor } from './archetypes';
 import { lineToGain } from './field-rules';
 import { stockTeam } from './customization';
 import { starFor,starRatings,starTeam,type Star } from './star-players';
@@ -151,7 +152,9 @@ export class Simulation {
     const factor=id?this.settings.playerCondition?.[id]:undefined;
     return typeof factor==='number'&&Number.isFinite(factor)?clamp(factor,.96,1.06):1;
   }
+  get clutchActive(){return clutchSituation(this.score,this.opponentScore,this.timed?this.quarter===4&&this.gameClock<=60:this.drive>=MAX_DRIVES,this.overtime);}
   private power(a:Athlete,team:string){
+    const trait=archetypeFor(a).id;if(a.archetype!==trait)a={...a,archetype:trait};
     let tired=this.timeouts.ratings(this.fatigue.ratings(this.settings.stars?starRatings(a,this.starOf(team)):a),team===this.homeTeam.id?'home':'away');
     const factor=this.conditionFactor(a.id);
     if(factor!==1){
@@ -164,6 +167,7 @@ export class Simulation {
     if(team===this.homeTeam.id&&this.halftimePlays>0){
       const next={...tired};for(const key of halftimeAttributes(this.halftimePlan))next[key]=Math.min(99,next[key]+HALFTIME_PLANS[this.halftimePlan].boost);tired=next;
     }
+    tired=clutchRatings(tired,this.clutchActive);
     if(this.neutral||team!==this.stadiumHome.id||!this.crowd.powered)return tired;
     const hot={...tired};for(const key of ['speed','passing','rushing','catching','coverage','flags'] as const)hot[key]=Math.min(99,hot[key]+6);return hot;
   }
@@ -175,7 +179,8 @@ export class Simulation {
   private fatiguePlay(){
     const active=[...this.offense,...this.defense].flatMap(p=>p.athlete?[p.athlete.id]:[]);
     const book=[this.homeTeam.id,this.awayTeam.id].flatMap(id=>{const r=this.lineups[id]??rosterFor(id,this.settings.rosters);return [...r.offense,...r.defense,...(r.reserves??[])].map(a=>a.id);});
-    this.fatigue.complete(active,book,this.elapsed,this.offense[this.carrier]?.athlete?.id);
+    const drainage={...archetypeFatigue(this.offense.flatMap(p=>p.athlete?[p.athlete]:[])),...archetypeFatigue(this.defense.flatMap(p=>p.athlete?[p.athlete]:[]))};
+    this.fatigue.complete(active,book,this.elapsed,this.offense[this.carrier]?.athlete?.id,drainage);
   }
   injuries:InjuryBook={};
   injuryEvents:Injury[]=[];
@@ -230,7 +235,7 @@ export class Simulation {
       this.fatigue.restore(energy);
     }
   }
-  routeSpeed(p:Player){return 8.8*this.weather.speed*ratingFactor(p.athlete?.speed??this.attackTeam.ratings.speed)* (this.play.kind==='pass'?this.attackStrategy.pass:1);}
+  routeSpeed(p:Player){return 8.8*archetypeRoute(p.athlete)*this.weather.speed*ratingFactor(p.athlete?.speed??this.attackTeam.ratings.speed)* (this.play.kind==='pass'?this.attackStrategy.pass:1);}
   setStrategy(offense:OffenseStrategy,defense:DefenseStrategy){
     if(this.phase!=='strategy'||!OFFENSE_STRATEGIES[offense]||!DEFENSE_STRATEGIES[defense])return false;
     this.offenseStrategy=offense;this.defenseStrategy=defense;return true;
@@ -243,7 +248,7 @@ export class Simulation {
     this.cpuDefenseStrategy=this.halftime&&this.opponentScore<this.score?'pressure':r.coverage>87?'ballhawk':r.flags>88?'contain':'balanced';
     this.phase='ready';this.lineUp();if(this.timed&&this.onDefense&&this.defenseMode==='simulate'&&!this.multiplayer)this.startOpponent(this.spot);return true;
   }
-  get flagReach(){const flags=this.manualDefense?this.defense[this.selectedDefender]?.athlete?.flags??this.defendingTeam.ratings.flags:this.activeRoster(this.homeTeam.id).defense[this.selectedDefender]?.flags??this.homeTeam.ratings.flags;return this.difficulty.flagReach*ratingFactor(flags,.005)*(this.manualDefense?this.defendStrategy.flags:DEFENSE_STRATEGIES[this.defenseStrategy].flags);}
+  get flagReach(){const a=this.manualDefense?this.defense[this.selectedDefender]?.athlete:this.activeRoster(this.homeTeam.id).defense[this.selectedDefender];const flags=a?.flags??(this.manualDefense?this.defendingTeam.ratings.flags:this.homeTeam.ratings.flags);return this.difficulty.flagReach*archetypeFlag(a)*ratingFactor(flags,.005)*(this.manualDefense?this.defendStrategy.flags:DEFENSE_STRATEGIES[this.defenseStrategy].flags);}
   get flagTiming(){return this.difficulty.flagWindow;}
 
   phase: Phase = 'ready';
@@ -453,8 +458,9 @@ export class Simulation {
       if(!slot)continue;const ri=this.recommendedReserve(unit,slot.k,'away'),reserve=rested.reserves?.[ri];
       if(reserve&&!this.injuries[reserve.id]&&this.fatigue.get(reserve.id)-slot.energy>22)rested=swapReserve(rested,unit,slot.k,ri)??rested;
     }if(rested!==cpu)this.lineups[this.awayTeam.id]=rested;
+    const activeOffense=this.activeRoster(this.attackTeam.id).offense,activeDefense=this.activeRoster(this.defendingTeam.id).defense;
     const make = (id: number, team: Player['team'], x: number, y: number, route: Point[] = []): Player =>
-      ({ id, team, x, y, route, waypoint: 0, running: false, athlete:this.momentum.boost((team===this.possession?this.activeRoster(this.attackTeam.id).offense:this.activeRoster(this.defendingTeam.id).defense)[id]) });
+      ({ id, team, x, y, route, waypoint: 0, running: false, athlete:this.momentum.boost((team===this.possession?activeOffense:activeDefense)[id]) });
     const scale=this.field.width/28;
     const attack=this.possession, defend=attack==='home'?'away':'home';
     this.offense = [make(0, attack, this.spot - 3.5, 14*scale)];
@@ -511,11 +517,11 @@ export class Simulation {
   }
   onlineBoost(side:Side){
     if(!this.multiplayer)return;
-    if(side===this.possession){if(this.phase==='live'&&!this.boostUsed){this.boost=.48;this.boostUsed=true;}}
+    if(side===this.possession){if(this.phase==='live'&&!this.boostUsed){this.boost=this.carrier!==0?archetypeJuke(this.offense[this.carrier]?.athlete):.48;this.boostUsed=true;}}
     else if((this.phase==='live'||this.phase==='flight')&&!this.defenseBoostUsed&&this.diveTime===0){this.defenseBoost=.8;this.defenseBoostUsed=true;}
   }
   juke() {
-    if ((this.phase === 'live'||(this.onDefense&&this.phase==='flight')) && !this.boostUsed&&this.diveTime===0) { this.boost = this.onDefense?.8:.48; this.boostUsed = true; }
+    if ((this.phase === 'live'||(this.onDefense&&this.phase==='flight')) && !this.boostUsed&&this.diveTime===0) { this.boost = this.onDefense?.8:this.carrier!==0?archetypeJuke(this.offense[this.carrier]?.athlete):.48; this.boostUsed = true; }
   }
   punt() {
     if (!this.canPunt||this.timeouts.pending|| (!this.manualOffense&&!this.opponentWillPunt)) return false;
@@ -539,7 +545,7 @@ export class Simulation {
     if(this.phase==='live'&&this.carrier===0)this.extendReceiverRoute(target);
     // Predict the target's position by walking the same route as the live receiver.
     const tuning=PASS_TYPES[type];
-    const duration = clamp(distance(qb, target) / (tuning.speed*this.weather.pass*ratingFactor(qb.athlete?.passing??this.attackTeam.ratings.passing,.004)*this.attackStrategy.pass) + tuning.delay, tuning.min, tuning.max);
+    const duration = clamp(distance(qb, target) / (tuning.speed*archetypeThrow(qb.athlete)*this.weather.pass*ratingFactor(qb.athlete?.passing??this.attackTeam.ratings.passing,.004)*this.attackStrategy.pass) + tuning.delay, tuning.min, tuning.max);
     const prediction: Player = { ...target };
     for (let t = 0; t < duration; t += 1 / 120) advanceRoute(prediction, Math.min(1 / 120, duration - t),this.routeSpeed(prediction));
     // A pass-only zone requires a forward pass that reaches the line of scrimmage.
@@ -588,7 +594,7 @@ export class Simulation {
       const input=this.manualOffense?movement:this.cpuMovement();
       const magnitude = Math.hypot(input.x,input.y);
       const baseSpeed = this.manualOffense&&this.boost>0 ? 12.8 : this.carrier===0 ? 7.7 : !this.manualOffense ? 8.7 : 9.8;
-      const speed=baseSpeed*(this.playActionActive?.78:1)*this.weather.speed*ratingFactor(carrier.athlete?.speed??this.attackTeam.ratings.speed)*(this.carrier!==0&&this.play.kind==='run'?ratingFactor(carrier.athlete?.rushing??this.attackTeam.ratings.rushing,.004)*this.attackStrategy.run:1);
+      const speed=baseSpeed*archetypeMovement(carrier.athlete)*(this.playActionActive?.78:1)*this.weather.speed*ratingFactor(carrier.athlete?.speed??this.attackTeam.ratings.speed)*(this.carrier!==0&&this.play.kind==='run'?ratingFactor(carrier.athlete?.rushing??this.attackTeam.ratings.rushing,.004)*this.attackStrategy.run:1);
       if (magnitude > 0) {
         carrier.x = clamp(carrier.x + input.x / Math.max(1, magnitude) * speed * dt, -this.field.endzone, this.carrier === 0 ? this.spot : this.field.length + this.field.endzone);
         carrier.y += input.y / Math.max(1, magnitude) * speed * dt;
@@ -600,7 +606,7 @@ export class Simulation {
     for (const d of this.defense) {
       if(this.manualDefense&&d.id===this.selectedDefender){
         const input=this.multiplayer?defensiveMovement:movement,magnitude=Math.hypot(input.x,input.y);
-        const speed=((this.multiplayer?this.defenseBoost:this.boost)>0?12.4:9.3)*this.weather.speed*ratingFactor(d.athlete?.speed??this.defendingTeam.ratings.speed)*(d.id===0&&this.carrier===0&&this.phase==='live'?this.defendStrategy.rush:1)*(this.diveTime>0?.46:1);
+        const speed=((this.multiplayer?this.defenseBoost:this.boost)>0?12.4:9.3)*archetypeMovement(d.athlete)*this.weather.speed*ratingFactor(d.athlete?.speed??this.defendingTeam.ratings.speed)*(d.id===0&&this.carrier===0&&this.phase==='live'?this.defendStrategy.rush:1)*(this.diveTime>0?.46:1);
         if(magnitude>0){d.x=clamp(d.x+input.x/Math.max(1,magnitude)*speed*dt,-this.field.endzone,this.field.length+this.field.endzone);d.y=clamp(d.y+input.y/Math.max(1,magnitude)*speed*dt,0,this.field.width);d.running=true;}
         else d.running=false;
         continue;
@@ -648,7 +654,7 @@ export class Simulation {
         if(!this.manualDefense&&d.id===this.defenseRead.receiver){aim={x:Math.min(this.field.length+4,receiver.x+.85),y:receiver.y};speed*=1.07;covered=receiver;}
         if((this.doubleMoveTimes[covered.id]??0)>0)speed*=this.activeDefensePlay.scheme==='zone'?.72:.52;
       }
-      toward(d, aim, speed*this.weather.speed*ratingFactor(d.athlete?.speed??this.defendingTeam.ratings.speed)*(this.carrier===0&&d.id===0&&this.phase==='live'?this.defendStrategy.rush:1)*(this.manualDefense?1:this.difficulty.pressure), dt);
+      toward(d, aim, speed*archetypeMovement(d.athlete)*this.weather.speed*ratingFactor(d.athlete?.speed??this.defendingTeam.ratings.speed)*(this.carrier===0&&d.id===0&&this.phase==='live'?this.defendStrategy.rush:1)*(this.manualDefense?1:this.difficulty.pressure), dt);
     }
     if(!this.manualOffense&&this.phase==='live'&&this.canThrow&&this.elapsed>=this.cpuThrowTime){
       const choices=this.offense.slice(1).map(p=>{
@@ -674,7 +680,7 @@ export class Simulation {
       this.guardChecked=true;if(runPenalty(this.random(),true)){this.callPenalty('flag-guarding',carrier.x);return;}
     }
     if(this.catchGrace===0&&(!this.manualOffense||this.boost===0)){
-      const puller=this.defense.find(d=>this.manualDefense&&d.id===this.selectedDefender ? this.pullWindow>0&&distance(d,carrier)<this.flagReach*(this.diveTime>.44?1.5:1) : distance(d,carrier)<(this.manualDefense?1.05:this.difficulty.cpuFlagReach)*ratingFactor(d.athlete?.flags??this.defendingTeam.ratings.flags,.004)*this.defendStrategy.flags);
+      const puller=this.defense.find(d=>this.manualDefense&&d.id===this.selectedDefender ? this.pullWindow>0&&distance(d,carrier)<this.flagReach*(this.diveTime>.44?1.5:1) : distance(d,carrier)<(this.manualDefense?1.05:this.difficulty.cpuFlagReach)*archetypeFlag(d.athlete)*ratingFactor(d.athlete?.flags??this.defendingTeam.ratings.flags,.004)*this.defendStrategy.flags);
       if(puller){if(this.settings.penalties&&this.carrier!==0){const penalty=runPenalty(this.random());if(penalty){this.callPenalty(penalty,carrier.x);return;}}if(this.onDefense)this.defensiveFlags++;if(this.conversionPoints===null)credit(this.box,puller.athlete,this.defendingTeam.id,{flags:1});this.end('flag',carrier.x);}
     }
   }
@@ -693,6 +699,7 @@ export class Simulation {
       current.breakup=Math.min(.87,current.breakup*factor);
       current.interception=Math.min(current.breakup,current.interception*factor);
       if(manual){current.breakup=Math.min(.92,current.breakup*1.55);current.interception=Math.min(current.breakup,current.interception*1.55);}
+      current.interception=this.isRusher(defender.id)?0:Math.min(current.breakup,current.interception*archetypeInterception(defender.athlete));
       const peak = this.contests.get(defender.id);
       if (current.breakup > (peak?.breakup ?? 0)) this.contests.set(defender.id, current);
       const best = this.contests.get(defender.id);
@@ -730,12 +737,13 @@ export class Simulation {
     this.defenseBoost=Math.max(0,this.defenseBoost-dt);this.boost=Math.max(0,this.boost-dt);
     const human=this.manualDefense, input=human?(this.multiplayer?defensiveMovement:movement):{x:-1,y:r.y<3?.5:r.y>this.field.width-3?-.5:0};
     const mag=Math.max(1,Math.hypot(input.x,input.y)),speed=(this.multiplayer?this.defenseBoost:this.boost)>0?12:9.5;
-    r.x+=input.x/mag*speed*this.weather.speed*ratingFactor(r.athlete?.speed??80)*dt;r.y+=input.y/mag*speed*this.weather.speed*dt;r.running=Math.hypot(input.x,input.y)>0;
+    const movementSpeed=speed*archetypeMovement(r.athlete)*this.weather.speed*ratingFactor(r.athlete?.speed??80);
+    r.x+=input.x/mag*movementSpeed*dt;r.y+=input.y/mag*movementSpeed*dt;r.running=Math.hypot(input.x,input.y)>0;
     for(const p of this.offense){
-      if(this.manualOffense&&p.id===this.carrier){const m=Math.max(1,Math.hypot(movement.x,movement.y));p.x+=movement.x/m*10*dt;p.y=clamp(p.y+movement.y/m*10*dt,0,this.field.width);}
-      else toward(p,r,8.1*this.weather.speed*ratingFactor(p.athlete?.speed??80),dt);
+      if(this.manualOffense&&p.id===this.carrier){const m=Math.max(1,Math.hypot(movement.x,movement.y));p.x+=movement.x/m*10*archetypeMovement(p.athlete)*dt;p.y=clamp(p.y+movement.y/m*10*archetypeMovement(p.athlete)*dt,0,this.field.width);}
+      else toward(p,r,8.1*archetypeMovement(p.athlete)*this.weather.speed*ratingFactor(p.athlete?.speed??80),dt);
     }
-    this.breakaway(r,ret.start-r.x,this.offense,true);const td=r.x<=0;const pulled=this.catchGrace<=0&&this.offense.some(p=>distance(p,r)<(this.manualOffense&&p.id===this.carrier?(this.pullWindow>0?1.8:0):1.12));
+    this.breakaway(r,ret.start-r.x,this.offense,true);const td=r.x<=0;const pulled=this.catchGrace<=0&&this.offense.some(p=>distance(p,r)<(this.manualOffense&&p.id===this.carrier?(this.pullWindow>0?1.8:0):1.12)*archetypeFlag(p.athlete));
     if(td||pulled||r.y<=0||r.y>=this.field.width||ret.elapsed>=12){
       this.returnYards=Math.max(0,Math.round(ret.start-r.x));this.deadBall={x:clamp(r.x,0,this.field.length),y:clamp(r.y,0,this.field.width)};this.returning=null;this.returnTouchdown=td;
       this.end('interception',this.spot);
@@ -749,8 +757,8 @@ export class Simulation {
     if(this.settings.penalties&&this.defense.some(d=>distance(d,receiver)<2.6)){const penalty=passPenalty(this.random());if(penalty){this.callPenalty(penalty,receiver.x);return;}}
     this.flight = null;
 
-    if (distance(receiver, flight.to) > 1.8*PASS_TYPES[flight.passType??'touch'].catch*this.weather.catching*ratingFactor(receiver.athlete?.catching??this.attackTeam.ratings.passing,.008)*(!this.manualOffense?Math.max(.85,this.difficulty.cpuAccuracy):1)) { this.deadBall = {...flight.to}; this.end('incomplete', this.spot); return; }
-    this.carrier=receiver.id;if(!this.onDefense&&this.conversionPoints===null)this.completions++; this.phase = 'live'; this.catchGrace = 0.65*ratingFactor(receiver.athlete?.catching??this.attackTeam.ratings.passing,.009);
+    if (distance(receiver, flight.to) > 1.8*archetypeCatch(this.offense[0]?.athlete)*PASS_TYPES[flight.passType??'touch'].catch*this.weather.catching*ratingFactor(receiver.athlete?.catching??this.attackTeam.ratings.passing,.008)*(!this.manualOffense?Math.max(.85,this.difficulty.cpuAccuracy):1)) { this.deadBall = {...flight.to}; this.end('incomplete', this.spot); return; }
+    this.carrier=receiver.id;if(!this.onDefense&&this.conversionPoints===null)this.completions++; this.phase = 'live'; this.catchGrace = 0.65*ratingFactor(receiver.athlete?.catching??this.attackTeam.ratings.passing,.009)+archetypeCatchGrace(receiver.athlete);
     if (receiver.x >= this.field.length) this.end('touchdown', this.field.length);
   }
   private callPenalty(id:PenaltyId,foulSpot=this.spot){
@@ -893,6 +901,7 @@ export class Simulation {
     if(!this.multiplayer&&this.defenseMode==='simulate'){
       this.playIndex=0;this.lineUp();
       const profile=possessionProfile(this.settings.stars?starTeam(this.awayTeam.id,this.settings.rosters,this.starOf(this.awayTeam.id)):this.awayTeam,this.settings.stars?starTeam(this.homeTeam.id,this.settings.rosters,this.starOf(this.homeTeam.id)):this.homeTeam,this.difficulty.simulation);
+      const traits=archetypePossessionFactor(this.activeRoster(this.awayTeam.id),this.activeRoster(this.homeTeam.id),this.clutchActive);profile.pass*=traits.pass;profile.run*=traits.run;
       profile.pass*=this.attackStrategy.pass/this.defendStrategy.coverage*this.weather.catching;profile.run*=this.attackStrategy.run/this.defendStrategy.flags*this.weather.speed;profile.penalties=this.settings.penalties;profile.noPunt=this.overtime;
       // Conditioning should matter for choosing to simulate defense as well as on-field play.
       if(this.settings.playerCondition){

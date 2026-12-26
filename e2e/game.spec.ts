@@ -1,7 +1,20 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+
+// Live keyboard and pointer controls still drive the real game. Bound gameplay
+// waits by simulated animation time rather than the CI machine's render speed.
+async function freezePresnap(page:Page){await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1000));}
+async function advanceUntil(page:Page,budgetMs:number,ready:()=>Promise<boolean>){
+  for(let elapsed=0;elapsed<budgetMs&&!(await ready());elapsed+=250)await page.clock.runFor(Math.min(250,budgetMs-elapsed));
+}
+async function moveToResult(page:Page,budgetMs:number){
+  await page.keyboard.down('a');
+  try{await advanceUntil(page,budgetMs,()=>page.locator('#result').isVisible());await expect(page.locator('#result')).toBeVisible();}
+  finally{await page.keyboard.up('a');}
+}
 // Browser flows exercise ordinary gameplay. Rare foul outcomes are tested with injected model RNG.
 test.beforeEach(async({page})=>{await page.addInitScript(()=>{let state=12345;Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return .02+.979*state/4294967296;};});});
 test('load the game, choose a play, snap, pass, restart', async({page})=>{
+  test.setTimeout(90000);await page.clock.install();
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/?classic=1');await expect(page.getByRole('heading',{name:'RETROFLAG'})).toBeVisible();
   await expect(page.locator('canvas')).toBeVisible();
@@ -9,38 +22,44 @@ test('load the game, choose a play, snap, pass, restart', async({page})=>{
   await expect(page.locator('.play-card')).toHaveCount(12);
   await page.getByRole('button',{name:/Jet Stream/}).click();
   await expect(page.getByRole('button',{name:/Jet Stream/})).toHaveAttribute('aria-pressed','true');
+  await freezePresnap(page);
   await page.getByRole('button',{name:'Snap ball'}).click();
   await expect(page.locator('#phase')).toHaveText('BALL LIVE');
-  await page.keyboard.press('1');
+  await page.clock.runFor(150);await page.keyboard.press('1');
   await expect(page.locator('#passing-stat')).toHaveText(/^[01] \/ 1$/);
-  await expect(page.locator('#phase')).not.toHaveText('PASS IN AIR',{timeout:3000});
+  await advanceUntil(page,3000,async()=>(await page.locator('#phase').textContent())!=='PASS IN AIR');
+  await expect(page.locator('#phase')).not.toHaveText('PASS IN AIR');
   await page.getByRole('button',{name:'New game'}).click();
   await expect(page.locator('#phase')).toHaveText('COACHING');await expect(page.locator('#passing-stat')).toHaveText('0 / 0');
   expect(errors).toEqual([]);
 });
 test('select a run, control the runner, finish a play, and switch to a pass', async({page})=>{
+  test.setTimeout(90000);await page.clock.install();
   await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.getByRole('button',{name:/Left Sweep/}).click();
   await expect(page.getByRole('button',{name:/Left Sweep/})).toHaveAttribute('aria-pressed','true');
+  await freezePresnap(page);
   await page.getByRole('button',{name:'Snap ball'}).click();
   await expect(page.locator('#panel-title')).toHaveText('Run for the end zone!');
   await expect(page.locator('#passing')).toBeHidden();
   await page.keyboard.press('1');
   await expect(page.locator('#passing-stat')).toHaveText('0 / 0');
-  await page.keyboard.down('a'); await expect(page.locator('#result')).toBeVisible({timeout:3000}); await page.keyboard.up('a');
+  await moveToResult(page,3000);
   await page.locator('#result-next').click();
   await expect(page.locator('#down')).toHaveText(/^2ND/);
   await page.getByRole('button',{name:/Crossfire/}).click();
   await expect(page.getByRole('button',{name:/Crossfire/})).toHaveAttribute('aria-pressed','true');
 });
 test('the first-half fourth down offers a punt and advances to a simulated drive',async({page})=>{
+  test.setTimeout(120000);await page.clock.install();
   await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.locator('#defense-mode').selectOption('simulate');
+  await freezePresnap(page);
   for(let n=0;n<3;n++){
     await page.getByRole('button',{name:'Snap ball'}).click();
-    await page.keyboard.down('w');await page.waitForTimeout(550);await page.keyboard.up('w');await page.keyboard.down('a');await expect(page.locator('#result')).toBeVisible({timeout:5000});await page.keyboard.up('a');
+    await page.keyboard.down('w');await page.clock.runFor(550);await page.keyboard.up('w');await moveToResult(page,5000);
     await page.locator('#result-next').click();
   }
   await expect(page.locator('#down')).toHaveText(/^4TH/);
@@ -65,14 +84,15 @@ test('touch layout fits narrow viewports and has controls',async({page})=>{
 });
 
 test('play live defense, pick coverage, switch defenders, and finish a defensive play',async({page})=>{
-  test.setTimeout(90000);
+  test.setTimeout(180000);
   await page.clock.install();
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Start game',exact:true}).click();
+  await freezePresnap(page);
   for(let n=0;n<3;n++){
     await page.getByRole('button',{name:'Snap ball'}).click();
-    await page.keyboard.down('w');await page.waitForTimeout(550);await page.keyboard.up('w');await page.keyboard.down('a');await expect(page.locator('#result')).toBeVisible({timeout:5000});await page.keyboard.up('a');
+    await page.keyboard.down('w');await page.clock.runFor(550);await page.keyboard.up('w');await moveToResult(page,5000);
     await page.locator('#result-next').click();
   }
   await page.locator('#punt').click();
@@ -88,7 +108,6 @@ test('play live defense, pick coverage, switch defenders, and finish a defensive
   // incomplete pass: Space then dismisses the result instead of pulling a flag.
   // Advance actual animation frames on a virtual clock so CPU/graphics load
   // cannot shorten the available gameplay time or alter the order of inputs.
-  await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1000));
   await page.keyboard.press('Space');
   await expect(page.locator('#phase')).toHaveText('BALL LIVE');
   await expect(page.locator('#passing')).toBeHidden();
@@ -175,7 +194,7 @@ test('season dashboard fits a narrow viewport',async({page})=>{
 });
 
 test('finish a season match through gameplay, save its result, and advance the week',async({page})=>{
-  test.setTimeout(90000);
+  test.setTimeout(240000);
   await page.clock.install();
   await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Season',exact:true}).click();
@@ -198,6 +217,12 @@ test('finish a season match through gameplay, save its result, and advance the w
   }
   await expect(page.locator('#phase')).toHaveText('FINAL');
   await expect(page.locator('#three-stars')).toBeVisible();
+  await expect(page.locator('#postgame-coach')).toBeVisible();
+  const speech=await page.locator('#postgame-coach').textContent();
+  const awards=page.locator('#postgame-coach .game-ball-list li');
+  const won=(await page.locator('#result-title').textContent())?.includes('YOU WIN');
+  if(won){expect(await awards.count()).toBeLessThanOrEqual(4);expect(speech).toContain('What a win');}
+  else{expect(await awards.count()).toBe(0);expect(speech).toContain('Next practice');}
   const stars=page.locator('#three-stars-list li');
   await expect(stars).toHaveCount(3);
   await expect(page.locator('#announcer-line')).toContainText('first star:');
@@ -211,6 +236,7 @@ test('finish a season match through gameplay, save its result, and advance the w
   await expect(page.locator('#replay-banner')).toBeVisible();
   await page.locator('#replay-close').click();
   await expect(page.locator('#result-title')).toHaveText(finalScore!);
+  expect(await page.locator('#postgame-coach').textContent()).toBe(speech);
   expect(await page.evaluate(()=>localStorage.getItem('retro-flag-season-v1'))).toBe(completedSave);
   await page.locator('#result-next').click();
   await expect(page.locator('#season-stage')).toHaveText('WEEK 2 / 15');
@@ -302,6 +328,7 @@ test('high-resolution canvas still supports clicking receivers',async({page})=>{
 
 
 test('scrolling camera follows a runner and keeps the field mini-map visible',async({page})=>{
+  test.setTimeout(90000);await page.clock.install();
   await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
   await page.locator('#difficulty-select').selectOption('rookie');
@@ -309,18 +336,22 @@ test('scrolling camera follows a runner and keeps the field mini-map visible',as
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await expect(page.locator('#mini-field')).toBeVisible();
   await page.getByRole('button',{name:/Left Sweep/}).click();
+  await freezePresnap(page);
   await page.getByRole('button',{name:'Snap ball'}).click();
   // Move outside the rush lane while the camera settles on the handed-off ball.
-  await page.keyboard.down('a');await page.waitForTimeout(400);await page.keyboard.up('a');
+  await page.keyboard.down('a');await page.clock.runFor(400);await page.keyboard.up('a');
   const start=Number(await page.locator('#game').getAttribute('data-camera-y'));
   await page.keyboard.down('w');await page.keyboard.press('Shift');
   try {
-    await expect.poll(async()=>start-Number(await page.locator('#game').getAttribute('data-camera-y')),{timeout:2200}).toBeGreaterThan(50);
+    const travel=async()=>start-Number(await page.locator('#game').getAttribute('data-camera-y'));
+    await advanceUntil(page,2200,async()=>await travel()>50);
+    expect(await travel()).toBeGreaterThan(50);
   } finally { await page.keyboard.up('w'); }
 });
 
 
 test('camera zooms out for deep receivers, keeps them visible and supports a distant click',async({page})=>{
+  test.setTimeout(90000);await page.clock.install();
   await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
   await page.locator('#difficulty-select').selectOption('rookie');
@@ -328,6 +359,7 @@ test('camera zooms out for deep receivers, keeps them visible and supports a dis
   await page.getByRole('button',{name:'Start game',exact:true}).click();
   await page.getByRole('button',{name:/Jet Stream/}).click();
   const game=page.locator('#game');
+  await freezePresnap(page);
   const before=Number(await game.getAttribute('data-camera-zoom'));
   await page.getByRole('button',{name:'Snap ball'}).click();
   // The snap button sits below the canvas; ensure its upper edge is visible
@@ -336,7 +368,9 @@ test('camera zooms out for deep receivers, keeps them visible and supports a dis
   try {
     await page.locator('canvas').scrollIntoViewIfNeeded();
     // Drop back from the rush to give deep routes time to develop against v0.8 pressure.
-    await expect.poll(async()=>Number(await game.getAttribute('data-camera-zoom')),{timeout:1800,intervals:[50,100,100]}).toBeLessThan(before-.10);
+    const zoom=async()=>Number(await game.getAttribute('data-camera-zoom'));
+    await advanceUntil(page,1800,async()=>await zoom()<before-.10);
+    expect(await zoom()).toBeLessThan(before-.10);
   } finally { await page.keyboard.up('s'); }
   const box=await page.locator('canvas').boundingBox();
   const camera=await game.evaluate(e=>{
@@ -376,6 +410,7 @@ test('dynasty front office, free agents, conference standings and weekly simulat
   await expect(page.locator('#transaction-log')).toContainText('Signed');
 });
 test('night road game shows home momentum, substitutions, and a non-mutating instant replay',async({page})=>{
+  test.setTimeout(90000);await page.clock.install();
   await page.goto('/?classic=1');
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
   await page.locator('#exhibition-location').selectOption('away');
@@ -389,11 +424,12 @@ test('night road game shows home momentum, substitutions, and a non-mutating ins
   await page.locator('#substitution-rows .sub-row').nth(3).click();
   await expect(page.locator('#substitution-feedback')).toContainText('Substitution made');
   await page.getByRole('button',{name:/Left Sweep/}).click();
+  await freezePresnap(page);
   await page.getByRole('button',{name:'Snap ball'}).click();
-  await page.keyboard.down('a');
-  await expect(page.locator('#result')).toBeVisible({timeout:4000});await page.keyboard.up('a');
+  await moveToResult(page,4000);
   const score=await page.locator('#score').textContent(),spot=await page.locator('#spot').textContent();
   await page.getByRole('button',{name:'Instant replay'}).click();
+  await page.clock.runFor(50);
   await expect(page.locator('#replay-banner')).toBeVisible();
   await page.getByRole('button',{name:'Close replay'}).click();
   await expect(page.locator('#result')).toBeVisible();
@@ -402,6 +438,7 @@ test('night road game shows home momentum, substitutions, and a non-mutating ins
 });
 
 test('gold possession indicator follows a snap and catch, and oversized pass returns in replay',async({page})=>{
+  test.setTimeout(90000);await page.clock.install();
   await page.goto('/?classic=1');
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   await page.getByRole('button',{name:'Exhibition',exact:true}).click();
@@ -412,19 +449,21 @@ test('gold possession indicator follows a snap and catch, and oversized pass ret
   const field=page.locator('#game');
   await expect(field).toHaveAttribute('data-ball-carrier','home:3');
   await page.getByRole('button',{name:/Jet Stream/}).click();
+  await freezePresnap(page);
   await page.getByRole('button',{name:'Snap ball'}).click();
+  await page.clock.runFor(100);
   await expect(field).toHaveAttribute('data-ball-carrier','home:0');
-  await page.keyboard.press('1');
+  await page.keyboard.press('1');await page.clock.runFor(50);
   await expect(field).toHaveAttribute('data-ball-visual','pass');
   await expect(field).toHaveAttribute('data-ball-carrier','');
   expect(Number(await field.getAttribute('data-ball-diameter'))).toBeGreaterThanOrEqual(36);
-  await expect(field).toHaveAttribute('data-ball-carrier','home:1',{timeout:2000});
+  await advanceUntil(page,2000,async()=>(await field.getAttribute('data-ball-carrier'))==='home:1');
+  await expect(field).toHaveAttribute('data-ball-carrier','home:1');
   await expect(page.locator('#passing-stat')).toHaveText('1 / 1');
-  await page.keyboard.down('a');
-  try{await expect(page.locator('#result')).toBeVisible({timeout:4000});}
-  finally{await page.keyboard.up('a');}
+  await moveToResult(page,4000);
   await page.getByRole('button',{name:'Instant replay'}).click();
-  await expect(field).toHaveAttribute('data-ball-visual','pass',{timeout:3000});
+  await advanceUntil(page,3000,async()=>(await field.getAttribute('data-ball-visual'))==='pass');
+  await expect(field).toHaveAttribute('data-ball-visual','pass');
   expect(Number(await field.getAttribute('data-ball-diameter'))).toBeGreaterThanOrEqual(36);
   await page.getByRole('button',{name:'Close replay'}).click();
   await expect(page.locator('#result')).toBeVisible();

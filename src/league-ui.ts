@@ -1,3 +1,4 @@
+import { archetypeFor } from './archetypes';
 import './v13-dynasty.css';
 import { TRAINING_FOCUS, canTrain, trainWeek, trainingKey, cultureOf, condition, matchCondition, personality, type TrainingFocus } from './development';
 import './v12-dynasty.css';
@@ -275,7 +276,7 @@ export class LeagueUI {
     byId('partner-label').hidden=mode!=='trade';byId('target-label').hidden=mode==='release';
     const candidates=mode==='trade'?rosterPlayers(rosterFor(partner.value,s.rosters)):(s.dynasty??initialDynasty(s.year)).freeAgents;
     const target=select('trade-target'),previous=target.value;
-    target.replaceChildren(...candidates.filter(a=>a.position===own?.position).sort((a,b)=>overall(b)-overall(a)).map(a=>new Option(a.name+' · '+overall(a)+' OVR · $'+annualSalary(a)+'M',a.id)));
+    target.replaceChildren(...candidates.filter(a=>a.position===own?.position).sort((a,b)=>overall(b)-overall(a)).map(a=>new Option(a.name+' · '+overall(a)+' OVR · '+archetypeFor(a).label+' · $'+annualSalary(a)+'M',a.id)));
     if(Array.from(target.options).some(o=>o.value===previous))target.value=previous;
     label('transaction-submit',mode==='trade'?'Propose trade':mode==='sign'?'Sign free agent':'Release player');
     btn('transaction-submit').disabled=!!s.draft||!!s.round&&!s.finished||!own||(mode!=='release'&&!target.value);
@@ -307,7 +308,7 @@ export class LeagueUI {
     const roster=rosterFor(s.team,s.rosters),players=rosterPlayers(roster),current=payroll(roster);
     label('payroll','$'+current+'M');label('cap-space','$'+(capFor(s)-current)+'M');label('salary-cap','$'+capFor(s)+'M');
     const own=select('trade-own'),previous=own.value;
-    own.replaceChildren(...players.map(a=>new Option(a.position+' · '+a.name+' · '+overall(a)+' OVR · $'+annualSalary(a)+'M',a.id)));
+    own.replaceChildren(...players.map(a=>new Option(a.position+' · '+a.name+' · '+overall(a)+' OVR · '+archetypeFor(a).label+' · $'+annualSalary(a)+'M',a.id)));
     if(players.some(a=>a.id===previous))own.value=previous;
     const list=byId('payroll-list');list.replaceChildren(...players.map(a=>element('span','payroll-chip',a.position+' · '+a.name+' · $'+annualSalary(a)+'M · '+contractYears(a)+' yr')));
     const log=byId('transaction-log');log.replaceChildren(...(s.dynasty?.transactions??[]).slice(0,6).map(t=>element('p','section-note',t.year+' W'+t.week+' · '+t.detail)));
@@ -443,6 +444,7 @@ export class LeagueUI {
       card.setAttribute('aria-label','Draft '+a.name+' · '+a.position);
       const head=element('div','prospect-head');head.append(element('b','',a.name),element('span','prospect-ovr',String(overall(a))));
       card.append(head,element('span','prospect-position',a.position+' · Rookie '+d.year),element('small','',athleteRatings(a,['QB','WR','RB','FLEX'].includes(a.position))),element('small','prospect-replace','Replaces '+veteran.name+' ('+overall(veteran)+')'));
+      const trait=archetypeFor(a),tag=element('small','archetype','Archetype · '+trait.label);tag.title=trait.description;card.append(tag);
       card.append(element('small','combine-metrics','40 yd '+report.forty+' · Shuttle '+report.shuttle+' · '+report.drill),element('span','prospect-potential',report.potential!==undefined?'Potential '+report.potential+' / 99':'Potential · Unscouted'));
       card.addEventListener('click',()=>{if(!this.season)return;this.season=selectProspect(this.season,a.id);select('draft-position').value='all';this.save();this.renderSeason();});
       const scout=element('button','outline prospect-scout',scouted.has(a.id)?'Scouted':'Scout prospect');scout.type='button';scout.disabled=scouted.has(a.id)||remaining<=0;scout.dataset.scoutId=a.id;scout.setAttribute('aria-label',(scouted.has(a.id)?'Scouted ':'Scout ')+a.name);

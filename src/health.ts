@@ -1,4 +1,5 @@
 import { rosterFor, type Athlete, type Roster, type RosterBook } from './rosters';
+import { archetypeFor, archetypeInjury } from './archetypes';
 export type Severity='minor'|'quarter'|'moderate'|'significant'|'major'|'severe'|'season'|'career';
 export interface Injury {id:string;name:string;team:string;severity:Severity;remaining:number;plays:number;label:string}
 export type InjuryBook=Record<string,Injury>;
@@ -6,7 +7,7 @@ export const INJURY_CHANCE=.003;
 /** One roll per completed live play, not per athlete or simulation frame. */
 export function rollInjury(random:()=>number,players:readonly Athlete[],teamFor:(a:Athlete)=>string):Injury|undefined{
   if(!players.length)return;
-  const weights=players.map(a=>1+Math.max(0,(a.age??25)-25)*.07);
+  const weights=players.map(a=>(1+Math.max(0,(a.age??25)-25)*.07)*archetypeInjury(a));
   const total=weights.reduce((n,w)=>n+w,0);
   if(random()>=INJURY_CHANCE*total/players.length)return;
   let ticket=random()*total;let index=weights.findIndex(w=>(ticket-=w)<0);if(index<0)index=players.length-1;
@@ -23,7 +24,7 @@ export function availableRoster(id:string,book?:RosterBook,injuries:InjuryBook={
     if(!injuries[a.id])return a;
     if(injuries[a.id]!.remaining===0&&injuries[a.id]!.plays===0){const b={...a};for(const k of ['speed','passing','rushing','catching','coverage','flags'] as const)b[k]=Math.max(55,b[k]-3);return b;}
     const candidates=reserves.length<=2?[reserves[unit==='offense'?0:1]]:reserves.filter(r=>unit==='offense'?['QB','WR','RB','FLEX'].includes(r.position):['RUSH','CB','S'].includes(r.position)).sort((x,y)=>Number(y.position===a.position)-Number(x.position===a.position));
-    const reserve=candidates.find(r=>r&&!used.has(r.id)&&!injuries[r.id]);if(reserve){used.add(reserve.id);return {...reserve,position:a.position};}
+    const reserve=candidates.find(r=>r&&!used.has(r.id)&&!injuries[r.id]);if(reserve){used.add(reserve.id);return {...reserve,archetype:archetypeFor(reserve).id,position:a.position};}
     // A replacement-level emergency player keeps every side at five players.
     return {id:'emergency-'+a.id,name:'Emergency '+a.position,number:a.number,position:a.position,age:24,potential:64,speed:64,passing:64,rushing:64,catching:64,coverage:64,flags:64};
   });};

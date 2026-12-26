@@ -1,6 +1,6 @@
 import { loadDesigns,clubDesign,stockStadium,stockTeam,fanExcitement } from './customization';
 import { digitPixels } from './pixel-art';
-import { HdAthleteRenderer, athleteScale, type AthletePose, type AthleteFacing } from './hd-athletes';
+import { HdAthleteRenderer, ATHLETE_SIZE, athleteScale, type AthletePose, type AthleteFacing } from './hd-athletes';
 import { HdCrowdRenderer, drawHdLightTowers, drawHdFloodlights, drawHdWeather, drawHdPlayerShadow, drawHdPlayerEffects } from './hd-atmosphere';
 import { drawHdVenue, drawHdTurf,drawHdGrandstands,drawHdEndzone,drawHdClubCrest,HdStadiumLive,type HdStadiumState,type StadiumEvent } from './hd-stadium';
 import { HdReplayDirector } from './hd-replay';
@@ -30,9 +30,13 @@ import {GRAPHICS_QUALITY,GRAPHICS_STORAGE,CAMERA_STORAGE,parseGraphicsQuality,pa
 import { MatchHighlights } from './highlight-reel';
 import { drawMatchSidelines } from './match-presentation';
 import { threeStars,threeStarAnnouncement } from './three-stars';
+import { pregameSpeech,postgameSpeech,speechText,type CoachSpeech } from './coach-speech';
+import { availableRoster } from './health';
+import { archetypeFor } from './archetypes';
 import { LeagueUI } from './league-ui';
 import './style.css';
 import './v13-interface.css';
+import './v14-interface.css';
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 loadDesigns();
@@ -180,7 +184,7 @@ window.addEventListener('keydown', e => {
   if(!league.inGame||document.querySelector('dialog[open]')||sim.timeouts.pending||timeoutResultOpen||(sim.multiplayer&&online.paused))return;if(replayActive){if(e.key==='Escape'||e.key===' '){e.preventDefault();replayActive=false;sync();}return;}
   const k = e.key.toLowerCase();
   if(k==='tab'){if(localDefending()&&sim.defenseCanAct){e.preventDefault();if(!e.repeat)switchDefender();}return;}
-  if(editableTarget(e.target)||((sim.phase==='strategy')&&e.target instanceof HTMLButtonElement&&e.target.classList.contains('strategy-card')))return;
+  if(editableTarget(e.target)||(e.target instanceof HTMLButtonElement&&(e.target.classList.contains('coach-listen')||e.target.classList.contains('hd-entrance-skip')||sim.phase==='strategy'&&e.target.classList.contains('strategy-card'))))return;
   if (!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','1','2','3','4','5','shift','p','e','q','f','g'].includes(k)) return;
   e.preventDefault(); keys.add(k);
   if (e.repeat) return;
@@ -319,6 +323,71 @@ for(const [id,plan] of Object.entries(HALFTIME_PLANS)){
   b.append(Object.assign(document.createElement('b'),{textContent:plan.label}),Object.assign(document.createElement('small'),{textContent:plan.description}));
   b.addEventListener('click',()=>{sim.chooseHalftimePlan(id as HalftimePlan);sync();});get('halftime-plans').append(b);
 }
+// Locker-room narration is independent of the simulation RNG and never blocks the next snap.
+type CoachMoment='pregame'|'postgame';
+let speechMatch:Simulation|undefined,preSpeechKey='',postSpeechSide:Side|undefined;
+const coachSpeeches:Partial<Record<CoachMoment,CoachSpeech>>={};
+let activeCoachVoice:CoachMoment|undefined;
+function stopCoachVoice(){
+  if(activeCoachVoice===undefined)return;
+  activeCoachVoice=undefined;
+  if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();
+  for(const m of ['pregame','postgame'] as const)setText(m+'-coach-listen','Listen');
+}
+function renderCoachSpeech(moment:CoachMoment,speech:CoachSpeech){
+  coachSpeeches[moment]=speech;
+  const panel=get(moment+'-coach');
+  setText(moment+'-coach-title',speech.title);
+  panel.querySelector('.coach-opening')!.textContent=speech.opening;
+  panel.querySelector('.coach-closing')!.textContent=speech.closing;
+  const list=panel.querySelector('.coach-lines')!;list.replaceChildren();
+  for(const line of speech.lines){const li=document.createElement('li');li.textContent=line;list.append(li);}
+  const awards=panel.querySelector<HTMLUListElement>('.game-ball-list');
+  if(awards){awards.hidden=!speech.gameBalls.length;awards.replaceChildren();
+    for(const award of speech.gameBalls){const li=document.createElement('li'),name=document.createElement('b'),reason=document.createElement('small');
+      li.dataset.playerId=award.id;name.textContent='Game ball · '+award.name;reason.textContent=award.reason;li.append(name,reason);awards.append(li);}
+  }
+}
+for(const moment of ['pregame','postgame'] as const){
+  const button=get<HTMLButtonElement>(moment+'-coach-listen');
+  button.hidden=typeof speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance==='undefined';
+  button.addEventListener('click',()=>{
+    const speech=coachSpeeches[moment];if(!speech)return;
+    if(activeCoachVoice===moment){stopCoachVoice();return;}
+    stopCoachVoice();try{
+      speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(speechText(speech));voice.rate=.98;voice.pitch=.85;voice.volume=.65;
+      activeCoachVoice=moment;button.textContent='Stop audio';
+      voice.onend=voice.onerror=()=>{if(activeCoachVoice===moment){activeCoachVoice=undefined;button.textContent='Listen';}};
+      speechSynthesis.speak(voice);
+    }catch{stopCoachVoice();}
+  });
+}
+function syncCoachSpeeches(){
+  if(speechMatch!==sim){stopCoachVoice();speechMatch=sim;preSpeechKey='';postSpeechSide=undefined;delete coachSpeeches.pregame;delete coachSpeeches.postgame;}
+  const side=localSide(),other:Side=side==='home'?'away':'home';
+  const pre=league.inGame&&!sim.settings.scenario&&((sim.phase==='strategy'&&!sim.halftime)||(sim.multiplayer&&sim.phase==='ready'&&sim.plays===0));
+  const post=league.inGame&&sim.phase==='finished'&&!sim.settings.scenario;
+  get('pregame-coach').hidden=!pre;get('postgame-coach').hidden=!post;
+  if(activeCoachVoice==='pregame'&&!pre||activeCoachVoice==='postgame'&&!post)stopCoachVoice();
+  if(pre){
+    const mine=localClub(),opponent=opposingClub(),offense=side==='home'?sim.offenseStrategy:sim.cpuOffenseStrategy,defense=side==='home'?sim.defenseStrategy:sim.cpuDefenseStrategy;
+    const mineRoster=sim.rosterLineupFor(side),oppRoster=sim.rosterLineupFor(other);
+    const lineupKey=(r:ReturnType<Simulation['rosterLineupFor']>)=>[...r.offense,...r.defense,...(r.reserves??[])].map(a=>a.id).join(',');
+    // The pregame panel is synchronized every frame, but its personnel and
+    // tactics change only on edits. Avoid serializing entire rosters repeatedly.
+    const key=[side,lineupKey(mineRoster),lineupKey(oppRoster),Object.keys(sim.injuries).sort().join(','),offense,defense,sim.weather.label].join('|');
+    if(preSpeechKey!==key){
+      preSpeechKey=key;if(activeCoachVoice==='pregame')stopCoachVoice();
+      const own=availableRoster(mine.id,{[mine.id]:mineRoster},sim.injuries),theirs=availableRoster(opponent.id,{[opponent.id]:oppRoster},sim.injuries);
+      renderCoachSpeech('pregame',pregameSpeech({ownName:mine.name,opponentName:opponent.name,own,opponent:theirs,offense,defense,weather:sim.weather.label,difficultCatches:sim.weather.catching<1}));
+    }
+  }
+  if(post&&postSpeechSide!==side){
+    postSpeechSide=side;const own=localClub();
+    const random=()=>{try{return crypto.getRandomValues(new Uint32Array(1))[0]!/4294967296;}catch{return Math.random();}};
+    renderCoachSpeech('postgame',postgameSpeech({ownId:own.id,ownName:own.name,opponentName:opposingClub().name,ownScore:side==='home'?sim.score:sim.opponentScore,opponentScore:side==='home'?sim.opponentScore:sim.score,ownPenalties:side==='home'?sim.homePenalties:sim.awayPenalties,box:sim.box},random));
+  }
+}
 let starsMatch:Simulation|undefined;
 function syncGameStars(finished:boolean){
   get('three-stars').hidden=!finished;
@@ -366,7 +435,7 @@ function syncSubstitutions(visible:boolean){
     roster[unit].forEach((a,i)=>{
       const row=document.createElement('button');row.type='button';row.className='sub-row';const choice=roster.reserves?.[sim.recommendedReserve(unit,i,localSide())];
       row.classList.toggle('needs-rest',sim.fatigue.needsRest(a.id));
-      row.textContent=(sim.fatigue.needsRest(a.id)?'! TIRED · ':'')+(unit==='offense'&&i===CENTER_ID?'C / FLEX':a.position)+' · '+a.name+' · '+energy(a.id)+'%'+(sim.injuries[a.id]?' · Injured':' · Swap');
+      row.textContent=(sim.fatigue.needsRest(a.id)?'! TIRED · ':'')+(unit==='offense'&&i===CENTER_ID?'C / FLEX':a.position)+' · '+a.name+' · '+archetypeFor(a).label+' · '+energy(a.id)+'%'+(sim.injuries[a.id]?' · Injured':' · Swap');
       if(choice&&roster.reserves!.length>2)row.textContent+=' → '+choice.name+' ('+energy(choice.id)+'%)';
       row.disabled=!choice||!!sim.injuries[choice.id]||!!sim.injuries[a.id];
       row.addEventListener('click',()=>{const ok=sim.multiplayer?(send('sub',i,unit),true):sim.substitute(unit,i);setText('substitution-feedback',sim.multiplayer?'Substitution requested.':ok?'Substitution made. The resting player recovers stamina.':'Substitution unavailable.');sync();});group.append(row);
@@ -455,12 +524,12 @@ function sync(){
   setText('panel-title',sim.returning?(defense?'Return the interception!':'Chase the interceptor!'):coaching?(sim.halftime?'Coach up your team':'Set your game plan'):conversion?'Choose your extra point':ready?(sim.mustPunt||sim.opponentWillPunt?'Punt required':defense?'Choose your coverage':'Choose your play'):finished?'Game complete':opponent?(sim.multiplayer?'Away drive summary':'Opponent drive summary'):result?'Review the play':defense?'Stop '+opposingClub().name+'!':sim.carrier===0?'Find an open receiver':'Run for the end zone!');
   Array.from(playbook.children).forEach((e,i)=>{e.classList.toggle('selected',i===sim.playIndex);e.setAttribute('aria-pressed',String(i===sim.playIndex));(e as HTMLButtonElement).disabled=paused||!sim.canSelectPlay(i);});
   Array.from(defenseBook.children).forEach((e,i)=>{e.classList.toggle('selected',i===sim.defensivePlayIndex);e.setAttribute('aria-pressed',String(i===sim.defensivePlayIndex));});
-  defenderButtons.forEach((b,i)=>{const a=sim.defense[i]!.athlete!;const name=String(i+1)+' · #'+a.number+' '+a.name.split(' ').at(-1)+(sim.isRusher(i)?' · RUSH':i===3?' · CAP':'');if(b.textContent!==name)b.textContent=name;b.classList.toggle('selected',i===sim.selectedDefender);b.setAttribute('aria-pressed',String(i===sim.selectedDefender));});
+  defenderButtons.forEach((b,i)=>{const a=sim.defense[i]!.athlete!;const name=String(i+1)+' · #'+a.number+' '+a.name.split(' ').at(-1)+(sim.isRusher(i)?' · RUSH':i===3?' · CAP':'');if(b.textContent!==name)b.textContent=name;const trait=archetypeFor(a);b.title=trait.label+' — '+trait.description;b.classList.toggle('selected',i===sim.selectedDefender);b.setAttribute('aria-pressed',String(i===sim.selectedDefender));});
   get<HTMLButtonElement>('contest-pass').disabled=!flight;
   get<HTMLButtonElement>('sprint').disabled=ready||localBoostUsed();
   passButtons.forEach((b,i)=>{
     const receiver=sim.offense[i+1]!;
-    const a=receiver.athlete!;const name=(i+1)+(i+1===CENTER_ID?' · C':'')+' · #'+a.number+' '+a.name.split(' ').at(-1);if(b.firstElementChild!.textContent!==name)b.firstElementChild!.textContent=name;
+    const a=receiver.athlete!;const name=(i+1)+(i+1===CENTER_ID?' · C':'')+' · #'+a.number+' '+a.name.split(' ').at(-1);if(b.firstElementChild!.textContent!==name)b.firstElementChild!.textContent=name;const trait=archetypeFor(a);b.title=trait.label+' — '+trait.description;
     const open=Math.min(...sim.defense.map(d=>distance(d,receiver)))>2.6;
     b.disabled=paused||defense||!sim.canPass;b.classList.toggle('open',open&&sim.canPass);
     const text=!sim.canPass?'Unavailable':open?'OPEN':'COVERED';
@@ -479,14 +548,17 @@ function sync(){
     setText('result-detail',finished?sim.touchdowns+' touchdowns · '+sim.conversionsMade+' conversions · '+sim.defensiveFlags+' flags · '+sim.defensivePicks+' interceptions':sim.result?.detail??'');
     setButton('result-next',sim.practice?'Repeat play <kbd>SPACE</kbd>':finished?(league.seasonMatch?'Season dashboard <kbd>SPACE</kbd>':'Play again <kbd>SPACE</kbd>'):td?'Extra point <kbd>SPACE</kbd>':sim.result?.driveEnded?(defense?'Drive recap <kbd>SPACE</kbd>':'Defense <kbd>SPACE</kbd>'):'Next play <kbd>SPACE</kbd>');
   }
+  syncCoachSpeeches();
   syncGameStars(finished&&!sim.practice);
-  broadcast.sync(sim,{visible:league.inGame,replay:replayActive,blocked:!!sim.timeouts.pending||timeoutResultOpen,colors,venue:matchStadium().name});
+  broadcast.sync(sim,{visible:league.inGame,replay:replayActive,blocked:!!sim.timeouts.pending||timeoutResultOpen,colors,venue:matchStadium().name,championship:league.seasonMatch&&/Championship$/i.test(league.gameFormat)});
 }
 
-type ReplayActor={player:Player;active:boolean;holdsBall:boolean;tired:boolean;hot:boolean;star:boolean;boost:boolean;facing:AthleteFacing;pose:AthletePose;poseProgress?:number};
+type ReplayActor={player:Player;active:boolean;holdsBall:boolean;tired:boolean;hot:boolean;star:boolean;boost:boolean;facing:AthleteFacing;pose:AthletePose;poseProgress?:number;throwStyle?:PassType};
 type ReplayFrame={actors:ReplayActor[];ball:BallVisual|undefined;onDefense:boolean;cam:CameraFrame;time:number;stadiumState:Omit<HdStadiumState,'time'>};
 class FieldScene extends Phaser.Scene {
   private field!: Phaser.GameObjects.Graphics;
+  private fieldImage?:Phaser.GameObjects.Image;
+  private readonly fieldTextureKey='retro-flag-static-stadium';
   private markers!: Phaser.GameObjects.Graphics;
   private sidelines!:Phaser.GameObjects.Graphics;
   private actors!: Phaser.GameObjects.Graphics;
@@ -513,7 +585,7 @@ class FieldScene extends Phaser.Scene {
   private selectedReplay:ReplayBuffer<ReplayFrame>|undefined;
   private highlightKey='';
   private recordTime=0;private wasReplay=false;private priorPhase='';
-  private fieldSignature(){return [sim.homeTeam.id,sim.awayTeam.id,sim.homeTeam.name,sim.awayTeam.name,sim.settings.venue,!!sim.settings.night,sim.field.length,sim.field.width,JSON.stringify(matchStadium()),JSON.stringify(clubDesign(sim.stadiumHome.id,sim.multiplayer)),graphicsQuality,sim.settings.weather].join('|');}
+  private fieldSignature(){return [sim.homeTeam.id,sim.awayTeam.id,sim.homeTeam.name,sim.awayTeam.name,sim.settings.venue,sim.neutral,!!sim.settings.night,sim.field.length,sim.field.width,JSON.stringify(matchStadium()),JSON.stringify(clubDesign(sim.stadiumHome.id,sim.multiplayer)),graphicsQuality,sim.settings.weather].join('|');}
   private staticText(x:number,y:number,text:string,style:Phaser.Types.GameObjects.Text.TextStyle){
     const label=this.add.text(x,y,text,style).setDepth(-1);
     this.fieldTexts.push(label);return label;
@@ -525,7 +597,12 @@ class FieldScene extends Phaser.Scene {
     this.lighting=this.add.graphics().setDepth(-1.7);this.shadows=this.add.graphics().setDepth(.05);
     this.markers=this.add.graphics().setDepth(0);this.sidelines=this.add.graphics().setDepth(1.1);this.possessionFx=this.add.graphics().setDepth(.2);this.actors=this.add.graphics().setDepth(2.5);
     this.weatherFx=this.add.graphics().setDepth(5);this.ballFx=this.add.graphics().setDepth(6);
-    this.paintField();
+    // Menus do not need to render a stadium behind their hidden canvas.
+    this.sys.setVisible(league.inGame);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>{
+      this.fieldImage?.destroy();this.fieldImage=undefined;
+      if(this.textures.exists(this.fieldTextureKey))this.textures.remove(this.fieldTextureKey);
+    });
     for (let i=0;i<5;i++) this.labels.push(this.add.text(0,0,i ? String(i) : 'QB',{fontFamily:'Arial Black, Arial, sans-serif',fontSize:'12px',fontStyle:'bold',color:'#172631',backgroundColor:'#f2df96',padding:{x:5,y:2}}).setOrigin(.5,1).setDepth(4));
     this.input.on('pointerdown',(pointer: Phaser.Input.Pointer) => {
       if(replayActive||!league.inGame||(localDefending()?!sim.defenseCanAct:!sim.canPass))return;
@@ -549,18 +626,30 @@ class FieldScene extends Phaser.Scene {
     this.fieldKey=this.fieldSignature();
     const raw=matchStadium(),night=!!sim.settings.night;
     const v=night?{...raw,ground:0x101c2e,wall:darken(raw.wall,.60),track:darken(raw.track,.70),seats:darken(raw.seats,.75),grass:raw.grass.map(c=>darken(c,.83)) as [number,number]}:raw;
-    g.fillStyle(v.ground);g.fillRect(-1500,-1500,4000,4000);
+    // Canvas Graphics replays every drawing command on every frame, even for
+    // unchanged turf blades and stadium geometry. Bake the static world once
+    // per signature, retaining the live graphics/text/actor layers separately.
+    // Bounds include the largest terraces, plaza, canopies and tower heights.
+    const corners=[-14,L+14].flatMap(x=>[-12-v.tiers*1.5,W+14].map(y=>project({x,y})));
+    const left=Math.floor(Math.min(...corners.map(p=>p.x))-200),top=Math.floor(Math.min(...corners.map(p=>p.y))-200);
+    const right=Math.ceil(Math.max(...corners.map(p=>p.x))+200),bottom=Math.ceil(Math.max(...corners.map(p=>p.y))+200);
+    this.cameras.main.setBackgroundColor(v.ground);
+    this.fieldImage?.destroy();this.fieldImage=undefined;
+    if(this.textures.exists(this.fieldTextureKey))this.textures.remove(this.fieldTextureKey);
+    g.setPosition(0,0).setVisible(true).save().translateCanvas(-left,-top);
+    g.fillStyle(v.ground);g.fillRect(left,top,right-left,bottom-top);
     const design=clubDesign(sim.stadiumHome.id,sim.multiplayer);
     this.quad(g,-12,-6,L+12,W+6,0x1d2934);
     this.quad(g,-11,-5,L+11,W+5,v.wall);
     this.quad(g,-10,-4,L+10,W+4,v.track);
     this.quad(g,-9,-3,L+9,W+3,darken(v.track,.88));
     this.quad(g,-8,-1.6,L+8,W+1.6,0x4f7752);
-    const quality=GRAPHICS_QUALITY[graphicsQuality].detail;const opts={length:L,width:W,stadium:v,design,night,quality,weather:sim.settings.weather};
+    const quality=GRAPHICS_QUALITY[graphicsQuality].detail;const opts={length:L,width:W,stadium:v,design,night,quality,neutral:sim.neutral,weather:sim.settings.weather};
     drawHdVenue(g,opts);
     drawHdGrandstands(g,opts);
     drawHdTurf(g,opts);
-    this.crowd.configure({length:L,width:W,tiers:v.tiers,night,color:hex(design.color),trim:hex(design.trim),seed:design.abbr,personality:design.fans,quality});
+    const rival=sim.stadiumHome.id===sim.homeTeam.id?sim.awayTeam:sim.homeTeam;
+    this.crowd.configure({length:L,width:W,tiers:v.tiers,night,color:hex(design.color),trim:hex(design.trim),seed:design.abbr,personality:design.fans,quality,neutral:sim.neutral,rivalColor:hex(rival.color),rivalTrim:hex(rival.trim)});
     drawHdEndzone(g,{x0:-7,x1:0,width:W,color:hex(colors.home),trim:hex(sim.homeTeam.trim),night,quality});
     drawHdEndzone(g,{x0:L,x1:L+7,width:W,color:hex(colors.away),trim:hex(sim.awayTeam.trim),night,quality});
     for(let x=0;x<=L;x+=5){
@@ -589,6 +678,21 @@ class FieldScene extends Phaser.Scene {
     this.staticText(p.x,p.y,v.mark,{fontFamily:'Arial Black, Arial, sans-serif',fontSize:'14px',fontStyle:'bold',color:'#fff4d9',stroke:'#10282a',strokeThickness:1}).setOrigin(.5).setRotation(-.15);
     
     if(night)drawHdLightTowers(g,{length:L,width:W});
+    g.restore();
+    // A single bounded bitmap uses less CPU than thousands of draw commands.
+    // If a browser cannot allocate the texture, retain the original graphics.
+    try{
+      g.generateTexture(this.fieldTextureKey,right-left,bottom-top);
+      if(!this.textures.exists(this.fieldTextureKey))throw new Error('Stadium texture unavailable');
+      this.fieldImage=this.add.image(left,top,this.fieldTextureKey).setOrigin(0).setDepth(-2);
+      g.clear().setVisible(false);
+      get('game').dataset.stadiumCache=`${right-left}x${bottom-top}`;
+    }catch{
+      this.fieldImage?.destroy();this.fieldImage=undefined;
+      if(this.textures.exists(this.fieldTextureKey))this.textures.remove(this.fieldTextureKey);
+      g.setPosition(left,top).setVisible(true);
+      get('game').dataset.stadiumCache='vector';
+    }
   }
   private drawRoutes(){
     const g=this.markers;
@@ -641,7 +745,7 @@ class FieldScene extends Phaser.Scene {
       else if(sim.returning&&holder===player&&sim.returning.elapsed<.20){pose='catch';poseProgress=.6+sim.returning.elapsed*2;}
       else if(player.running&&!reset)pose='run';
       else if(tired)pose='tired';
-      return {player,active,holdsBall:player===holder,tired,hot:sim.momentum.isHot(player.athlete?.id),star:!!sim.settings.stars&&sim.isStar(player),boost:active&&(sim.multiplayer&&localDefending()?sim.defenseBoost:sim.boost)>0,facing,pose,poseProgress};
+      return {player,active,holdsBall:player===holder,tired,hot:sim.momentum.isHot(player.athlete?.id),star:!!sim.settings.stars&&sim.isStar(player),boost:active&&(sim.multiplayer&&localDefending()?sim.defenseBoost:sim.boost)>0,facing,pose,poseProgress,throwStyle:pose==='throw'?(sim.flight?.passType??sim.passType):undefined};
     });
   }
   private actorKey(p:Player){return p.team+':'+p.id+':'+(p.athlete?.id??'');}
@@ -669,7 +773,7 @@ class FieldScene extends Phaser.Scene {
       ring.fillStyle(0xb6ff8e);ring.fillTriangle(x-4,y+9,x+4,y+9,x,y+5);
       if(boost){g.fillStyle(0xb6ff8e);g.fillRect(x-18,y-5,7,2);g.fillRect(x-23,y-1,7,2);}
     }
-    this.athletes.draw({key:this.actorKey(player),x,y,identity:player.athlete?.id??this.actorKey(player),number:player.athlete?.number??player.id+1,color:c,trim,flagColor:home?0xffdf51:0x9cf6ff,pose,poseProgress,time,facing,replay,scale:athleteScale(zoom)});
+    this.athletes.draw({key:this.actorKey(player),x,y,identity:player.athlete?.id??this.actorKey(player),number:player.athlete?.number??player.id+1,color:c,trim,flagColor:home?0xffdf51:0x9cf6ff,pose,poseProgress,throwStyle:actor.throwStyle,time,facing,replay,scale:athleteScale(zoom)});
     if(star){g.fillStyle(0x362b1b);g.fillCircle(x-26,y-47,7);g.fillStyle(0xffdc65);g.fillTriangle(x-26,y-53,x-31,y-42,x-21,y-42);g.fillTriangle(x-32,y-49,x-20,y-49,x-26,y-40);}
     if(holdsBall){
       const bx=x+(['W','NW','SW'].includes(facing)?-19:19);g.fillStyle(0x41291c);g.fillRoundedRect(bx-5,y-29,12,9,3);
@@ -757,9 +861,11 @@ class FieldScene extends Phaser.Scene {
   private stadiumState():Omit<HdStadiumState,'time'>{
     const lead=sim.userIsHome?sim.score-sim.opponentScore:sim.opponentScore-sim.score;
     const event:StadiumEvent|undefined=sim.phase==='finished'?'final':sim.phase==='strategy'&&sim.halftime?'halftime':
-      sim.phase==='result'?(sim.returnTouchdown||sim.result?.outcome==='touchdown'?'touchdown':sim.result?.outcome==='interception'?'interception':sim.result?.outcome==='safety'?'safety':undefined):undefined;
-    const celebrateSide=sim.returnTouchdown||event==='interception'||event==='safety'?sim.defendingSide:sim.possession;
-    const celebratingAbbr=event==='touchdown'||event==='safety'||event==='interception'?(celebrateSide==='home'?sim.homeTeam.abbr:sim.awayTeam.abbr):undefined;
+      sim.phase==='result'?(sim.returnTouchdown||sim.result?.outcome==='touchdown'?'touchdown':sim.result?.outcome==='interception'?'interception':sim.result?.outcome==='safety'?'safety':/turnover on downs/i.test(sim.result?.title??'')?'turnover':undefined):
+      sim.phase==='live'&&/breaks free|open field|picked off!/i.test(sim.announcement)?'breakaway':
+      sim.overtime&&sim.phase==='ready'?'overtime':undefined;
+    const celebrateSide=sim.returnTouchdown||sim.returning||event==='interception'||event==='safety'||event==='turnover'?sim.defendingSide:sim.possession;
+    const celebratingAbbr=event&&['touchdown','safety','interception','turnover','breakaway'].includes(event)?(celebrateSide==='home'?sim.homeTeam.abbr:sim.awayTeam.abbr):undefined;
     return {event,celebratingAbbr,championship:league.seasonMatch&&/Championship$/i.test(league.gameFormat),homeScore:sim.userIsHome?sim.score:sim.opponentScore,awayScore:sim.userIsHome?sim.opponentScore:sim.score,
       clock:sim.timed?sim.clockLabel:'DRIVE '+sim.drive,quarter:sim.timed?sim.quarter:'CLASSIC',
       excited:fanExcitement(sim.crowd.value,sim.neutral?0:lead,sim.settings.crowdSupport??.5)};
@@ -770,14 +876,15 @@ class FieldScene extends Phaser.Scene {
     const length=sim.field.length,width=sim.field.width,origin=project({x:0,y:0});
     const quality=GRAPHICS_QUALITY[graphicsQuality].detail,weather=sim.settings.weather??'clear';
     this.crowd.draw(time,state.excited);
-    this.stadiumLive.draw({length,width,stadium:v,design:d,night,weather,quality},{...state,time,
+    this.stadiumLive.draw({length,width,stadium:v,design:d,night,weather,quality,neutral:sim.neutral},{...state,time,
       homeAbbr:sim.userIsHome?sim.homeTeam.abbr:sim.awayTeam.abbr,awayAbbr:sim.userIsHome?sim.awayTeam.abbr:sim.homeTeam.abbr,
       focusYard:((frame.x-origin.x)-(frame.y-origin.y))/34});
-    drawHdFloodlights(this.lighting,{length,width,night,time,hype:state.excited,weather,quality});
+    drawHdFloodlights(this.lighting,{length,width,night,time,hype:state.excited,weather,quality,accent:hex(d.color)});
     drawHdWeather(this.weatherFx,{weather:sim.settings.weather??'clear',night,time,frame,quality,viewport:{width:this.cameras.main.width,height:this.cameras.main.height}});
   }
   update(time:number,delta:number){
     pollController();
+    this.sys.setVisible(league.inGame&&!document.hidden);
     if(!league.inGame||((document.querySelector('dialog[open]')||document.hidden)&&!sim.multiplayer))return;
     if(this.fieldKey!==this.fieldSignature())this.paintField();
     if(this.lastSim!==sim){this.recorder.clear();this.highlights.clear();this.selectedReplay=undefined;this.highlightKey='';get('postgame-highlights').hidden=true;this.actorMotion.clear();this.athletes.clear();replayActive=false;replayAvailable=false;this.priorPhase='';}
@@ -806,7 +913,7 @@ class FieldScene extends Phaser.Scene {
     mini.style.setProperty('--view',window.start+'%');
     mini.style.setProperty('--view-width',window.width+'%');
     const game=get('game');
-    game.dataset.graphics='hd-2d';game.dataset.quality=graphicsQuality;game.dataset.cameraMode=cameraMode;game.dataset.athleteCount=String(actors.length);game.dataset.crowdCount=String(this.crowd.count);
+    game.dataset.graphics='hd-2d';game.dataset.athleteSource=String(ATHLETE_SIZE);game.dataset.quality=graphicsQuality;game.dataset.cameraMode=cameraMode;game.dataset.athleteCount=String(actors.length);game.dataset.crowdCount=String(this.crowd.count);
     game.dataset.cameraX=String(this.frame.x);game.dataset.cameraY=String(this.frame.y);game.dataset.cameraZoom=String(this.frame.zoom);
     game.dataset.fatigued=JSON.stringify([...sim.offense,...sim.defense].filter(p=>sim.fatigue.needsRest(p.athlete?.id)).map(p=>p.team+':'+p.id));
     game.dataset.receivers=JSON.stringify(sim.offense.slice(1).map(p=>({id:p.id,...projectLive(p)})));
@@ -870,7 +977,7 @@ const coachPixels=[
 ];
 const coachColors:Record<string,string>={H:'#354458',S:'#e6b67d',B:'#182534',W:'#fff6dc',C:'#357fa7',T:'#ffdd6c',P:'#a9adb7'};
 coachPixels.forEach((row,y)=>[...row].forEach((p,x)=>{if(coachColors[p]){coachCtx.fillStyle=coachColors[p]!;coachCtx.fillRect(x,y+2,1,1);}}));
-get<HTMLImageElement>('coach-art').src=coachCanvas.toDataURL();get<HTMLImageElement>('halftime-coach-art').src=coachCanvas.toDataURL();
+for(const id of ['coach-art','halftime-coach-art','pregame-coach-art','postgame-coach-art'])get<HTMLImageElement>(id).src=coachCanvas.toDataURL();
 PHRASES.forEach((phrase,i)=>{
   const b=document.createElement('button');b.type='button';b.textContent=phrase;b.addEventListener('click',()=>{
     if(sim.multiplayer)send('phrase',i);
@@ -922,7 +1029,7 @@ function syncAudio(){
 }
 const audioLabels=()=>{setText('music-toggle','Music '+(audio.music?'on':'off'));setText('sound-toggle','Sound '+(audio.effects?'on':'off'));get('music-toggle').setAttribute('aria-pressed',String(audio.music));get('sound-toggle').setAttribute('aria-pressed',String(audio.effects));};
 get('music-toggle').addEventListener('click',()=>{audio.toggle('music');audioLabels();});
-get('sound-toggle').addEventListener('click',()=>{audio.toggle('effects');if(!audio.effects&&typeof speechSynthesis!=='undefined')speechSynthesis.cancel();audioLabels();});
+get('sound-toggle').addEventListener('click',()=>{audio.toggle('effects');if(!audio.effects){stopCoachVoice();if(typeof speechSynthesis!=='undefined')speechSynthesis.cancel();}audioLabels();});
 document.addEventListener('pointerdown',()=>audio.unlock(),{passive:true});document.addEventListener('keydown',()=>audio.unlock());audioLabels();
 const lobby=get<HTMLDialogElement>('online-lobby');
 for(const team of TEAMS){get<HTMLSelectElement>('online-home').append(new Option(stockTeam(team.id).name,team.id));get<HTMLSelectElement>('online-away').append(new Option(stockTeam(team.id).name,team.id));}

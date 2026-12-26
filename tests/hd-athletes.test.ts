@@ -1,22 +1,22 @@
 import {describe,expect,test} from 'vitest';
-import {ATHLETE_SIZE, ATHLETE_ORIGIN, ATHLETE_DIRECTIONS, ATHLETE_POSE_FRAMES, athleteFacing, athleteFrame, athleteScale, MAX_ATHLETE_SCALE, rasterAthlete, rasterAthletePortrait, athleteTraits, type AthleteAppearance, type AthletePose} from '../src/hd-athletes';
+import {ATHLETE_SIZE, ATHLETE_WORLD_SIZE, ATHLETE_ORIGIN, ATHLETE_TEXTURE_LIMIT, athleteRenderScale, ATHLETE_DIRECTIONS, ATHLETE_POSE_FRAMES, athleteFacing, athleteFrame, athleteScale, MAX_ATHLETE_SCALE, rasterAthlete, rasterAthletePortrait, athleteTraits, type AthleteAppearance, type AthletePose} from '../src/hd-athletes';
 
 const athlete:AthleteAppearance={identity:'lake-city-1',number:87,color:0x235eac,trim:0xf8d877,flagColor:0xffd34a};
 const poses:AthletePose[]=['idle','run','snap','throw','catch','pull','dive','tired','celebrate'];
 const unique=(rasters:Uint8ClampedArray[])=>new Set(rasters.map(r=>Buffer.from(r).toString('base64'))).size;
 describe('HD athlete art',()=>{
-  test('raster fits true 64×64 transparent frame and established turf anchors',()=>{
+  test('raster fits true 96×96 transparent frame and established turf anchors',()=>{
     for(const dir of ATHLETE_DIRECTIONS)for(const pose of poses){
       for(let frame=0;frame<ATHLETE_POSE_FRAMES[pose].count;frame++){
         const r=rasterAthlete(athlete,dir,pose,frame);
-        expect(r.length).toBe(64*64*4);
+        expect(r.length).toBe(96*96*4);
         expect(r[3]).toBe(0);expect(r[r.length-1]).toBe(0);
         // The art has real transparent pixels and a substantial opaque silhouette.
         const opaque=r.filter((v,i)=>i%4===3&&v===255).length;
-        expect(opaque).toBeGreaterThan(850);expect(opaque).toBeLessThan(ATHLETE_SIZE**2/2);
+        expect(opaque).toBeGreaterThan(1800);expect(opaque).toBeLessThan(ATHLETE_SIZE**2/2);
       }
     }
-    expect(ATHLETE_ORIGIN.y*ATHLETE_SIZE).toBe(59);
+    expect(ATHLETE_ORIGIN.y*ATHLETE_WORLD_SIZE).toBe(59);
   });
   test('deterministic appearance and custom team colors have distinct rasters',()=>{
     const ref=rasterAthlete(athlete,'S','idle',0);
@@ -46,9 +46,9 @@ describe('HD athlete art',()=>{
   });
   test('identity traits span distinct builds, complexions and hair; matching portraits retain their uniform',()=>{
     const traits=Array.from({length:256},(_,i)=>athleteTraits('player-'+i));
-    for(const field of ['build','skin','haircut','height'] as const)expect(new Set(traits.map(t=>t[field])).size).toBeGreaterThanOrEqual(3);
+    for(const field of ['build','skin','haircut','height','sleeve','cleatStyle'] as const)expect(new Set(traits.map(t=>t[field])).size).toBeGreaterThanOrEqual(3);
     const portrait=rasterAthletePortrait(athlete),same=rasterAthletePortrait({...athlete});
-    expect(portrait.length).toBe(64*64*4);expect(portrait).toEqual(same);
+    expect(portrait.length).toBe(96*96*4);expect(portrait).toEqual(same);
     expect(portrait).not.toEqual(rasterAthletePortrait({...athlete,identity:'another-player'}));
     expect(portrait).not.toEqual(rasterAthletePortrait({...athlete,color:'#a42216'}));
   });
@@ -87,7 +87,7 @@ describe('HD athlete renderer',()=>{
       textures:{
         createCanvas(key:string,w:number,h:number){
           generated++;textures.add(key);
-          expect(w).toBe(64);expect(h).toBe(64);
+          expect(w).toBe(ATHLETE_SIZE);expect(h).toBe(ATHLETE_SIZE);
           return {context:{createImageData:()=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:()=>{}},setFilter:(mode:number)=>expect(mode).toBe(1),refresh:()=>{}};
         },
         remove(key:string){textures.delete(key);}
@@ -97,7 +97,7 @@ describe('HD athlete renderer',()=>{
           texture:{key},visible:false,dead:false,depth:0,
           setOrigin:()=>i,
           setTexture:(k)=>{i.texture.key=k;return i;},
-          setPosition:()=>i,setScale:()=>i,
+          setPosition:()=>i,setScale:(s)=>{expect(s*ATHLETE_SIZE).toBeCloseTo(ATHLETE_WORLD_SIZE*1.08);return i;},
           setDepth:(d)=>{i.depth=d;return i;},
           setVisible:(v)=>{i.visible=v;return i;},
           destroy:()=>{i.dead=true;}
@@ -120,9 +120,33 @@ describe('HD athlete renderer',()=>{
       renderer.beginFrame();renderer.draw({...input,identity:'draft-'+i});
     }
     renderer.beginFrame();
-    expect(textures.size).toBeLessThanOrEqual(768);
+    expect(textures.size).toBeLessThanOrEqual(ATHLETE_TEXTURE_LIMIT);
     expect(images[1]!.dead).toBe(true);
     renderer.dispose();
     expect(textures.size).toBe(0);expect(images.every(i=>i.dead)).toBe(true);
   });
+});
+
+test('increased native resolution keeps the exact world-space size and adds non-upsampled geometry',()=>{
+  expect(ATHLETE_SIZE).toBe(96);
+  for(const zoom of [.4,.8,1.2,2])expect(athleteRenderScale(athleteScale(zoom))*ATHLETE_SIZE).toBeCloseTo(64*athleteScale(zoom),10);
+  const raster=rasterAthlete(athlete,'SE','run',3);
+  // 64→96 nearest-neighbor tiles would have every pair at the first two
+  // native pixels of each doubled tile identical. Native shape contours break
+  // that property in many independent places.
+  let detailed=0;
+  for(let y=0;y<ATHLETE_SIZE;y++)for(let x=0;x<ATHLETE_SIZE-1;x+=3){
+    const a=(y*ATHLETE_SIZE+x)*4,b=a+4;
+    if(raster[a]!==raster[b]||raster[a+3]!==raster[b+3])detailed++;
+  }
+  expect(detailed).toBeGreaterThan(45);
+});
+
+test('makes bullet, touch and lob truly distinct throwing art and lifts both legs for a jumping catch',()=>{
+  for(const facing of ATHLETE_DIRECTIONS){
+    expect(unique((['bullet','touch','lob'] as const).map(style=>rasterAthlete(athlete,facing,'throw',3,style)))).toBe(3);
+  }
+  expect(rasterAthlete(athlete,'SE','throw',3,'touch')).toEqual(rasterAthlete(athlete,'SE','throw',3));
+  const bottom=(r:Uint8ClampedArray)=>{for(let i=r.length-1;i>=3;i-=4)if(r[i]===255)return Math.floor(i/4/ATHLETE_SIZE);return -1;};
+  expect(bottom(rasterAthlete(athlete,'S','catch',3))).toBeLessThan(bottom(rasterAthlete(athlete,'S','idle',0)));
 });

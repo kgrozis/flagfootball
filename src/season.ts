@@ -1,3 +1,4 @@
+import { archetypePossessionFactor, clutchSituation } from './archetypes';
 import { normalizeDevelopment, developAfterGame, recordRivalry, teamCondition, type Development } from './development';
 import { coachTrainingFactors, earnCoachXP, normalizeTraining } from './coach-skills';
 import { starTeam,starFor } from './star-players';
@@ -111,6 +112,9 @@ export function simulateMatch(home:string,away:string,random:()=>number=Math.ran
   const active=health?healthyBook(rosters,health.book,[home,away]):rosters;
   const a=starTeam(home,active,starFor(home,rosters)),b=starTeam(away,active,starFor(away,rosters)),field=timed?{length:80,midfield:40,start:5}:{length:60,midfield:30,start:5};
   const result={home:0,away:0};let start=5,seconds=240*(rules?.quarterMinutes??3);
+  const homeRoster=rosterFor(home,active),awayRoster=rosterFor(away,active);
+  const regularTraits=[archetypePossessionFactor(homeRoster,awayRoster),archetypePossessionFactor(awayRoster,homeRoster)];
+  const clutchTraits=[archetypePossessionFactor(homeRoster,awayRoster,true),archetypePossessionFactor(awayRoster,homeRoster,true)];
   const factor=(isHome:boolean)=>(isHome&&!neutral?1.025:1)*(context&&(isHome?home:away)!==context.user?difficultyFor(context.difficulty).simulation:1);
   const conversion=(side:'home'|'away')=>{if(context)context.conversions[side]++;};
   const applyTraining=(profile:PossessionProfile,isHome:boolean)=>{
@@ -121,6 +125,7 @@ export function simulateMatch(home:string,away:string,random:()=>number=Math.ran
   };
   for(let d=0;d<(timed?50:10)&&(!timed||seconds>0);d++){
     const isHome=d%2===0,profile=possessionProfile(isHome?a:b,isHome?b:a,factor(isHome));
+    const traits=(clutchSituation(result.home,result.away,timed?seconds<=60:d>=8,false)?clutchTraits:regularTraits)[Number(!isHome)]!;profile.pass*=traits.pass;profile.run*=traits.run;
     applyTraining(profile,isHome);profile.pass*=weather.catching;profile.run*=weather.speed;profile.penalties=rules?.penalties??true;if(timed&&weather.catching<1)profile.runPreference=Math.min(.75,profile.runPreference+.12);
     const drive=opponentPossession(start,field,random,profile);
     if(box)attributeDrive(box,drive,rosterFor(isHome?home:away,active),rosterFor(isHome?away:home,active),isHome?home:away,isHome?away:home,seed*31+d);
@@ -138,6 +143,7 @@ export function simulateMatch(home:string,away:string,random:()=>number=Math.ran
   for(let ot=1;result.home===result.away&&ot<=14;ot++){
     for(const isHome of [true,false]){
       const profile=possessionProfile(isHome?a:b,isHome?b:a,factor(isHome)),side=isHome?'home':'away';
+      const traits=clutchTraits[Number(!isHome)]!;profile.pass*=traits.pass;profile.run*=traits.run;
       applyTraining(profile,isHome);profile.pass*=weather.catching;profile.run*=weather.speed;profile.penalties=rules?.penalties??true;if(timed&&weather.catching<1)profile.runPreference=Math.min(.75,profile.runPreference+.12);profile.noPunt=true;
       if(ot>=3){if(random()<Math.min(.9,.38*Math.max(profile.pass,profile.run))){result[side]+=2;conversion(side);}continue;}
       const drive=opponentPossession(field.length-25,field,random,profile);

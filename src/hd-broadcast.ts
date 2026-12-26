@@ -1,53 +1,101 @@
 import type { Simulation, Phase } from './simulation';
 import type { Side } from './timeouts';
 import type { Athlete } from './rosters';
-import { ATHLETE_SIZE, athleteTraits, rasterAthletePortrait } from './hd-athletes';
+import { ATHLETE_SIZE, rasterAthlete, rasterAthletePortrait } from './hd-athletes';
 import './hd-broadcast.css';
 
 /** Broadcast timing is purely presentational. It never pauses the simulation or changes the controls. */
+export type TurnoverKind='interception'|'downs'|'safety';
 export type BroadcastCue =
   | { kind:'entrance'; until:number }
-  | { kind:'touchdown'; until:number; side:Side; pickSix:boolean; scorer?:string; scorerId?:string; yards?:number };
+  | { kind:'touchdown'; until:number; side:Side; pickSix:boolean; scorer?:string; scorerId?:string; yards?:number }
+  | { kind:'breakaway'; until:number; side:Side }
+  | { kind:'turnover'; until:number; side:Side; turnover:TurnoverKind }
+  | { kind:'halftime'; until:number }
+  | { kind:'overtime'; until:number }
+  | { kind:'championship'; until:number; side?:Side };
 
 export interface BroadcastFrame {
   match:object; visible:boolean; blocked:boolean; replay:boolean; phase:Phase; plays:number;
   score:number; opponentScore:number; possession:Side; conversion:boolean;
   touchdown:boolean; pickSix:boolean; scorer?:string; scorerId?:string; yards?:number;
+  breakaway?:boolean; returning?:boolean; turnover?:TurnoverKind;
+  halftime?:boolean; overtime?:boolean; championship?:boolean;
 }
 
 export const ENTRANCE_DURATION = 3600;
 export const TOUCHDOWN_DURATION = 3400;
+export const EVENT_DURATION=2600;
 export function actualPossession(possession:Side, returning:boolean):Side {
   return returning ? (possession==='home'?'away':'home') : possession;
 }
 
 /**
- * A local presentation-only event tracker. Repeated server snapshots have the same
- * score/plays, so a touchdown starts once and cannot replay again after a skip.
+ * Local presentation-only tracker. Repeated online snapshots use the same
+ * play/score or match transition key. Skip, timeout and replay cannot retrigger
+ * a consumed event or affect the clock/score/controls.
  */
 export class BroadcastTimeline {
   private match?:object;
   private entrancePending=true;
-  private touchdownKey='';
+  private lastKeys:Partial<Record<BroadcastCue['kind'],string>>={};
+  private downEpoch=0;private priorPhase?:Phase;
   private cue?:BroadcastCue;
+  dismiss(){this.cue=undefined;this.entrancePending=false;}
   sync(frame:BroadcastFrame, now:number):BroadcastCue|undefined {
     if(this.match!==frame.match){
-      this.match=frame.match;this.entrancePending=true;this.touchdownKey='';this.cue=undefined;
+      this.match=frame.match;this.entrancePending=true;this.lastKeys={};this.cue=undefined;this.priorPhase=undefined;this.downEpoch=0;
     }
-    const pregame=(frame.phase==='strategy'||frame.phase==='ready')&&frame.plays===0;
-    const scored=frame.phase==='result'&&!frame.conversion&&(frame.touchdown||frame.pickSix);
-    const key=scored?`${frame.plays}:${frame.score}:${frame.opponentScore}`:'';
-    const newScore=!!key&&key!==this.touchdownKey;
-    if(newScore)this.touchdownKey=key;
+    const ready=frame.phase==='strategy'||frame.phase==='ready';
+    const pregame=ready&&frame.plays===0&&!frame.halftime&&!frame.overtime;
+    const live=frame.phase==='live';
+    const result=frame.phase==='result'&&!frame.conversion;
+    const scored=result&&(frame.touchdown||frame.pickSix);
+    const turned=result&&!scored&&frame.turnover;
+    const halftime=ready&&!!frame.halftime&&frame.plays>0;
+    const overtime=ready&&!!frame.overtime;
+    const championship=frame.phase==='finished'&&!!frame.championship;
+    const breakout=live&&!!frame.breakaway;
+    const newEvent=(kind:BroadcastCue['kind'],key:string,active:boolean)=>{
+      if(!active||this.lastKeys[kind]===key)return false;
+      this.lastKeys[kind]=key;return true;
+    };
+    // sim.plays counts the user's ordinary offensive downs; away possessions,
+    // conversions and punts may share that value. Observe actual phase edges to
+    // give each down its own presentation epoch. Result/repeated/replay updates
+    // do not increment it, and the play counter also handles skipped snapshots.
+    const playPhase=(p:Phase|undefined)=>p==='live'||p==='flight'||p==='result';
+    if(playPhase(frame.phase)&&!playPhase(this.priorPhase))this.downEpoch++;
+    this.priorPhase=frame.phase;
+    const playKey=this.downEpoch+':'+frame.plays,scoreKey=playKey+':'+frame.score+':'+frame.opponentScore;
+    // Consume events even on hidden, timeout or replay frames. A skipped
+    // celebration should never flash when the overlay closes.
+    const finishNew=newEvent('championship','final',championship);
+    const scoreNew=newEvent('touchdown',scoreKey,scored);
+    const turnoverNew=newEvent('turnover',playKey+':'+frame.turnover,!!turned);
+    const breakawayNew=newEvent('breakaway',playKey,breakout);
+    const halfNew=newEvent('halftime','half',halftime);
+    const overtimeNew=newEvent('overtime','ot',overtime);
     if(!pregame)this.entrancePending=false;
-    if(!frame.visible||frame.blocked||frame.replay){
-      // A skipped celebration is consumed instead of flashing when replay/timeout closes.
-      this.cue=undefined;return;
+    if(!frame.visible||frame.blocked||frame.replay){this.cue=undefined;return;}
+    if(this.cue){
+      const active=this.cue.kind==='entrance'?pregame:this.cue.kind==='touchdown'?scored:
+        this.cue.kind==='turnover'?!!turned:this.cue.kind==='breakaway'?live:
+        this.cue.kind==='halftime'?halftime:this.cue.kind==='overtime'?overtime:championship;
+      if(now>=this.cue.until||!active)this.cue=undefined;
     }
-    if(this.cue&&(now>=this.cue.until||(this.cue.kind==='entrance'?!pregame:!scored)))this.cue=undefined;
-    if(newScore){
+    if(finishNew){
+      const side=frame.score===frame.opponentScore?undefined:frame.score>frame.opponentScore?'home':'away';
+      this.cue={kind:'championship',until:now+ENTRANCE_DURATION,...(side?{side}:{} as {side?:Side})};
+    }else if(scoreNew){
       this.cue={kind:'touchdown',until:now+TOUCHDOWN_DURATION,side:actualPossession(frame.possession,frame.pickSix),pickSix:frame.pickSix,scorer:frame.scorer,scorerId:frame.scorerId,yards:frame.yards};
-    }else if(pregame&&this.entrancePending){
+    }else if(turnoverNew&&frame.turnover){
+      this.cue={kind:'turnover',until:now+EVENT_DURATION,side:actualPossession(frame.possession,true),turnover:frame.turnover};
+    }else if(breakawayNew){
+      this.cue={kind:'breakaway',until:now+EVENT_DURATION,side:actualPossession(frame.possession,!!frame.returning)};
+    }else if(halfNew){this.cue={kind:'halftime',until:now+EVENT_DURATION};}
+    else if(overtimeNew){this.cue={kind:'overtime',until:now+EVENT_DURATION};}
+    else if(pregame&&this.entrancePending){
       this.entrancePending=false;this.cue={kind:'entrance',until:now+ENTRANCE_DURATION};
     }
     return this.cue;
@@ -57,6 +105,8 @@ export class BroadcastTimeline {
 export interface HdBroadcastOptions {
   visible:boolean; replay:boolean; blocked:boolean;
   colors:{home:string;away:string}; venue:string;
+  /** True only for the league championship match (not arbitrary playoffs). */
+  championship?:boolean;
 }
 
 function color(value:string):string {return /^#[\da-f]{6}$/i.test(value)?value:'#6896ba';}
@@ -133,6 +183,7 @@ export class HdBroadcast {
   private match?:Simulation;
   private returner?:Athlete;
   private readonly playerPortraits=new Map<string,string>();
+  private readonly entranceAtlases=new Map<string,string>();
   constructor(private readonly doc:Document) {
     this.layer=element(doc,'div','hd-broadcast-layer');this.layer.hidden=true;this.layer.setAttribute('aria-hidden','true');
     this.particles=element(doc,'div','hd-broadcast-particles');this.card=element(doc,'div','hd-broadcast-card');
@@ -159,7 +210,10 @@ export class HdBroadcast {
     const cue=this.timeline.sync({match:sim,visible:options.visible,replay:options.replay,blocked:options.blocked,
       phase:sim.phase,plays:sim.plays,score:sim.score,opponentScore:sim.opponentScore,possession:sim.possession,
       touchdown:sim.result?.outcome==='touchdown',pickSix:sim.returnTouchdown,conversion:sim.conversionPoints!==null,
-      scorer:scorer?.name,scorerId:scorer?.id,yards:sim.returnTouchdown?sim.returnYards:sim.result?.yards},now);
+      scorer:scorer?.name,scorerId:scorer?.id,yards:sim.returnTouchdown?sim.returnYards:sim.result?.yards,
+      breakaway:/breaks free|open field|picked off!/i.test(sim.announcement),returning:!!sim.returning,
+      turnover:sim.result?.outcome==='interception'?'interception':sim.result?.outcome==='safety'?'safety':/turnover on downs/i.test(sim.result?.title??'')?'downs':undefined,
+      halftime:sim.halftime,overtime:sim.overtime,championship:options.championship},now);
     // Existing original announcer timing & speech remain in the game; upgrade only the portrait.
     if(options.visible){
       this.portrait??=hdAnnouncerPortrait(this.doc);
@@ -185,8 +239,27 @@ export class HdBroadcast {
     const img=element(this.doc,'img','hd-athlete-portrait');img.src=url;img.alt='';img.width=ATHLETE_SIZE;img.height=ATHLETE_SIZE;img.decoding='async';
     return img;
   }
+  /** Four native pose frames form a tiny source strip; the roster artwork
+   * walks out of the tunnel with its real visual identity. Offscreen only. */
+  private entranceAtlas(a:Athlete,uniform:string,trim:string,side:Side):string|undefined{
+    const key=JSON.stringify([a.id,a.number,uniform,trim,side]);
+    let url=this.entranceAtlases.get(key);
+    if(!url){
+      const c=this.doc.createElement('canvas');c.width=ATHLETE_SIZE*4;c.height=ATHLETE_SIZE;
+      const ctx=c.getContext('2d');if(!ctx)return undefined;
+      const appearance={identity:a.id,number:a.number,color:color(uniform),trim:color(trim),flagColor:side==='home'?0xffdf51:0x9cf6ff};
+      for(let i=0;i<4;i++){
+        const pixels=ctx.createImageData(ATHLETE_SIZE,ATHLETE_SIZE);
+        pixels.data.set(rasterAthlete(appearance,side==='home'?'SE':'SW','run',i*3));
+        ctx.putImageData(pixels,i*ATHLETE_SIZE,0);
+      }
+      url=c.toDataURL('image/png');
+      if(this.entranceAtlases.size>=24)this.entranceAtlases.delete(this.entranceAtlases.keys().next().value!);
+    }else this.entranceAtlases.delete(key);
+    this.entranceAtlases.set(key,url);return url;
+  }
   private render(cue:BroadcastCue|undefined, sim:Simulation, options:HdBroadcastOptions){
-    this.layer.hidden=!cue;this.card.replaceChildren();this.particles.replaceChildren();
+    this.layer.hidden=!cue;this.layer.setAttribute('aria-hidden',String(cue?.kind!=='entrance'));this.card.replaceChildren();this.particles.replaceChildren();
     if(!cue)return;
     this.layer.dataset.cue=cue.kind;
     this.card.className='hd-broadcast-card hd-broadcast-'+cue.kind;
@@ -198,14 +271,11 @@ export class HdBroadcast {
         card.style.setProperty('--uniform',color(options.colors[side]));card.style.setProperty('--uniform-trim',color(team.trim));
         const players=element(doc,'div','hd-enter-formation');
         for(const [i,a] of sim.rosterLineupFor(side).offense.entries()){
-          const figure=element(doc,'div','hd-enter-athlete');
-          figure.style.setProperty('--delay',(i*65)+'ms');
-          const trait=athleteTraits(a.id);
-          figure.style.setProperty('--skin','#'+trait.skin.toString(16).padStart(6,'0'));
-          figure.style.setProperty('--hair','#'+trait.hair.toString(16).padStart(6,'0'));
-          const jersey=element(doc,'div','hd-enter-jersey');jersey.append(element(doc,'span','hd-enter-number',String(a.number)));
-          figure.append(element(doc,'i','hd-enter-head'),jersey,element(doc,'i','hd-enter-legs'));
-          players.append(figure);
+          const figure=element(doc,'div','hd-enter-athlete hd-enter-raster');
+          figure.style.setProperty('--delay',(i*90)+'ms');
+          const sprite=element(doc,'div','hd-enter-sprite'),atlas=this.entranceAtlas(a,options.colors[side],team.trim,side);
+          if(atlas)sprite.style.backgroundImage='url("'+atlas+'")';
+          figure.append(sprite);players.append(figure);
         }
         card.append(players,element(doc,'strong','hd-enter-name',team.name));
         const star=sim.starOf(team.id);
@@ -218,8 +288,10 @@ export class HdBroadcast {
       };
       const center=element(doc,'div','hd-enter-center');
       center.append(element(doc,'small','hd-enter-kicker','MATCHDAY'),element(doc,'strong','hd-enter-versus','VS'),element(doc,'small','hd-enter-venue',options.venue));
-      this.card.append(teamCard('home'),center,teamCard('away'));
-    }else{
+      const skip=element(doc,'button','hd-entrance-skip','Skip');skip.type='button';skip.setAttribute('aria-label','Skip team entrance');
+      skip.addEventListener('click',()=>{this.timeline.dismiss();this.cue=undefined;this.render(undefined,sim,options);});
+      center.append(skip);this.card.append(teamCard('home'),center,teamCard('away'));
+    }else if(cue.kind==='touchdown'){
       const team=cue.side==='home'?sim.homeTeam:sim.awayTeam;
       this.card.style.setProperty('--celebrate',color(options.colors[cue.side]));
       this.card.style.setProperty('--celebrate-trim',color(team.trim));
@@ -238,6 +310,18 @@ export class HdBroadcast {
         p.style.setProperty('--particle',i%3===0?color(team.trim):i%3===1?color(options.colors[cue.side]):'#f4e7b2');
         this.particles.append(p);
       }
+    }else{
+      const side='side' in cue?cue.side:undefined,team=side?(side==='home'?sim.homeTeam:sim.awayTeam):undefined;
+      if(side&&team){this.card.style.setProperty('--event-club',color(options.colors[side]));this.card.style.setProperty('--event-trim',color(team.trim));}
+      else {this.card.style.setProperty('--event-club','#2a4e65');this.card.style.setProperty('--event-trim','#e4cc8a');}
+      const heading=cue.kind==='breakaway'?'BREAKAWAY':cue.kind==='turnover'?(cue.turnover==='interception'?'INTERCEPTION':cue.turnover==='safety'?'SAFETY · +2':'TURNOVER ON DOWNS'):
+        cue.kind==='halftime'?'HALFTIME':cue.kind==='overtime'?'OVERTIME':team?'CHAMPION':'CHAMPIONSHIP FINAL';
+      const detail=cue.kind==='halftime'||cue.kind==='championship'?sim.homeTeam.abbr+' '+sim.score+' · '+sim.opponentScore+' '+sim.awayTeam.abbr:
+        cue.kind==='overtime'?'Extra possessions · '+sim.homeTeam.abbr+' '+sim.score+'–'+sim.opponentScore+' '+sim.awayTeam.abbr:team?.name??'';
+      this.card.classList.add('hd-broadcast-event');
+      const content=element(doc,'div','hd-event-copy');content.append(element(doc,'strong','hd-event-title',heading),element(doc,'small','hd-event-detail',cue.kind==='championship'&&team?team.name+' · '+detail:detail));
+      this.card.append(content);
+      if(cue.kind==='championship'&&team)this.card.classList.add('hd-championship-winner');
     }
   }
 }

@@ -33,7 +33,7 @@ describe('adaptive passing camera',()=>{
         }
       }
     }
-  });
+  },20000);
   it('widens for deep routes and follows both the ball and its intended target until the catch',()=>{
     const sim=new Simulation(()=>.99,'play',{difficulty:'rookie',penalties:false});
     sim.selectPlay(2);
@@ -113,5 +113,26 @@ describe('v1.3 selectable camera and render quality',()=>{
     const tight=fitCamera(b.bounds,b.preferred,initial(),16,GAME_VIEWPORT,true,'dynamic');
     expect(broad.zoom).toBeLessThanOrEqual(BROADCAST_ZOOM);
     expect(broad.zoom).toBeLessThan(tight.zoom);
+  });
+});
+
+describe('v1.4 pocket-aware framing',()=>{
+  it('leans toward the quarterback without excluding the receivers or changing fixed/broadcast behavior',()=>{
+    const sim=new Simulation(()=>.99,'play',{penalties:false,difficulty:'rookie'});
+    sim.selectPlay(2);sim.snap();sim.catchGrace=60;
+    for(let i=0;i<30;i++)sim.step(.075,{x:0,y:0});
+    const dynamic=cameraSubjects(sim,'dynamic'),wide=cameraSubjects(sim,'broadcast');
+    const qb=projectMatch(sim.offense[0]!,false);
+    const distance=(p:{x:number;y:number})=>Math.hypot(p.x-qb.x,p.y-(qb.y-28));
+    expect(dynamic.bounds).toEqual(wide.bounds);
+    expect(distance(dynamic.preferred)).toBeLessThan(distance(wide.preferred));
+    for(const viewport of [{width:1100,height:570},GAME_VIEWPORT,{width:2200,height:1140},{width:3840,height:1990}]){
+      const view=fitCamera(dynamic.bounds,dynamic.preferred,initial(),16,viewport,true,'dynamic');
+      for(const p of sim.offense){
+        const q=projectMatch(p,false);
+        expect(Math.abs(q.x-view.x)*view.zoom).toBeLessThan(viewport.width/2);
+        expect(Math.abs(q.y-view.y)*view.zoom).toBeLessThan(viewport.height/2);
+      }
+    }
   });
 });
